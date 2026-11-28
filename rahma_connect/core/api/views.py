@@ -6,6 +6,8 @@ Les vues de l'API ne contiennent pas de logique métier : elles appellent
 core.services, comme les vues web.
 """
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.urls import reverse
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,12 +16,48 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .. import data as db
-from .serializers import CategorieSerializer, RahmaTokenObtainPairSerializer, UtilisateurSerializer
+from .. import services
+from .serializers import (
+    CategorieSerializer,
+    ChangementMotDePasseSerializer,
+    ConfirmationReinitialisationSerializer,
+    DemandeReinitialisationSerializer,
+    InscriptionSerializer,
+    RahmaTokenObtainPairSerializer,
+    UtilisateurSerializer,
+)
+
+
+def _jetons(user):
+    refresh = RahmaTokenObtainPairSerializer.get_token(user)
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+def _refus(exc):
+    code = status.HTTP_403_FORBIDDEN if isinstance(exc, services.PermissionRefusee) else status.HTTP_400_BAD_REQUEST
+    return Response({"detail": exc.message}, status=code)
 
 
 class LoginView(TokenObtainPairView):
     """POST {email, password} → {access, refresh, user}"""
     serializer_class = RahmaTokenObtainPairSerializer
+
+
+class RegisterView(APIView):
+    """POST {nom, email, password, role, telephone?, ville?, profil?} → 201 {access, refresh, user}"""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = InscriptionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user = services.inscrire_utilisateur(**serializer.validated_data)
+        except services.ActionRefusee as exc:
+            return _refus(exc)
+        return Response(
+            {**_jetons(user), "user": UtilisateurSerializer(user).data},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LogoutView(APIView):
@@ -34,11 +72,83 @@ class LogoutView(APIView):
 
 
 class MeView(generics.RetrieveUpdateAPIView):
-    """GET / PATCH du profil de l'utilisateur connecté."""
+    """GET / PATCH du compte et du profil de rôle de l'utilisateur connecté."""
     serializer_class = UtilisateurSerializer
+    http_method_names = ["get", "patch", "head", "options"]
 
     def get_object(self):
         return self.request.user
+
+    def perform_update(self, serializer):
+        # Passe par la couche services (mêmes règles que la page web "Mon profil").
+        services.mettre_a_jour_profil(self.request.user, **serializer.validated_data)
+
+    def update(self, request, *args, **kwargs):
+        try:
+            super().update(request, *args, **kwargs)
+        except services.ActionRefusee as exc:
+            return _refus(exc)
+        request.user.refresh_from_db()
+        return Response(UtilisateurSerializer(request.user).data)
+
+
+class PasswordChangeView(APIView):
+    """POST {old_password, new_password} → {access, refresh}
+
+    Toutes les sessions mobiles existantes sont révoquées ; de nouveaux jetons
+    sont renvoyés pour l'appareil courant.
+    """
+
+    def post(self, request):
+        serializer = ChangementMotDePasseSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        try:
+            services.changer_mot_de_passe(
+                request.user, serializer.validated_data["old_password"], serializer.validated_data["new_password"],
+            )
+        except services.ActionRefusee as exc:
+            return _refus(exc)
+        return Response(_jetons(request.user))
+
+
+class PasswordResetRequestView(APIView):
+    """POST {email} → 200 dans tous les cas (n'indique pas si le compte existe).
+
+    L'e-mail contient un lien vers la page web de réinitialisation ; l'app
+    mobile peut aussi extraire uid/token du lien et appeler /password/reset/confirm/.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = DemandeReinitialisationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.demander_reinitialisation(
+            serializer.validated_data["email"],
+            lambda uid, token: request.build_absolute_uri(reverse("reinitialiser_mot_de_passe", args=[uid, token])),
+        )
+        return Response({
+            "detail": "Si un compte actif correspond à cette adresse, un e-mail de réinitialisation a été envoyé.",
+        })
+
+
+class PasswordResetConfirmView(APIView):
+    """POST {uid, token, new_password} → 200"""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = ConfirmationReinitialisationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = services.utilisateur_du_lien(data["uid"], data["token"])
+        if user is None:
+            return Response({"detail": "Ce lien de réinitialisation est invalide ou a expiré."}, status=400)
+        try:
+            services.reinitialiser_mot_de_passe(data["uid"], data["token"], data["new_password"])
+        except DjangoValidationError as exc:  # mot de passe trop faible
+            return Response({"new_password": list(exc.messages)}, status=400)
+        except services.ActionRefusee as exc:
+            return _refus(exc)
+        return Response({"detail": "Mot de passe modifié. Vous pouvez vous connecter."})
 
 
 class CategorieListView(generics.ListAPIView):

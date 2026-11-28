@@ -40,7 +40,11 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
 | POST | `/api/auth/verify/` | `{token}` | 200 si valide |
 | POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
-| GET / PATCH | `/api/auth/me/` | champs du profil | profil de l'utilisateur |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, profil?}` | 201 `{access, refresh, user}` |
+| GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
+| POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
+| POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
+| POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
 
 Le jeton d'accès contient aussi `role` et `nom` (claims JWT). Un compte bloqué (`is_active = False`) ne peut plus obtenir de jeton.

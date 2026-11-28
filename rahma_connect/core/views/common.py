@@ -5,7 +5,6 @@ Pages publiques et actions partagées.
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
-from django.core import signing
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -22,7 +21,6 @@ from ..forms import (
     ReinitialisationMotDePasseForm,
 )
 from ..models import DemandeAide, Don, Mission, Stock, Utilisateur
-from ..services.tracking import envoyer_email
 
 
 def home(request):
@@ -58,16 +56,20 @@ def register_view(request):
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        user = services.inscrire_utilisateur(
-            nom=data["nom"],
-            email=data["email"],
-            telephone=data["telephone"],
-            role=data["role"],
-            password=data["mot_de_passe"],
-        )
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        messages.success(request, f"Bienvenue {data['nom']} !")
-        return redirect("dashboard")
+        try:
+            user = services.inscrire_utilisateur(
+                nom=data["nom"],
+                email=data["email"],
+                telephone=data["telephone"],
+                role=data["role"],
+                password=data["mot_de_passe"],
+            )
+        except services.ActionRefusee as exc:
+            form.add_error(None, exc.message)
+        else:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(request, f"Bienvenue {data['nom']} !")
+            return redirect("dashboard")
     return render(request, "core/common/register.html", {"form": form})
 
 
@@ -77,39 +79,37 @@ def mot_de_passe_oublie(request):
         return redirect("dashboard")
     form = MotDePasseOublieForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"]
-        user = Utilisateur.objects.get(email__iexact=email, is_active=True)
-        # Token signé avec horodatage (valide 24 heures)
-        token = signing.dumps({"email": user.email}, salt="pwd-reset")
-        lien = request.build_absolute_uri(reverse("reinitialiser_mot_de_passe", args=[token]))
-        envoyer_email(
-            "[Rahma Connect] Réinitialisation de votre mot de passe",
-            f"Bonjour {user.nom},\n\n"
-            f"Cliquez sur ce lien pour réinitialiser votre mot de passe (valable 24h) :\n{lien}\n\n"
-            f"Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\n"
-            f"Cordialement,\nL'équipe Rahma Connect",
-            [user.email],
+        services.demander_reinitialisation(
+            form.cleaned_data["email"],
+            lambda uid, token: request.build_absolute_uri(
+                reverse("reinitialiser_mot_de_passe", args=[uid, token])
+            ),
         )
-        messages.success(request, "Un e-mail de réinitialisation vous a été envoyé.")
+        # Même message que l'adresse existe ou non (pas d'énumération des comptes).
+        messages.success(
+            request,
+            "Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé.",
+        )
         return redirect("login")
     return render(request, "core/common/mot_de_passe_oublie.html", {"form": form})
 
 
-def reinitialiser_mot_de_passe(request, token):
-    """Page de saisie du nouveau mot de passe après validation du token reçu."""
+def reinitialiser_mot_de_passe(request, uidb64, token):
+    """Page de saisie du nouveau mot de passe (lien à usage unique reçu par e-mail)."""
     if request.user.is_authenticated:
         return redirect("dashboard")
-    try:
-        data = signing.loads(token, salt="pwd-reset", max_age=86400)
-        user = Utilisateur.objects.get(email__iexact=data.get("email"), is_active=True)
-    except (signing.BadSignature, signing.SignatureExpired, Utilisateur.DoesNotExist):
+    user = services.utilisateur_du_lien(uidb64, token)
+    if user is None:
         messages.error(request, "Ce lien de réinitialisation est invalide ou a expiré.")
         return redirect("mot_de_passe_oublie")
 
-    form = ReinitialisationMotDePasseForm(request.POST or None)
+    form = ReinitialisationMotDePasseForm(request.POST or None, user=user)
     if request.method == "POST" and form.is_valid():
-        user.set_password(form.cleaned_data["nouveau_mot_de_passe"])
-        user.save(update_fields=["password"])
+        try:
+            services.reinitialiser_mot_de_passe(uidb64, token, form.cleaned_data["nouveau_mot_de_passe"])
+        except services.ActionRefusee as exc:
+            messages.error(request, exc.message)
+            return redirect("mot_de_passe_oublie")
         messages.success(request, "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter.")
         return redirect("login")
 
@@ -202,19 +202,19 @@ def profil(request):
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        actor.nom = data["nom"]
-        actor.email = data["email"]
-        actor.telephone = data["telephone"]
-        actor.ville = data["ville"]
-        fields = ["nom", "email", "telephone", "ville"]
-        if data.get("nouveau_mot_de_passe"):
-            actor.set_password(data["nouveau_mot_de_passe"])
-            fields.append("password")
-        actor.save(update_fields=fields)
-        if "password" in fields:
-            update_session_auth_hash(request, actor)  # rester connecté après le changement
-        messages.success(request, "Profil mis à jour avec succès.")
-        return redirect("profil")
+        try:
+            services.mettre_a_jour_profil(
+                actor, nom=data["nom"], email=data["email"],
+                telephone=data["telephone"], ville=data["ville"],
+            )
+            if data.get("nouveau_mot_de_passe"):
+                services.changer_mot_de_passe(actor, data["mot_de_passe_actuel"], data["nouveau_mot_de_passe"])
+                update_session_auth_hash(request, actor)  # rester connecté après le changement
+        except services.ActionRefusee as exc:
+            form.add_error(None, exc.message)
+        else:
+            messages.success(request, "Profil mis à jour avec succès.")
+            return redirect("profil")
 
     return render(request, "core/common/profil.html", {"form": form})
 

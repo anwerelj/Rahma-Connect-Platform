@@ -25,7 +25,7 @@ urlpatterns = [
     path("inscription/", register_view, name="register"),
     path("deconnexion/", logout_view, name="logout"),
     path("mot-de-passe-oublie/", mot_de_passe_oublie, name="mot_de_passe_oublie"),
-    path("reinitialisation-mot-de-passe/<str:token>/", reinitialiser_mot_de_passe, name="reinitialiser_mot_de_passe"),
+    path("reinitialisation-mot-de-passe/<str:uidb64>/<str:token>/", reinitialiser_mot_de_passe, name="reinitialiser_mot_de_passe"),
 
     # pages communes à tous les rôles connectés
     path("tableau-de-bord/", dashboard, name="dashboard"),

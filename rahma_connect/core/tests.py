@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.core import signing
+from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -14,6 +14,14 @@ from .models import (
 )
 
 PASSWORD = "Test-Pass-2026"
+
+
+def reset_link_args(user):
+    """uid + jeton tels qu'envoyés dans l'e-mail de réinitialisation."""
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+    return [urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)]
 
 
 class BaseTestCase(TestCase):
@@ -130,9 +138,11 @@ class AccountTests(BaseTestCase):
     def test_password_reset_flow(self):
         response = self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
         self.assertRedirects(response, reverse("login"))
+        self.assertEqual(len(mail.outbox), 1)
 
-        token = signing.dumps({"email": self.donor.email}, salt="pwd-reset")
-        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=[token]), {
+        args = reset_link_args(self.donor)
+        self.assertIn(reverse("reinitialiser_mot_de_passe", args=args), mail.outbox[0].body)
+        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=args), {
             "nouveau_mot_de_passe": "nouveauPass123",
             "confirmation": "nouveauPass123",
         })
@@ -140,6 +150,27 @@ class AccountTests(BaseTestCase):
 
         response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "nouveauPass123"})
         self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_reset_link_is_single_use(self):
+        url = reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))
+        self.client.post(url, {"nouveau_mot_de_passe": "nouveauPass123", "confirmation": "nouveauPass123"})
+        response = self.client.post(url, {"nouveau_mot_de_passe": "autrePass456", "confirmation": "autrePass456"})
+        self.assertRedirects(response, reverse("mot_de_passe_oublie"))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("nouveauPass123"))
+
+    def test_password_reset_does_not_reveal_unknown_email(self):
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": "nobody@example.com"})
+        self.assertRedirects(response, reverse("login"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_registration_rejects_weak_password(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Weak", "email": "weak@example.com", "telephone": "123", "role": "donateur",
+            "mot_de_passe": "12345678", "confirmation": "12345678",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="weak@example.com").exists())
 
     def test_my_donations_use_user_id_not_name(self):
         homonyme = self.create_user("donateur", "other@example.com")
@@ -422,3 +453,92 @@ class PageSmokeTests(BaseTestCase):
         self.client.force_login(users["association"])
         self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse("demande_detail", args=[demande.pk])).status_code, 200)
+
+
+class ApiAccountTests(BaseTestCase):
+    """BF1 côté API mobile : inscription, profil de rôle, mot de passe."""
+
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def auth(self, user=None, password=PASSWORD):
+        user = user or self.donor
+        tokens = self.api.post(reverse("api:login"), {"email": user.email, "password": password}, format="json").data
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        return tokens
+
+    def test_register_returns_tokens_and_role_profile(self):
+        response = self.api.post(reverse("api:register"), {
+            "nom": "Resto", "email": "Resto@Example.com", "password": "Strong-Pass-2026",
+            "role": "donateur", "profil": {"type_donateur": "restaurant"},
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIn("access", response.data)
+        self.assertEqual(response.data["user"]["email"], "resto@example.com")
+        self.assertEqual(response.data["user"]["profil"]["type_donateur"], "restaurant")
+
+    def test_register_refuses_admin_duplicate_and_weak_password(self):
+        base = {"nom": "X", "email": "x@example.com", "password": "Strong-Pass-2026", "role": "donateur"}
+        url = reverse("api:register")
+        self.assertEqual(self.api.post(url, {**base, "role": "admin"}, format="json").status_code, 400)
+        self.assertEqual(self.api.post(url, {**base, "email": self.donor.email}, format="json").status_code, 400)
+        response = self.api.post(url, {**base, "password": "12345678"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("password", response.data)
+
+    def test_register_refuses_protected_profile_fields(self):
+        response = self.api.post(reverse("api:register"), {
+            "nom": "Asso", "email": "asso2@example.com", "password": "Strong-Pass-2026",
+            "role": "association", "profil": {"statut_verification": "VERIFIEE"},
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Utilisateur.objects.filter(email="asso2@example.com").exists())
+
+    def test_me_exposes_and_updates_role_profile(self):
+        self.auth(self.association)
+        response = self.api.get(reverse("api:me"))
+        self.assertEqual(response.data["profil"]["statut_verification"], "EN_ATTENTE")
+        response = self.api.patch(reverse("api:me"), {"profil": {"description": "Aide alimentaire"}}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["profil"]["description"], "Aide alimentaire")
+
+    def test_me_cannot_self_verify_association_or_take_email(self):
+        self.auth(self.association)
+        response = self.api.patch(reverse("api:me"), {"profil": {"statut_verification": "VERIFIEE"}}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ProfilAssociation.objects.get(utilisateur=self.association).statut_verification, "EN_ATTENTE")
+        response = self.api.patch(reverse("api:me"), {"email": self.donor.email}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_password_change_revokes_old_refresh_tokens(self):
+        old = self.auth()
+        response = self.api.post(reverse("api:password_change"), {
+            "old_password": PASSWORD, "new_password": "Brand-New-2026",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        refresh = reverse("api:token_refresh")
+        self.assertEqual(self.api.post(refresh, {"refresh": old["refresh"]}, format="json").status_code, 401)
+        self.assertEqual(self.api.post(refresh, {"refresh": response.data["refresh"]}, format="json").status_code, 200)
+
+    def test_password_change_wrong_old_password(self):
+        self.auth()
+        response = self.api.post(reverse("api:password_change"), {
+            "old_password": "wrong", "new_password": "Brand-New-2026",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_password_reset_request_and_confirm(self):
+        reset = reverse("api:password_reset")
+        self.assertEqual(self.api.post(reset, {"email": "nobody@example.com"}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(self.api.post(reset, {"email": self.donor.email}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        uid, token = reset_link_args(self.donor)
+        url = reverse("api:password_reset_confirm")
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "123"}, format="json").status_code, 400)
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "Reset-Pass-2026"}, format="json").status_code, 200)
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "Again-Pass-2026"}, format="json").status_code, 400)
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("Reset-Pass-2026"))

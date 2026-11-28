@@ -1,6 +1,7 @@
 
 from datetime import date
 from django import forms
+from django.contrib.auth.password_validation import validate_password
 from . import data as db
 from .models import Utilisateur
 from .services import ROLES_INSCRIPTION
@@ -12,6 +13,14 @@ def category_field(label):
 
 
 PRIORITY_CHOICES = [(code, label) for code, (label, _) in db.PRIORITY.items()]
+
+
+def _valider_mot_de_passe(form, champ, mot_de_passe, user):
+    """Applique AUTH_PASSWORD_VALIDATORS (mêmes règles que l'API mobile)."""
+    try:
+        validate_password(mot_de_passe, user)
+    except forms.ValidationError as exc:
+        form.add_error(champ, exc)
 
 
 class StyledForm(forms.Form):
@@ -41,6 +50,9 @@ class RegisterForm(StyledForm):
         data = super().clean()
         if data.get("mot_de_passe") != data.get("confirmation"):
             self.add_error("confirmation", "Les deux mots de passe ne sont pas identiques.")
+        elif data.get("mot_de_passe"):
+            candidat = Utilisateur(email=data.get("email", ""), nom=data.get("nom", ""))
+            _valider_mot_de_passe(self, "mot_de_passe", data["mot_de_passe"], candidat)
         return data
 
     def clean_email(self):
@@ -102,6 +114,8 @@ class ProfilForm(StyledForm):
                 self.add_error("mot_de_passe_actuel", "Mot de passe actuel incorrect.")
             if nouveau != confirmation:
                 self.add_error("confirmation_mot_de_passe", "Les deux nouveaux mots de passe ne correspondent pas.")
+            else:
+                _valider_mot_de_passe(self, "nouveau_mot_de_passe", nouveau, self._user)
         return data
 
 
@@ -155,13 +169,8 @@ class NeedForm(StyledForm):
 
 class MotDePasseOublieForm(StyledForm):
     """Formulaire pour demander la réinitialisation de mot de passe."""
+    # Pas de vérification d'existence : on ne révèle pas quels e-mails sont inscrits.
     email = forms.EmailField(label="Votre adresse e-mail")
-
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
-        if not Utilisateur.objects.filter(email__iexact=email, is_active=True).exists():
-            raise forms.ValidationError("Aucun compte actif trouvé avec cette adresse e-mail.")
-        return email
 
 
 class ReinitialisationMotDePasseForm(StyledForm):
@@ -169,8 +178,14 @@ class ReinitialisationMotDePasseForm(StyledForm):
     nouveau_mot_de_passe = forms.CharField(label="Nouveau mot de passe", min_length=8, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="Confirmer le nouveau mot de passe", widget=forms.PasswordInput)
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._user = user
+
     def clean(self):
         data = super().clean()
         if data.get("nouveau_mot_de_passe") != data.get("confirmation"):
             self.add_error("confirmation", "Les deux mots de passe ne correspondent pas.")
+        elif data.get("nouveau_mot_de_passe"):
+            _valider_mot_de_passe(self, "nouveau_mot_de_passe", data["nouveau_mot_de_passe"], self._user)
         return data
