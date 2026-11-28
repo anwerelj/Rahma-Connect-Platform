@@ -4,50 +4,59 @@ Gestion des demandes, besoins, dons disponibles, stock et distribution.
 """
 
 from django.contrib import messages
+from django.db.models import Q
 from django.shortcuts import redirect, render
 
 from .. import data as db
+from .. import services
 from ..decorators import role_required
 from ..forms import NeedForm
-from ..models import Besoin, Categorie, Reservation
+from ..models import Besoin, DemandeAide, Don, Reservation, Stock
+from .common import _avec_distance
+
+
+def _scope(qs, user, field="association"):
+    """L'administrateur voit tout ; une association ne voit que ses données."""
+    return qs if user.is_admin else qs.filter(**{field: user})
 
 
 @role_required("association")
 def donations_list(request):
     """Liste des dons disponibles à réserver."""
-    donations = [d for d in db.all_donations(request) if d["statut"] == "DISPONIBLE"]
+    donations = Don.objects.filter(statut=Don.Statut.DISPONIBLE).select_related("categorie", "donateur")
     cat = request.GET.get("categorie", "")
-    q = request.GET.get("q", "").strip().lower()
+    q = request.GET.get("q", "").strip()
     sort = request.GET.get("tri", "recent")
     if cat.isdigit():
-        donations = [d for d in donations if d["categorie"] == int(cat)]
+        donations = donations.filter(categorie_id=int(cat))
     if q:
-        donations = [d for d in donations if q in d["titre"].lower() or q in d["description"].lower()]
+        donations = donations.filter(Q(titre__icontains=q) | Q(description__icontains=q))
+    donations = _avec_distance(donations, request.user)
     if sort == "distance":
-        donations.sort(key=lambda d: d["distance_km"])
-    else:
-        donations.sort(key=lambda d: d["date_publication"], reverse=True)
+        # Les dons sans coordonnées passent en dernier.
+        donations.sort(key=lambda d: (d.distance_km is None, d.distance_km or 0))
     return render(request, "core/association/dons_liste.html", {
-        "donations": donations, "categories": db.CATEGORIES,
-        "selected_cat": cat, "q": request.GET.get("q", ""), "sort": sort,
+        "donations": donations, "categories": db.categories_actives(),
+        "selected_cat": cat, "q": q, "sort": sort,
     })
 
 
 @role_required("association")
 def asso_demandes(request):
     """Tableau de gestion des demandes d'aide."""
-    reqs = db.all_requests(request)
+    reqs = DemandeAide.objects.select_related("categorie", "beneficiaire")
     return render(request, "core/association/demandes.html", {
-        "pending": [r for r in reqs if r["statut"] == "EN_ATTENTE"],
-        "validated": [r for r in reqs if r["statut"] in ("VALIDE", "DON_TROUVE", "EN_LIVRAISON")],
-        "closed": [r for r in reqs if r["statut"] in ("REFUSE", "RECU")],
+        "pending": reqs.filter(statut="EN_ATTENTE"),
+        "validated": reqs.filter(statut__in=("VALIDE", "DON_TROUVE", "EN_LIVRAISON")),
+        "closed": reqs.filter(statut__in=("REFUSE", "RECU")),
     })
 
 
 @role_required("association")
 def asso_besoins(request):
     """Liste des besoins déclarés par l'association."""
-    return render(request, "core/association/besoins.html", {"needs": db.all_needs(request)})
+    needs = _scope(Besoin.objects.select_related("categorie"), request.user)
+    return render(request, "core/association/besoins.html", {"needs": needs})
 
 
 @role_required("association")
@@ -55,37 +64,52 @@ def asso_besoin_nouveau(request):
     """Formulaire pour déclarer un nouveau besoin."""
     form = NeedForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        data = form.cleaned_data
-        Besoin.objects.create(
-            categorie=Categorie.objects.get(pk=data["categorie"]),
-            description=data["description"],
-            quantite=data["quantite"],
-            priorite=data["priorite"],
-            localisation=data["localisation"],
-        )
-        messages.success(request, "Besoin enregistré.")
-        return redirect("asso_besoins")
+        if request.user.is_admin:
+            messages.error(request, "Un besoin doit être déclaré depuis un compte association.")
+        else:
+            data = form.cleaned_data
+            services.creer_besoin(
+                request.user,
+                categorie=data["categorie"],
+                description=data["description"],
+                quantite=data["quantite"],
+                priorite=data["priorite"],
+                localisation=data["localisation"],
+            )
+            messages.success(request, "Besoin enregistré.")
+            return redirect("asso_besoins")
     return render(request, "core/association/besoin_form.html", {"form": form})
 
 
 @role_required("association")
 def asso_stock(request):
     """Gestion du stock de l'association."""
-    return render(request, "core/association/stock.html", {"items": db.get_stock_items()})
+    items = list(_scope(Stock.objects.select_related("categorie"), request.user))
+    for s in items:
+        s.pourcent = min(100, round(100 * s.quantite_actuelle / s.stock_max)) if s.stock_max else 0
+    return render(request, "core/association/stock.html", {"items": items})
 
 
 @role_required("association")
 def asso_distribution(request):
-    """Tableau de distribution des dons."""
-    donations = db.all_donations(request)
-    confirmed_donations = set(
-        Reservation.objects.filter(statut="CONFIRMEE").values_list("don_id", flat=True)
+    """Tableau de distribution des dons réservés par l'association."""
+    reservations = _scope(
+        Reservation.objects.filter(statut__in=Reservation.ACTIVES), request.user,
     )
-    for donation in donations:
-        donation["reservation_confirmee"] = donation["id"] in confirmed_donations
+    confirmed = set(reservations.filter(statut="CONFIRMEE").values_list("don_id", flat=True))
+    donations = list(
+        Don.objects.filter(pk__in=reservations.values("don_id"))
+        .select_related("categorie")
+    )
+    _avec_distance(donations, request.user)
+    for d in donations:
+        d.reservation_confirmee = d.pk in confirmed
     board = [
         ("Réservés", "RESERVE"), ("Collectés", "COLLECTE"),
         ("Reçus", "RECU"), ("Distribués", "DISTRIBUE"),
     ]
-    columns = [{"title": title, "code": code, "items": [d for d in donations if d["statut"] == code]} for title, code in board]
+    columns = [
+        {"title": title, "code": code, "items": [d for d in donations if d.statut == code]}
+        for title, code in board
+    ]
     return render(request, "core/association/distribution.html", {"columns": columns})

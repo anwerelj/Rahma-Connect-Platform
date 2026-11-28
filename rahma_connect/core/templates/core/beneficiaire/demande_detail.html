@@ -12,8 +12,8 @@
   <h2>Détails de la demande</h2>
   <p>{{ req.description }}</p>
   <dl class="dl">
-    <dt>Bénéficiaire</dt><dd>{{ req.beneficiaire }}</dd>
-    <dt>Catégorie</dt><dd>{{ req.cat_nom }}</dd>
+    <dt>Bénéficiaire</dt><dd>{{ req.beneficiaire.nom }}</dd>
+    <dt>Catégorie</dt><dd>{{ req.categorie.nom }}</dd>
     <dt>Quantité</dt><dd>{{ req.quantite }}</dd>
     <dt>Motif</dt><dd>{{ req.motif }}</dd>
     <dt>Urgence</dt><dd>{{ req.priorite|badge:"priority" }}</dd>

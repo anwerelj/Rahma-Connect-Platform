@@ -14,7 +14,7 @@
     <tbody>
     {% for d in donations %}
       <tr>
-        <td><strong>{{ d.titre }}</strong><small class="muted block">{{ d.cat_nom }}</small></td>
+        <td><strong>{{ d.titre }}</strong><small class="muted block">{{ d.categorie.nom }}</small></td>
         <td><code>{{ d.ref }}</code></td><td>{{ d.quantite }}</td><td>{{ d.date_publication|date:"d/m/Y" }}</td>
         <td>{{ d.statut|badge:"donation" }}</td>
         <td class="right"><a class="btn btn-soft btn-sm" href="{% url 'don_detail' d.id %}">Détails</a></td>

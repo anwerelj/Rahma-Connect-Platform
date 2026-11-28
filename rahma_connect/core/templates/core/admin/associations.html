@@ -5,7 +5,8 @@
 <div class="card list">
   {% for a in items %}
     <div class="list-item">
-      <div class="grow"><strong>{{ a.nom }}</strong><small class="muted block">{{ a.ville }} · Inscrite le {{ a.date_inscription|date:"d/m/Y" }}</small></div>
+      <div class="grow"><strong>{{ a.nom }}</strong><small class="muted block">{{ a.ville }} · Inscrite le {{ a.date_joined|date:"d/m/Y" }}</small></div>
+      <span class="badge {% if a.profil_association.est_verifiee %}badge-green{% else %}badge-amber{% endif %}">{{ a.profil_association.get_statut_verification_display|default:"Profil manquant" }}</span>
     </div>
   {% empty %}<p class="empty">Aucune association inscrite.</p>{% endfor %}
 </div>

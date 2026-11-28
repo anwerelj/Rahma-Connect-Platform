@@ -17,7 +17,7 @@
       <li><strong>Collecte :</strong> {{ m.point_collecte }}</li>
       <li><strong>Livraison :</strong> {{ m.point_livraison }}</li>
     </ul>
-    <p class="muted">{{ m.distance_km }} km · {{ m.type_livreur }}</p>
+    {% if m.distance_km is not None %}<p class="muted">{{ m.distance_km }} km</p>{% endif %}
     <a class="btn btn-primary btn-sm" href="{% url 'mission_detail' m.id %}">Ouvrir</a>
   </article>
   {% empty %}<p class="empty">Aucune mission dans cet onglet.</p>{% endfor %}

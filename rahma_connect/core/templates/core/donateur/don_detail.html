@@ -2,7 +2,7 @@
 {% load ui %}
 {% block title %}{{ don.titre }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">Retour</a></p><h1>{{ don.titre }}</h1><p class="muted"><code>{{ don.ref }}</code> · {{ don.cat_nom }}</p></div>{{ don.statut|badge:"donation" }}</div>
+<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">Retour</a></p><h1>{{ don.titre }}</h1><p class="muted"><code>{{ don.ref }}</code> · {{ don.categorie.nom }}</p></div>{{ don.statut|badge:"donation" }}</div>
 
 <div class="card">{% stepper "donation" don.statut %}</div>
 
@@ -12,8 +12,8 @@
     <dl class="dl">
       <dt>Quantité</dt><dd>{{ don.quantite }}</dd>
       <dt>État</dt><dd>{{ don.etat }}</dd>
-      <dt>Localisation</dt><dd>{{ don.localisation }} ({{ don.distance_km }} km)</dd>
-      <dt>Donateur</dt><dd>{{ don.donateur }}</dd>
+      <dt>Localisation</dt><dd>{{ don.localisation }}{% if don.distance_km is not None %} ({{ don.distance_km }} km){% endif %}</dd>
+      <dt>Donateur</dt><dd>{{ don.donateur.nom }}</dd>
       <dt>Publié le</dt><dd>{{ don.date_publication|date:"d/m/Y" }}</dd>
       {% if don.date_limite %}<dt>Date limite</dt><dd class="warn">{{ don.date_limite|date:"d/m/Y" }}</dd>{% endif %}
     </dl>
@@ -33,7 +33,7 @@
 <div class="card">
   <h2>Historique des statuts</h2>
   <ul class="timeline">
-    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y" }}</small></div></li>
+    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · {{ h.acteur.nom }}{% endif %}{% if h.commentaire %} · {{ h.commentaire }}{% endif %}</small></div></li>
     {% empty %}<li><div class="muted">Aucun historique.</div></li>{% endfor %}
   </ul>
 </div>

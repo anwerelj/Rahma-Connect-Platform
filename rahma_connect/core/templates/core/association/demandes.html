@@ -9,9 +9,9 @@
   <div class="list">
   {% for r in pending %}
     <div class="list-item">
-      <span class="tag">{{ r.cat_nom }}</span>
+      <span class="tag">{{ r.categorie.nom }}</span>
       <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong>
-        <small class="muted block">{{ r.beneficiaire }} · {{ r.quantite }} × · Motif : {{ r.motif }}</small></div>
+        <small class="muted block">{{ r.beneficiaire.nom }} · {{ r.quantite }} × · Motif : {{ r.motif }}</small></div>
       {{ r.priorite|badge:"priority" }}
       {% include "core/partials/status_button.html" with kind="request" pk=r.id code="VALIDE" label="Valider" %}
       {% include "core/partials/status_button.html" with kind="request" pk=r.id code="REFUSE" label="Refuser" cls="btn-danger" %}
@@ -25,8 +25,8 @@
   <div class="list">
   {% for r in validated %}
     <div class="list-item">
-      <span class="tag">{{ r.cat_nom }}</span>
-      <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong><small class="muted block">{{ r.beneficiaire }} · {{ r.quantite }} ×</small></div>
+      <span class="tag">{{ r.categorie.nom }}</span>
+      <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong><small class="muted block">{{ r.beneficiaire.nom }} · {{ r.quantite }} ×</small></div>
       {{ r.priorite|badge:"priority" }} {{ r.statut|badge:"request" }}
     </div>
   {% empty %}<p class="empty">Aucune demande validée.</p>{% endfor %}

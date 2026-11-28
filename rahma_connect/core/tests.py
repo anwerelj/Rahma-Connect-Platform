@@ -1,44 +1,43 @@
-from datetime import date
+from datetime import timedelta
 
-from django.contrib.auth.hashers import make_password
+from django.core import signing
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient
 
-from .models import Besoin, Categorie, DemandeAide, Don, Mission, Reservation, Utilisateur
+from . import services
+from .models import (
+    Besoin, Categorie, DemandeAide, Don, HistoriqueStatut, Mission, Notification,
+    ProfilAssociation, ProfilBeneficiaire, Reservation, Utilisateur,
+)
+
+PASSWORD = "Test-Pass-2026"
 
 
-class StatusActionTests(TestCase):
+class BaseTestCase(TestCase):
     def setUp(self):
         self.category = Categorie.objects.create(nom="Alimentation")
         self.donor = self.create_user("donateur", "donor@example.com")
-        self.association = self.create_user("association", "association@example.com")
+        self.association = self.create_user("association", "association@example.com", ville="Tunis")
         self.beneficiary = self.create_user("beneficiaire", "beneficiary@example.com")
         self.logistician = self.create_user("logistique", "logistician@example.com")
 
-    def create_user(self, role, email):
-        return Utilisateur.objects.create(
-            nom=email.split("@")[0],
-            email=email,
-            role=role,
-            date_inscription=date.today(),
+    def create_user(self, role, email, **extra):
+        return services.inscrire_utilisateur(
+            nom=email.split("@")[0], email=email, password=PASSWORD, role=role, **extra,
         )
 
     def post_action(self, user, kind, pk, code, next_url="/"):
-        self.set_user_session(user)
+        self.client.force_login(user)
         return self.client.post(
             reverse("change_status"),
             {"kind": kind, "pk": pk, "code": code, "next": next_url},
         )
 
-    def set_user_session(self, user):
-        session = self.client.session
-        session["role"] = user.role
-        session["user"] = {"nom": user.nom, "email": user.email}
-        session.save()
-
-    def create_donation(self, status="DISPONIBLE"):
+    def create_donation(self, status="DISPONIBLE", donor=None):
         return Don.objects.create(
-            ref=f"DON-{Don.objects.count() + 1}",
             titre="Colis alimentaire",
             categorie=self.category,
             description="Produits alimentaires",
@@ -46,25 +45,116 @@ class StatusActionTests(TestCase):
             etat="Emballé",
             localisation="Tunis",
             statut=status,
-            donateur=self.donor,
-            date_publication=date.today(),
+            donateur=donor or self.donor,
         )
 
-    def test_association_can_accept_or_refuse_requests(self):
-        accepted = self.create_request("EN_ATTENTE")
-        refused = self.create_request("EN_ATTENTE")
+    def create_request(self, status):
+        return DemandeAide.objects.create(
+            beneficiaire=self.beneficiary,
+            categorie=self.category,
+            titre="Besoin alimentaire",
+            description="Demande de produits alimentaires",
+            quantite=2,
+            motif="Besoin urgent",
+            priorite="MOYENNE",
+            localisation="Tunis",
+            statut=status,
+        )
 
-        self.post_action(self.association, "request", accepted.pk, "VALIDE")
-        self.post_action(self.association, "request", refused.pk, "REFUSE")
 
-        accepted.refresh_from_db()
-        refused.refresh_from_db()
-        self.assertEqual(accepted.statut, "VALIDE")
-        self.assertEqual(refused.statut, "REFUSE")
+class AccountTests(BaseTestCase):
+    def test_registration_creates_account_profile_and_logs_in(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Nouvelle personne",
+            "email": "New@Example.com",
+            "telephone": "12345678",
+            "role": "beneficiaire",
+            "mot_de_passe": PASSWORD,
+            "confirmation": PASSWORD,
+        })
 
-    def test_donation_form_creates_donation(self):
-        self.set_user_session(self.donor)
+        self.assertRedirects(response, reverse("dashboard"))
+        user = Utilisateur.objects.get(email="new@example.com")
+        self.assertTrue(ProfilBeneficiaire.objects.filter(utilisateur=user).exists())
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
 
+    def test_registration_cannot_create_admin(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Pirate", "email": "x@example.com", "telephone": "1",
+            "role": "admin", "mot_de_passe": PASSWORD, "confirmation": PASSWORD,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="x@example.com").exists())
+
+    def test_association_profile_starts_unverified(self):
+        self.assertEqual(self.association.profil_association.statut_verification, "EN_ATTENTE")
+
+    def test_login_and_logout(self):
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.donor.pk)
+
+        response = self.client.get(reverse("logout"))
+        self.assertRedirects(response, reverse("home"), target_status_code=302)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_blocked_user_cannot_login(self):
+        self.donor.is_active = False
+        self.donor.save()
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_anonymous_is_redirected_to_login_with_next(self):
+        response = self.client.get(reverse("mes_dons"))
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('mes_dons')}")
+
+    def test_wrong_role_is_redirected(self):
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("mes_dons"))
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_change_keeps_user_logged_in(self):
+        self.client.force_login(self.donor)
+        response = self.client.post(reverse("profil"), {
+            "nom": "donor", "email": self.donor.email, "telephone": "", "ville": "",
+            "mot_de_passe_actuel": PASSWORD,
+            "nouveau_mot_de_passe": "Another-Pass-2026",
+            "confirmation_mot_de_passe": "Another-Pass-2026",
+        })
+        self.assertRedirects(response, reverse("profil"))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("Another-Pass-2026"))
+        self.assertEqual(self.client.get(reverse("profil")).status_code, 200)
+
+    def test_password_reset_flow(self):
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        self.assertRedirects(response, reverse("login"))
+
+        token = signing.dumps({"email": self.donor.email}, salt="pwd-reset")
+        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=[token]), {
+            "nouveau_mot_de_passe": "nouveauPass123",
+            "confirmation": "nouveauPass123",
+        })
+        self.assertRedirects(response, reverse("login"))
+
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "nouveauPass123"})
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_my_donations_use_user_id_not_name(self):
+        homonyme = self.create_user("donateur", "other@example.com")
+        homonyme.nom = self.donor.nom
+        homonyme.save()
+        self.create_donation(donor=homonyme)
+
+        self.client.force_login(self.donor)
+        response = self.client.get(reverse("mes_dons"))
+        self.assertEqual(list(response.context["donations"]), [])
+
+
+class FormTests(BaseTestCase):
+    def test_donation_form_creates_donation_with_ref_and_history(self):
+        self.client.force_login(self.donor)
         response = self.client.post(reverse("don_nouveau"), {
             "categorie": self.category.pk,
             "titre": "Vêtements chauds",
@@ -79,10 +169,11 @@ class StatusActionTests(TestCase):
         donation = Don.objects.get(titre="Vêtements chauds")
         self.assertEqual(donation.donateur, self.donor)
         self.assertEqual(donation.statut, "DISPONIBLE")
+        self.assertRegex(donation.ref, r"^RAHMA-DON-\d{4}-\d{4,}$")
+        self.assertEqual(services.historique(donation).count(), 1)
 
     def test_help_request_form_creates_pending_request(self):
-        self.set_user_session(self.beneficiary)
-
+        self.client.force_login(self.beneficiary)
         response = self.client.post(reverse("demande_nouvelle"), {
             "categorie": self.category.pk,
             "titre": "Aide alimentaire",
@@ -98,9 +189,8 @@ class StatusActionTests(TestCase):
         self.assertEqual(help_request.beneficiaire, self.beneficiary)
         self.assertEqual(help_request.statut, "EN_ATTENTE")
 
-    def test_need_form_creates_need(self):
-        self.set_user_session(self.association)
-
+    def test_need_form_creates_need_owned_by_association(self):
+        self.client.force_login(self.association)
         response = self.client.post(reverse("asso_besoin_nouveau"), {
             "categorie": self.category.pk,
             "description": "Couvertures",
@@ -111,77 +201,54 @@ class StatusActionTests(TestCase):
 
         self.assertRedirects(response, reverse("asso_besoins"))
         need = Besoin.objects.get(description="Couvertures")
-        self.assertEqual(need.quantite, 12)
-
-    def test_registration_button_creates_account_and_starts_session(self):
-        response = self.client.post(reverse("register"), {
-            "nom": "Nouvelle personne",
-            "email": "new@example.com",
-            "telephone": "12345678",
-            "role": "beneficiaire",
-            "mot_de_passe": "password123",
-            "confirmation": "password123",
-        })
-
-        self.assertRedirects(response, reverse("dashboard"))
-        user = Utilisateur.objects.get(email="new@example.com")
-        self.assertEqual(self.client.session["user"]["email"], user.email)
-
-    def test_login_button_starts_session(self):
-        self.donor.password_hash = make_password("password123")
-        self.donor.save(update_fields=["password_hash"])
-
-        response = self.client.post(reverse("login"), {
-            "email": self.donor.email,
-            "mot_de_passe": "password123",
-        })
-
-        self.assertRedirects(response, reverse("dashboard"))
-        self.assertEqual(self.client.session["user"]["email"], self.donor.email)
-
-    def test_logout_link_clears_session(self):
-        self.set_user_session(self.donor)
-
-        response = self.client.get(reverse("logout"))
-
-        self.assertRedirects(response, reverse("home"), target_status_code=302)
-        self.assertNotIn("role", self.client.session)
+        self.assertEqual(need.association, self.association)
 
     def test_donation_filter_returns_matching_results(self):
         self.create_donation()
         other = self.create_donation()
         other.titre = "Livres scolaires"
         other.save(update_fields=["titre"])
-        self.set_user_session(self.association)
+        self.client.force_login(self.association)
 
         response = self.client.get(reverse("dons_liste"), {"q": "Colis"})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            [donation["titre"] for donation in response.context["donations"]],
-            ["Colis alimentaire"],
-        )
+        self.assertEqual([d.titre for d in response.context["donations"]], ["Colis alimentaire"])
+
+
+class WorkflowTests(BaseTestCase):
+    def test_association_can_accept_or_refuse_requests(self):
+        accepted = self.create_request("EN_ATTENTE")
+        refused = self.create_request("EN_ATTENTE")
+
+        self.post_action(self.association, "request", accepted.pk, "VALIDE")
+        self.post_action(self.association, "request", refused.pk, "REFUSE")
+
+        accepted.refresh_from_db()
+        refused.refresh_from_db()
+        self.assertEqual(accepted.statut, "VALIDE")
+        self.assertEqual(accepted.association, self.association)
+        self.assertEqual(refused.statut, "REFUSE")
+        self.assertEqual(Notification.objects.filter(destinataire=self.beneficiary).count(), 2)
+
     def test_beneficiary_can_confirm_receipt(self):
         help_request = self.create_request("EN_LIVRAISON")
-
         self.post_action(self.beneficiary, "request", help_request.pk, "RECU")
-
         help_request.refresh_from_db()
         self.assertEqual(help_request.statut, "RECU")
+
+    def test_other_beneficiary_cannot_confirm_receipt(self):
+        help_request = self.create_request("EN_LIVRAISON")
+        other = self.create_user("beneficiaire", "other-b@example.com")
+        self.post_action(other, "request", help_request.pk, "RECU")
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.statut, "EN_LIVRAISON")
 
     def test_donor_can_accept_or_reject_reservation(self):
         accepted_donation = self.create_donation("RESERVE")
         refused_donation = self.create_donation("RESERVE")
-        accepted = Reservation.objects.create(
-            don=accepted_donation,
-            association=self.association,
-            quantite=accepted_donation.quantite,
-        )
-        refused = Reservation.objects.create(
-            don=refused_donation,
-            association=self.association,
-            quantite=refused_donation.quantite,
-        )
+        accepted = Reservation.objects.create(don=accepted_donation, association=self.association, quantite=3)
+        refused = Reservation.objects.create(don=refused_donation, association=self.association, quantite=3)
 
         self.post_action(self.donor, "reservation", accepted.pk, "CONFIRMEE")
         self.post_action(self.donor, "reservation", refused.pk, "REFUSEE")
@@ -193,7 +260,7 @@ class StatusActionTests(TestCase):
         self.assertEqual(refused.statut, "REFUSEE")
         self.assertEqual(refused_donation.statut, "DISPONIBLE")
 
-    def test_donation_status_actions_are_saved(self):
+    def test_full_donation_lifecycle_is_traced(self):
         donation = self.create_donation()
 
         self.post_action(self.association, "donation", donation.pk, "RESERVE")
@@ -208,79 +275,150 @@ class StatusActionTests(TestCase):
 
         donation.refresh_from_db()
         self.assertEqual(donation.statut, "DISTRIBUE")
+        statuts = list(services.historique(donation).values_list("nouveau_statut", flat=True))
+        self.assertEqual(statuts, ["RESERVE", "COLLECTE", "RECU", "DISTRIBUE"])
+
+    def test_donation_cannot_be_reserved_twice(self):
+        donation = self.create_donation()
+        other_asso = self.create_user("association", "asso2@example.com")
+        services.reserver_don(donation.pk, self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(donation.pk, other_asso)
+        self.assertEqual(Reservation.objects.filter(don=donation).count(), 1)
+
+    def test_donor_cannot_cancel_someone_elses_donation(self):
+        donation = self.create_donation()
+        other = self.create_user("donateur", "other-d@example.com")
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_don(donation.pk, "ANNULE", other)
 
     def test_association_can_create_mission_after_donor_confirms(self):
         donation = self.create_donation("RESERVE")
-        Reservation.objects.create(
-            don=donation,
-            association=self.association,
-            quantite=donation.quantite,
-            statut="CONFIRMEE",
-        )
+        Reservation.objects.create(don=donation, association=self.association, quantite=3, statut="CONFIRMEE")
 
         self.post_action(self.association, "mission", donation.pk, "CREE")
 
         mission = Mission.objects.get(don=donation)
         self.assertEqual(mission.statut, "CREE")
-        self.assertEqual(mission.point_livraison, self.association.ville or donation.localisation)
+        self.assertEqual(mission.association, self.association)
+        self.assertEqual(mission.point_livraison, "Tunis")
+        self.assertTrue(Notification.objects.filter(destinataire=self.logistician).exists())
 
     def test_delivery_actions_update_mission_and_donation(self):
         donation = self.create_donation("RESERVE")
         mission = Mission.objects.create(
-            don=donation,
-            point_collecte="Tunis",
-            point_livraison="Tunis",
-            distance_km=5,
-            type_livreur="Vélo",
-            date_creation=date.today(),
+            don=donation, association=self.association,
+            point_collecte="Tunis", point_livraison="Tunis",
         )
 
-        self.post_action(self.logistician, "delivery", mission.pk, "ACCEPTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "EN_ROUTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "RECUPERE")
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            self.post_action(self.logistician, "delivery", mission.pk, code)
         donation.refresh_from_db()
         self.assertEqual(donation.statut, "COLLECTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "EN_LIVRAISON")
-        self.post_action(self.logistician, "delivery", mission.pk, "LIVRE")
+        for code in ("EN_LIVRAISON", "LIVRE"):
+            self.post_action(self.logistician, "delivery", mission.pk, code)
 
         mission.refresh_from_db()
         donation.refresh_from_db()
         self.assertEqual(mission.statut, "LIVRE")
+        self.assertEqual(mission.livreur, self.logistician)
+        self.assertIsNotNone(mission.date_livraison)
         self.assertEqual(donation.statut, "RECU")
 
-    def create_request(self, status):
-        return DemandeAide.objects.create(
-            beneficiaire=self.beneficiary,
-            categorie=self.category,
-            titre="Besoin alimentaire",
-            description="Demande de produits alimentaires",
-            quantite=2,
-            motif="Besoin urgent",
-            priorite="MOYENNE",
-            localisation="Tunis",
-            statut=status,
-            date_creation=date.today(),
-        )
+    def test_wrong_role_action_is_refused(self):
+        help_request = self.create_request("EN_ATTENTE")
+        self.post_action(self.donor, "request", help_request.pk, "VALIDE")
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.statut, "EN_ATTENTE")
+        self.assertFalse(HistoriqueStatut.objects.filter(objet_type="demande", objet_id=help_request.pk).exists())
 
-    def test_mot_de_passe_oublie_flux_complet(self):
-        from django.core import signing
-        # 1. Demande de réinitialisation
-        response = self.client.post(reverse("mot_de_passe_oublie"), {
-            "email": self.donor.email,
-        })
-        self.assertRedirects(response, reverse("login"))
 
-        # 2. Utilisation du token généré
-        token = signing.dumps({"email": self.donor.email}, salt="pwd-reset")
-        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=[token]), {
-            "nouveau_mot_de_passe": "nouveauPass123",
-            "confirmation": "nouveauPass123",
-        })
-        self.assertRedirects(response, reverse("login"))
+class ApiAuthTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
 
-        # 3. Vérification de la connexion avec le nouveau mot de passe
-        response = self.client.post(reverse("login"), {
-            "email": self.donor.email,
-            "mot_de_passe": "nouveauPass123",
-        })
-        self.assertRedirects(response, reverse("dashboard"))
+    def login(self, email="donor@example.com", password=PASSWORD):
+        return self.api.post(reverse("api:login"), {"email": email, "password": password}, format="json")
+
+    def test_jwt_login_returns_tokens_and_user(self):
+        response = self.login(email="DONOR@example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertEqual(response.data["user"]["role"], "donateur")
+
+    def test_jwt_login_wrong_password(self):
+        self.assertEqual(self.login(password="wrong").status_code, 401)
+
+    def test_blocked_user_gets_no_token(self):
+        self.donor.is_active = False
+        self.donor.save()
+        self.assertEqual(self.login().status_code, 401)
+
+    def test_me_requires_token(self):
+        self.assertEqual(self.api.get(reverse("api:me")).status_code, 401)
+        access = self.login().data["access"]
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = self.api.get(reverse("api:me"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["email"], self.donor.email)
+
+    def test_me_cannot_change_role(self):
+        access = self.login().data["access"]
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.api.patch(reverse("api:me"), {"role": "admin", "ville": "Sousse"}, format="json")
+        self.donor.refresh_from_db()
+        self.assertEqual(self.donor.role, "donateur")
+        self.assertEqual(self.donor.ville, "Sousse")
+
+    def test_logout_blacklists_refresh_token(self):
+        tokens = self.login().data
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        self.assertEqual(self.api.post(reverse("api:logout"), {"refresh": tokens["refresh"]}, format="json").status_code, 205)
+        response = self.api.post(reverse("api:token_refresh"), {"refresh": tokens["refresh"]}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_categories_are_public(self):
+        Categorie.objects.create(nom="Inactive", active=False)
+        response = self.api.get(reverse("api:categories"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([c["nom"] for c in response.data], ["Alimentation"])
+
+
+class SeedTests(TestCase):
+    def test_seed_is_idempotent(self):
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        self.assertEqual(Categorie.objects.count(), 5)
+        self.assertEqual(Utilisateur.objects.filter(email__endswith="@demo.tn").count(), 6)
+        self.assertEqual(Don.objects.count(), 5)
+        self.assertTrue(ProfilAssociation.objects.get(utilisateur__email="association@demo.tn").est_verifiee)
+
+
+class PageSmokeTests(BaseTestCase):
+    """Chaque page du menu de chaque rôle s'affiche sans erreur."""
+
+    def test_every_menu_page_renders_for_every_role(self):
+        from .context_processors import ADMIN_EXTRA, MENUS
+
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        users = {
+            "donateur": Utilisateur.objects.get(email="donateur@demo.tn"),
+            "association": Utilisateur.objects.get(email="association@demo.tn"),
+            "beneficiaire": Utilisateur.objects.get(email="beneficiaire@demo.tn"),
+            "logistique": Utilisateur.objects.get(email="livreur@demo.tn"),
+            "admin": admin,
+        }
+        for role, user in users.items():
+            self.client.force_login(user)
+            pages = MENUS[role] + (ADMIN_EXTRA if role == "admin" else [])
+            for _label, name in pages:
+                with self.subTest(role=role, page=name):
+                    self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        don = Don.objects.first()
+        demande = DemandeAide.objects.first()
+        self.client.force_login(users["association"])
+        self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[demande.pk])).status_code, 200)

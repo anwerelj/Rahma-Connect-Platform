@@ -1,14 +1,14 @@
 
 from datetime import date
 from django import forms
-from django.contrib.auth.hashers import check_password
 from . import data as db
 from .models import Utilisateur
+from .services import ROLES_INSCRIPTION
 
 
-def category_choices():
-    """Returns list of categories for dropdowns."""
-    return [(c["id"], c["nom"]) for c in db.CATEGORIES]
+def category_field(label):
+    """Liste déroulante des catégories actives (renvoie un objet Categorie)."""
+    return forms.ModelChoiceField(label=label, queryset=db.categories_actives(), empty_label=None)
 
 
 PRIORITY_CHOICES = [(code, label) for code, (label, _) in db.PRIORITY.items()]
@@ -32,7 +32,7 @@ class RegisterForm(StyledForm):
     telephone = forms.CharField(label="Téléphone", max_length=20)
     role = forms.ChoiceField(
         label="Je m'inscris comme",
-        choices=[(k, v) for k, v in db.ROLES.items() if k != "admin"],
+        choices=ROLES_INSCRIPTION,
     )
     mot_de_passe = forms.CharField(label="Mot de passe", min_length=8, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput)
@@ -98,7 +98,7 @@ class ProfilForm(StyledForm):
         if nouveau:
             if not actuel:
                 self.add_error("mot_de_passe_actuel", "Entrez votre mot de passe actuel pour le modifier.")
-            elif self._user and not check_password(actuel, self._user.password_hash):
+            elif self._user and not self._user.check_password(actuel):
                 self.add_error("mot_de_passe_actuel", "Mot de passe actuel incorrect.")
             if nouveau != confirmation:
                 self.add_error("confirmation_mot_de_passe", "Les deux nouveaux mots de passe ne correspondent pas.")
@@ -106,7 +106,7 @@ class ProfilForm(StyledForm):
 
 
 class DonationForm(StyledForm):
-    categorie = forms.ChoiceField(label="Catégorie")
+    categorie = category_field("Catégorie")
     titre = forms.CharField(label="Titre du don", max_length=80)
     description = forms.CharField(label="Description", widget=forms.Textarea(attrs={"rows": 3}))
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
@@ -124,9 +124,6 @@ class DonationForm(StyledForm):
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
 
     def clean_date_limite(self):
         value = self.cleaned_data.get("date_limite")
@@ -136,7 +133,7 @@ class DonationForm(StyledForm):
 
 
 class HelpRequestForm(StyledForm):
-    categorie = forms.ChoiceField(label="Type de ressource")
+    categorie = category_field("Type de ressource")
     titre = forms.CharField(label="Ressource souhaitée", max_length=80)
     description = forms.CharField(label="Détails", widget=forms.Textarea(attrs={"rows": 3}))
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
@@ -144,22 +141,16 @@ class HelpRequestForm(StyledForm):
     priorite = forms.ChoiceField(label="Urgence", choices=PRIORITY_CHOICES, initial="MOYENNE")
     localisation = forms.CharField(label="Votre ville ou quartier", max_length=80)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
 
 
 class NeedForm(StyledForm):
     """Formulaire pour qu'une association déclare un besoin."""
-    categorie = forms.ChoiceField(label="Catégorie")
+    categorie = category_field("Catégorie")
     description = forms.CharField(label="Description du besoin", max_length=200)
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
     priorite = forms.ChoiceField(label="Priorité", choices=PRIORITY_CHOICES, initial="MOYENNE")
     localisation = forms.CharField(label="Lieu de livraison", max_length=80)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
 
 
 class MotDePasseOublieForm(StyledForm):
@@ -168,7 +159,7 @@ class MotDePasseOublieForm(StyledForm):
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
-        if not Utilisateur.objects.filter(email__iexact=email, actif=True).exists():
+        if not Utilisateur.objects.filter(email__iexact=email, is_active=True).exists():
             raise forms.ValidationError("Aucun compte actif trouvé avec cette adresse e-mail.")
         return email
 

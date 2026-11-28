@@ -1,1 +1,52 @@
-# Rahma-Connect-Platform
+# Rahma Connect Platform
+
+Plateforme de solidarité et de redistribution des ressources (donateurs, associations, bénéficiaires, partenaires logistiques, administrateur).
+
+- **Web** : Django + templates (dossier `rahma_connect/core/templates`)
+- **API mobile** : Django REST Framework + JWT (`/api/`)
+- **Logique métier** : `rahma_connect/core/services/` — partagée par le web et l'API. Une vue (web ou API) ne modifie jamais un statut directement : elle appelle un service.
+
+## Installation
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+cd rahma_connect
+copy .env.example .env      # puis compléter si besoin (Mailtrap, SECRET_KEY...)
+python manage.py migrate
+python manage.py seed --demo                       # catégories + comptes/données de démo
+python manage.py seed --admin-email admin@rahma.tn # compte administrateur (mot de passe demandé)
+python manage.py runserver
+```
+
+Comptes de démonstration (développement uniquement) : voir `DEMO_USERS` et `DEMO_PASSWORD` dans
+`rahma_connect/core/management/commands/seed.py`.
+
+Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la console du serveur.
+
+Tests : `python manage.py test core`
+
+Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
+
+## API REST (application mobile)
+
+Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
+Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque refresh renvoie un nouveau refresh token).
+
+| Méthode | URL | Corps | Réponse |
+|---|---|---|---|
+| POST | `/api/auth/login/` | `{email, password}` | `{access, refresh, user}` |
+| POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
+| POST | `/api/auth/verify/` | `{token}` | 200 si valide |
+| POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
+| GET / PATCH | `/api/auth/me/` | champs du profil | profil de l'utilisateur |
+| GET | `/api/categories/` | — | catégories actives (public) |
+
+Le jeton d'accès contient aussi `role` et `nom` (claims JWT). Un compte bloqué (`is_active = False`) ne peut plus obtenir de jeton.
+
+## Modèle de données (résumé)
+
+- `Utilisateur` (connexion par e-mail, champ `role`) + `ProfilDonateur`, `ProfilAssociation` (vérification par l'admin), `ProfilBeneficiaire`
+- `Categorie`, `Don` (référence `RAHMA-DON-AAAA-NNNN`), `DemandeAide`, `Besoin`, `Reservation` (une seule active par don), `Stock` + `MouvementStock`, `Mission`
+- Support : `HistoriqueStatut` (traçabilité de chaque changement de statut), `Notification`, `Signalement`

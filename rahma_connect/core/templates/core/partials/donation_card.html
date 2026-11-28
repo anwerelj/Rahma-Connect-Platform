@@ -3,7 +3,7 @@
   <div class="don-body">
 
     <div class="row-between">
-      <span class="tag">{{ d.cat_nom }}</span>
+      <span class="tag">{{ d.categorie.nom }}</span>
       {{ d.statut|badge:"donation" }}
     </div>
 
@@ -11,7 +11,7 @@
     <p class="muted">{{ d.description|truncatechars:80 }}</p>
 
     <ul class="meta">
-      <li>{{ d.localisation }} · {{ d.distance_km }} km</li>
+      <li>{{ d.localisation }}{% if d.distance_km is not None %} · {{ d.distance_km }} km{% endif %}</li>
       <li>Quantité : {{ d.quantite }}</li>
       <li>État : {{ d.etat }}</li>
       {% if d.date_limite %}

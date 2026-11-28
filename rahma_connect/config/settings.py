@@ -1,10 +1,10 @@
-
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Chargement du fichier .env local
+# Chargement du fichier .env local (voir .env.example)
 env_file = BASE_DIR / ".env"
 if env_file.is_file():
     with open(env_file, "r", encoding="utf-8") as f:
@@ -14,45 +14,46 @@ if env_file.is_file():
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
-# Clé secrète pour le chiffrement (à changer en production)
-SECRET_KEY = "dev-only-change-me-rahma-connect"
 
-# Mode développement (à désactiver en production)
-DEBUG = True
-
-# Domaines autorisés (à restreindre en production)
-ALLOWED_HOSTS = ["*"]
+def env_bool(name, default=False):
+    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
 
-# Les apps Django qu'on utilise dans ce projet.
-# "core" c'est notre application principale qu'on a créée.
+# Clé secrète : à définir dans .env en production.
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me-rahma-connect")
+
+# Mode développement (mettre DEBUG=False dans .env en production)
+DEBUG = env_bool("DEBUG", True)
+
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+
+
 INSTALLED_APPS = [
-    "django.contrib.staticfiles",  # sert les fichiers CSS/JS
-    "django.contrib.messages",     # les messages flash (succès, erreur...)
+    "django.contrib.admin",
+    "django.contrib.auth",          # système d'authentification Django
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",      # les messages flash (succès, erreur...)
+    "django.contrib.staticfiles",   # sert les fichiers CSS/JS
+    "rest_framework",               # API REST pour l'application mobile
+    "rest_framework_simplejwt.token_blacklist",  # déconnexion JWT (refresh tokens révoqués)
     "core",
 ]
 
 
-# Le middleware, c'est une suite de fonctions qui s'exécutent
-# à chaque requête HTTP avant d'arriver à la vue.
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 
-# Django lit ce fichier en premier pour trouver les URLs du projet.
 ROOT_URLCONF = "config.urls"
 
-
-# Configuration des templates HTML.
-# APP_DIRS=True : Django cherche automatiquement les templates
-# dans le dossier "templates/" de chaque app installée.
-# Les context_processors injectent des variables dans tous les templates.
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -61,6 +62,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 # Ajoute le rôle et le menu à chaque page.
                 "core.context_processors.rahma",
@@ -72,9 +74,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-# SQLite : la base de données la plus simple, Django l'utilise par défaut.
-# Le fichier db.sqlite3 sera créé automatiquement la première fois
-# qu'on lance "python manage.py migrate".
+# SQLite en développement. PostgreSQL (prévu par le cahier des charges)
+# pourra être branché ici plus tard sans changer le reste du code.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -83,30 +84,86 @@ DATABASES = {
 }
 
 
-# Les sessions sont stockées dans des fichiers au lieu d'une base de données.
-# Chaque utilisateur a son propre fichier dans le dossier .sessions/.
+# ---------------------------------------------------------------------------
+# Authentification
+# ---------------------------------------------------------------------------
+
+# Notre modèle utilisateur personnalisé (connexion par e-mail + rôle).
+AUTH_USER_MODEL = "core.Utilisateur"
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# Les sessions sont stockées dans des fichiers (dossier .sessions/).
 (BASE_DIR / ".sessions").mkdir(exist_ok=True)
 SESSION_ENGINE = "django.contrib.sessions.backends.file"
 SESSION_FILE_PATH = str(BASE_DIR / ".sessions")
 
 
+# ---------------------------------------------------------------------------
+# API REST (Django REST Framework + JWT pour l'application mobile)
+# ---------------------------------------------------------------------------
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "30"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DAYS", "7"))),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+
 # Paramètres régionaux du projet.
 LANGUAGE_CODE = "fr"
 TIME_ZONE = "Africa/Tunis"
-USE_I18N = False
+USE_I18N = True
 USE_TZ = True
 
 
-# Mailtrap Email Sandbox (SMTP)
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "sandbox.smtp.mailtrap.io"
-EMAIL_PORT = 2525
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "a0f48e7375567a")
+# ---------------------------------------------------------------------------
+# E-mails (Mailtrap). Sans identifiants dans .env, les e-mails sont
+# affichés dans la console au lieu d'être envoyés.
+# ---------------------------------------------------------------------------
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = True
+if EMAIL_HOST_USER:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.getenv("EMAIL_HOST", "sandbox.smtp.mailtrap.io")
+    EMAIL_PORT = int(os.getenv("EMAIL_PORT", "2525"))
+    EMAIL_USE_TLS = True
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Rahma Connect <noreply@rahma-connect.tn>")
 
 
 STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# Tests plus rapides : hachage de mot de passe léger (uniquement pendant "manage.py test").
+import sys  # noqa: E402
+
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

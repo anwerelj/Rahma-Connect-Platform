@@ -68,3 +68,5 @@ build/
 # System
 .DS_Store
 Thumbs.db
+# Modèle de configuration (doit être versionné)
+!.env.example

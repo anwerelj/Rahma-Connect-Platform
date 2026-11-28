@@ -6,13 +6,13 @@
   {% for r in items %}
     <div class="list-item">
       <div class="grow"><strong><a href="{% url 'don_detail' r.don.id %}">{{ r.don.titre }}</a></strong>
-        <small class="muted block">{{ r.association }} · {{ r.quantite }} unité(s) · {{ r.date|date:"d/m/Y" }}</small></div>
+        <small class="muted block">{{ r.association.nom }} · {{ r.quantite }} unité(s) · {{ r.date_creation|date:"d/m/Y" }}</small></div>
       {% if r.statut == "EN_ATTENTE" %}
         <span class="badge badge-amber">En attente de votre réponse</span>
         {% include "core/partials/status_button.html" with kind="reservation" pk=r.id code="CONFIRMEE" label="Accepter" %}
         {% include "core/partials/status_button.html" with kind="reservation" pk=r.id code="REFUSEE" label="Refuser" cls="btn-danger" %}
       {% elif r.statut == "CONFIRMEE" %}<span class="badge badge-green">Confirmée</span>
-      {% else %}<span class="badge badge-red">Refusée</span>{% endif %}
+      {% else %}<span class="badge badge-red">{{ r.get_statut_display }}</span>{% endif %}
     </div>
   {% empty %}<p class="empty">Aucune réservation.</p>{% endfor %}
 </div>

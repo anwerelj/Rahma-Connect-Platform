@@ -11,7 +11,7 @@
       <li><div><strong>Collecte</strong><small class="muted block">{{ m.point_collecte }}</small></div></li>
       <li><div><strong>Livraison</strong><small class="muted block">{{ m.point_livraison }}</small></div></li>
     </ul>
-    <p class="muted">{{ m.distance_km }} km · {{ m.type_livreur }}</p>
+    {% if m.distance_km is not None %}<p class="muted">{{ m.distance_km }} km</p>{% endif %}
     <div class="actions">
       {% if next_step %}
         {% include "core/partials/status_button.html" with kind="delivery" pk=m.id code=next_step.0 label=next_step.1 %}
