@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import views
+from . import views, views_dons
 
 app_name = "api"
 
@@ -19,4 +19,10 @@ urlpatterns = [
 
     # Catalogue
     path("categories/", views.CategorieListView.as_view(), name="categories"),
+
+    # Dons (BF2)
+    path("dons/", views_dons.DonListCreateView.as_view(), name="dons"),
+    path("dons/<int:pk>/", views_dons.DonDetailView.as_view(), name="don_detail"),
+    path("dons/<int:pk>/statut/", views_dons.DonStatutView.as_view(), name="don_statut"),
+    path("mes-dons/", views_dons.MesDonsView.as_view(), name="mes_dons"),
 ]

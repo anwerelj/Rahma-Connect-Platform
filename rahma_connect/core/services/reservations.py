@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Don, Mission, Reservation, Utilisateur
+from ..models import Don, Mission, ProfilAssociation, Reservation, Utilisateur
 from .donations import _exiger_role, _verrouiller
 from .errors import ActionRefusee, PermissionRefusee
 from .geo import distance_entre
@@ -21,9 +21,19 @@ R = Utilisateur.Role
 def reserver_don(don_id, association, demande=None, besoin=None):
     """L'association réserve un don disponible ; le donateur doit confirmer."""
     _exiger_role(association, R.ASSOCIATION)
+    if not association.is_admin:
+        verifiee = ProfilAssociation.objects.filter(
+            utilisateur=association, statut_verification=ProfilAssociation.Verification.VERIFIEE,
+        ).exists()
+        if not verifiee:
+            raise PermissionRefusee(
+                "Votre association doit être vérifiée par un administrateur avant de réserver des dons."
+            )
     don = _verrouiller(Don, don_id)
     if don.statut != Don.Statut.DISPONIBLE:
         raise ActionRefusee("Ce don n'est plus disponible.")
+    if don.est_expire:
+        raise ActionRefusee("La date limite de ce don est dépassée.")
     try:
         with transaction.atomic():
             reservation = Reservation.objects.create(

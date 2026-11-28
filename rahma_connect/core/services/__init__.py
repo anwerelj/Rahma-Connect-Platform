@@ -19,13 +19,18 @@ from .accounts import (
 )
 from .associations import creer_besoin
 from .donations import (
+    CHAMPS_DON_MODIFIABLES,
     changer_statut_don,
     confirmer_reception_demande,
+    dons_disponibles,
+    dons_visibles,
+    modifier_don,
     publier_don,
     soumettre_demande,
     traiter_demande,
 )
 from .errors import ActionRefusee, Introuvable, PermissionRefusee
+from .photos import preparer_photo
 from .reservations import (
     ETAPE_SUIVANTE,
     avancer_mission,
@@ -40,9 +45,10 @@ __all__ = [
     "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
     "reinitialiser_mot_de_passe", "utilisateur_du_lien",
     "creer_besoin",
-    "changer_statut_don", "confirmer_reception_demande", "publier_don",
+    "CHAMPS_DON_MODIFIABLES", "changer_statut_don", "confirmer_reception_demande",
+    "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
     "soumettre_demande", "traiter_demande",
-    "ActionRefusee", "Introuvable", "PermissionRefusee",
+    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo",
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
     "historique", "notifier",
 ]

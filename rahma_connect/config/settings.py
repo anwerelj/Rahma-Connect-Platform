@@ -172,6 +172,13 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Rahma Connect <noreply@rah
 
 STATIC_URL = "static/"
 
+# Fichiers envoyés par les utilisateurs (photos des dons).
+# En production, ils doivent être servis par le serveur web (nginx...), pas par Django.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+DON_PHOTO_MAX_OCTETS = 5 * 1024 * 1024   # 5 Mo par photo
+DON_PHOTO_MAX_PIXELS = 1600              # côté le plus long après redimensionnement
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 

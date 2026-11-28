@@ -23,7 +23,7 @@ def _scope(qs, user, field="association"):
 @role_required("association")
 def donations_list(request):
     """Liste des dons disponibles à réserver."""
-    donations = Don.objects.filter(statut=Don.Statut.DISPONIBLE).select_related("categorie", "donateur")
+    donations = services.dons_disponibles().select_related("categorie", "donateur")
     cat = request.GET.get("categorie", "")
     q = request.GET.get("q", "").strip()
     sort = request.GET.get("tri", "recent")

@@ -31,6 +31,8 @@ class BaseTestCase(TestCase):
         self.category = Categorie.objects.create(nom="Alimentation")
         self.donor = self.create_user("donateur", "donor@example.com")
         self.association = self.create_user("association", "association@example.com", ville="Tunis")
+        # Seule une association vérifiée peut réserver des dons (BF2).
+        ProfilAssociation.objects.filter(utilisateur=self.association).update(statut_verification="VERIFIEE")
         self.beneficiary = self.create_user("beneficiaire", "beneficiary@example.com")
         self.logistician = self.create_user("logistique", "logistician@example.com")
 
@@ -38,6 +40,9 @@ class BaseTestCase(TestCase):
         return services.inscrire_utilisateur(
             nom=email.split("@")[0], email=email, password=PASSWORD, role=role, **extra,
         )
+
+    def set_pending(self, association):
+        ProfilAssociation.objects.filter(utilisateur=association).update(statut_verification="EN_ATTENTE")
 
     def post_action(self, user, kind, pk, code, next_url="/"):
         self.client.force_login(user)
@@ -314,6 +319,7 @@ class WorkflowTests(BaseTestCase):
     def test_donation_cannot_be_reserved_twice(self):
         donation = self.create_donation()
         other_asso = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=other_asso).update(statut_verification="VERIFIEE")
         services.reserver_don(donation.pk, self.association)
         with self.assertRaises(services.ActionRefusee):
             services.reserver_don(donation.pk, other_asso)
@@ -498,6 +504,7 @@ class ApiAccountTests(BaseTestCase):
         self.assertFalse(Utilisateur.objects.filter(email="asso2@example.com").exists())
 
     def test_me_exposes_and_updates_role_profile(self):
+        self.set_pending(self.association)
         self.auth(self.association)
         response = self.api.get(reverse("api:me"))
         self.assertEqual(response.data["profil"]["statut_verification"], "EN_ATTENTE")
@@ -506,6 +513,7 @@ class ApiAccountTests(BaseTestCase):
         self.assertEqual(response.data["profil"]["description"], "Aide alimentaire")
 
     def test_me_cannot_self_verify_association_or_take_email(self):
+        self.set_pending(self.association)
         self.auth(self.association)
         response = self.api.patch(reverse("api:me"), {"profil": {"statut_verification": "VERIFIEE"}}, format="json")
         self.assertEqual(response.status_code, 400)
@@ -618,6 +626,7 @@ class AssociationAccountTests(BaseTestCase):
         self.assertFalse(ProfilAssociation.objects.filter(utilisateur__email="donor2@example.com").exists())
 
     def test_association_can_edit_its_profile_on_web(self):
+        self.set_pending(self.association)
         self.client.force_login(self.association)
         response = self.client.get(reverse("profil"))
         self.assertContains(response, "numero_enregistrement")
@@ -637,3 +646,250 @@ class AssociationAccountTests(BaseTestCase):
     def test_donor_profile_page_has_no_association_fields(self):
         self.client.force_login(self.donor)
         self.assertNotContains(self.client.get(reverse("profil")), "numero_enregistrement")
+
+
+# ---------------------------------------------------------------------------
+# BF2 — dons : photos, modification, expiration, API mobile
+# ---------------------------------------------------------------------------
+
+import shutil
+import tempfile
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
+
+_MEDIA_TEST = tempfile.mkdtemp(prefix="rahma-media-test-")
+
+
+def image_upload(name="photo.jpg", fmt="JPEG", size=(2400, 1200), exif_gps=False):
+    buf = BytesIO()
+    img = Image.new("RGB", size, (200, 80, 40))
+    kwargs = {}
+    if exif_gps:
+        exif = Image.Exif()
+        exif[0x010F] = "PhoneMaker"          # Make
+        exif[0x8825] = {1: "N", 2: (36.0, 48.0, 0.0)}  # GPSInfo
+        kwargs["exif"] = exif
+    img.save(buf, format=fmt, **kwargs)
+    content_type = {"JPEG": "image/jpeg", "PNG": "image/png", "GIF": "image/gif"}[fmt]
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=content_type)
+
+
+@override_settings(MEDIA_ROOT=_MEDIA_TEST)
+class DonationBF2Tests(BaseTestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_MEDIA_TEST, ignore_errors=True)
+
+    def donation_payload(self, **extra):
+        data = {
+            "categorie": self.category.pk, "titre": "Couvertures", "description": "Lot de couvertures",
+            "quantite": 4, "etat": "Bon", "localisation": "Tunis",
+        }
+        data.update(extra)
+        return data
+
+    # --- photos -----------------------------------------------------------
+    def test_web_publish_with_photo_is_resized_and_stripped(self):
+        self.client.force_login(self.donor)
+        response = self.client.post(reverse("don_nouveau"), self.donation_payload(photo=image_upload(exif_gps=True)))
+        self.assertRedirects(response, reverse("mes_dons"))
+        don = Don.objects.get(titre="Couvertures")
+        self.assertTrue(don.photo.name.startswith("dons/"))
+        self.assertTrue(don.photo.name.endswith(".jpg"))
+        with Image.open(don.photo.path) as img:
+            self.assertEqual(img.format, "JPEG")
+            self.assertLessEqual(max(img.size), 1600)
+            self.assertEqual(len(img.getexif()), 0)
+
+    def test_png_with_transparency_is_converted(self):
+        buf = BytesIO()
+        Image.new("RGBA", (50, 50), (0, 0, 0, 0)).save(buf, format="PNG")
+        upload = SimpleUploadedFile("t.png", buf.getvalue(), content_type="image/png")
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=upload)
+        with Image.open(don.photo.path) as img:
+            self.assertEqual(img.mode, "RGB")
+
+    def test_non_image_and_unsupported_format_are_refused(self):
+        fake = SimpleUploadedFile("x.jpg", b"not an image", content_type="image/jpeg")
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(fake)
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(image_upload("x.gif", fmt="GIF", size=(10, 10)))
+
+    @override_settings(DON_PHOTO_MAX_OCTETS=1000)
+    def test_too_large_photo_is_refused(self):
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(image_upload(size=(800, 800)))
+
+    # --- modification -----------------------------------------------------
+    def test_donor_can_edit_available_donation_and_replace_photo(self):
+        don = services.publier_don(self.donor, titre="Old", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=image_upload())
+        old_path = don.photo.path
+        self.client.force_login(self.donor)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("don_modifier", args=[don.pk]),
+                                        self.donation_payload(titre="New", photo=image_upload()))
+        self.assertRedirects(response, reverse("don_detail", args=[don.pk]))
+        don.refresh_from_db()
+        self.assertEqual(don.titre, "New")
+        self.assertNotEqual(don.photo.path, old_path)
+        import os
+        self.assertFalse(os.path.exists(old_path))
+
+    def test_reserved_donation_cannot_be_edited(self):
+        don = self.create_donation("RESERVE")
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_don(don.pk, self.donor, titre="X")
+        self.client.force_login(self.donor)
+        response = self.client.get(reverse("don_modifier", args=[don.pk]))
+        self.assertRedirects(response, reverse("don_detail", args=[don.pk]))
+
+    def test_other_donor_cannot_edit_or_view(self):
+        don = self.create_donation()
+        other = self.create_user("donateur", "other@example.com")
+        with self.assertRaises(services.PermissionRefusee):
+            services.modifier_don(don.pk, other, titre="X")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("don_modifier", args=[don.pk])).status_code, 404)
+
+    def test_association_and_logistics_can_view_any_donation(self):
+        don = self.create_donation()
+        for user in (self.association, self.logistician):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 200)
+
+    # --- expiration et vérification -------------------------------------
+    def test_expired_donations_are_hidden_and_cannot_be_reserved(self):
+        expired = self.create_donation()
+        Don.objects.filter(pk=expired.pk).update(date_limite=timezone.localdate() - timedelta(days=1))
+        fresh = self.create_donation()
+        self.assertEqual(list(services.dons_disponibles()), [fresh])
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(expired.pk, self.association)
+        self.client.force_login(self.association)
+        self.assertNotContains(self.client.get(reverse("dons_liste")), reverse("don_detail", args=[expired.pk]))
+
+    def test_unverified_association_cannot_reserve(self):
+        self.set_pending(self.association)
+        don = self.create_donation()
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.association)
+        don.refresh_from_db()
+        self.assertEqual(don.statut, "DISPONIBLE")
+
+    def test_publish_refuses_past_deadline(self):
+        with self.assertRaises(services.ActionRefusee):
+            services.publier_don(self.donor, titre="T", categorie=self.category, description="d", quantite=1,
+                                 etat="Bon", localisation="Tunis",
+                                 date_limite=timezone.localdate() - timedelta(days=1))
+
+
+@override_settings(MEDIA_ROOT=_MEDIA_TEST)
+class ApiDonationTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def test_donor_publishes_with_photo_via_multipart(self):
+        self.as_user(self.donor)
+        response = self.api.post(reverse("api:dons"), {
+            "titre": "Livres", "categorie": self.category.pk, "description": "Livres scolaires",
+            "quantite": 10, "etat": "Bon", "localisation": "Sousse", "photo": image_upload(),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(response.data["ref"].startswith("RAHMA-DON-"))
+        self.assertTrue(response.data["photo"].startswith("http://testserver/media/dons/"))
+
+    def test_only_donors_can_publish(self):
+        self.as_user(self.association)
+        response = self.api.post(reverse("api:dons"), {
+            "titre": "X", "categorie": self.category.pk, "description": "d",
+            "quantite": 1, "etat": "Bon", "localisation": "Tunis",
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_publish_validation_errors(self):
+        self.as_user(self.donor)
+        response = self.api.post(reverse("api:dons"), {"titre": "X", "quantite": 0}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("quantite", response.data)
+        self.assertIn("categorie", response.data)
+
+    def test_list_available_filters_and_permissions(self):
+        a = self.create_donation()
+        Don.objects.filter(pk=a.pk).update(titre="Riz")
+        self.create_donation()
+        self.create_donation("RESERVE")
+        self.as_user(self.association)
+        response = self.api.get(reverse("api:dons"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 2)
+        response = self.api.get(reverse("api:dons"), {"q": "riz", "tri": "distance"})
+        self.assertEqual([d["id"] for d in response.data["results"]], [a.pk])
+        self.as_user(self.donor)
+        self.assertEqual(self.api.get(reverse("api:dons")).status_code, 403)
+
+    def test_detail_includes_history_and_hides_other_donors(self):
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis")
+        self.as_user(self.donor)
+        response = self.api.get(reverse("api:don_detail", args=[don.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["historique"][0]["nouveau_statut"], "DISPONIBLE")
+        self.as_user(self.create_user("donateur", "other@example.com"))
+        self.assertEqual(self.api.get(reverse("api:don_detail", args=[don.pk])).status_code, 404)
+
+    def test_patch_edits_and_removes_photo(self):
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=image_upload())
+        self.as_user(self.donor)
+        response = self.api.patch(reverse("api:don_detail", args=[don.pk]),
+                                  {"quantite": 5, "supprimer_photo": True}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["quantite"], 5)
+        self.assertIsNone(response.data["photo"])
+
+    def test_patch_refused_once_reserved(self):
+        don = self.create_donation("RESERVE")
+        self.as_user(self.donor)
+        response = self.api.patch(reverse("api:don_detail", args=[don.pk]), {"quantite": 5}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_status_flow_through_api(self):
+        don = self.create_donation()
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["statut"], "RESERVE")
+        # le donateur ne peut pas sauter d'étape (RECU est une action d'association)
+        self.as_user(self.donor)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RECU"}, format="json")
+        self.assertIn(r.status_code, (400, 403))
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "COLLECTE"}, format="json")
+        self.assertEqual(r.data["statut"], "COLLECTE")
+
+    def test_unverified_association_gets_403_on_reserve(self):
+        self.set_pending(self.association)
+        don = self.create_donation()
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_mes_dons_lists_only_own_donations(self):
+        mine = self.create_donation()
+        self.create_donation(donor=self.create_user("donateur", "other@example.com"))
+        self.as_user(self.donor)
+        response = self.api.get(reverse("api:mes_dons"))
+        self.assertEqual([d["id"] for d in response.data["results"]], [mine.pk])
+        self.assertEqual(self.api.get(reverse("api:mes_dons"), {"statut": "ANNULE"}).data["count"], 0)
+

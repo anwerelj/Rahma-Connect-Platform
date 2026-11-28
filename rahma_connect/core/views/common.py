@@ -179,7 +179,7 @@ def dashboard(request):
         ]
         ctx["pending"] = pending
         ctx["available"] = _avec_distance(
-            Don.objects.filter(statut=Don.Statut.DISPONIBLE).select_related("categorie", "donateur")[:4], user,
+            services.dons_disponibles().select_related("categorie", "donateur")[:4], user,
         )
 
     elif role == "logistique":

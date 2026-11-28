@@ -46,6 +46,15 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
 | POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
+| GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
+| POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
+| GET | `/api/dons/<id>/` | — | détail + `historique` (un donateur ne voit que ses dons) |
+| PATCH | `/api/dons/<id>/` | champs partiels, `photo`, `supprimer_photo` | don modifié (tant qu'il est disponible) |
+| POST | `/api/dons/<id>/statut/` | `{statut}` : `RESERVE`, `COLLECTE`, `RECU`, `DISTRIBUE`, `ANNULE` | don mis à jour (mêmes règles que le web) |
+| GET | `/api/mes-dons/` | `?statut=` | dons du donateur connecté |
+
+Photos des dons : JPEG, PNG ou WEBP, 5 Mo max. Elles sont redimensionnées (1600 px) et ré-encodées en JPEG,
+ce qui supprime les métadonnées EXIF (dont la position GPS). En production, servir `/media/` par le serveur web.
 
 Le jeton d'accès contient aussi `role` et `nom` (claims JWT). Un compte bloqué (`is_active = False`) ne peut plus obtenir de jeton.
 

@@ -1,5 +1,6 @@
 {% load ui %}
 <article class="card don-card">
+  {% if d.photo %}<img class="don-thumb" src="{{ d.photo.url }}" alt="" loading="lazy">{% endif %}
   <div class="don-body">
 
     <div class="row-between">
@@ -15,7 +16,7 @@
       <li>Quantité : {{ d.quantite }}</li>
       <li>État : {{ d.etat }}</li>
       {% if d.date_limite %}
-      <li class="warn">Avant le {{ d.date_limite|date:"d/m/Y" }}</li>
+      <li class="warn">{% if d.est_expire %}Expiré le{% else %}Avant le{% endif %} {{ d.date_limite|date:"d/m/Y" }}</li>
       {% endif %}
     </ul>
 

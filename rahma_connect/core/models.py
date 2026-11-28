@@ -20,6 +20,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+def _chemin_photo_don(instance, filename):
+    """Nom de fichier aléatoire : on n'utilise jamais le nom envoyé par l'utilisateur."""
+    import uuid
+    return f"dons/{timezone.now():%Y/%m}/{uuid.uuid4().hex}.jpg"
+
+
 def _coord_field():
     return models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
@@ -201,6 +207,8 @@ class Don(models.Model):
     localisation = models.CharField(max_length=120)
     latitude = _coord_field()
     longitude = _coord_field()
+    # Photo facultative, ré-encodée en JPEG par services.photos (métadonnées EXIF/GPS supprimées).
+    photo = models.ImageField(upload_to=_chemin_photo_don, blank=True)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.DISPONIBLE)
     donateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="dons")
     date_publication = models.DateTimeField(default=timezone.now)
@@ -213,6 +221,11 @@ class Don(models.Model):
 
     def __str__(self):
         return f"{self.ref or 'DON'} — {self.titre}"
+
+    @property
+    def est_expire(self):
+        """Date limite dépassée (le don n'est alors plus proposé aux associations)."""
+        return self.date_limite is not None and self.date_limite < timezone.localdate()
 
     def save(self, *args, **kwargs):
         creating = self.pk is None

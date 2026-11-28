@@ -159,6 +159,21 @@ class DonationForm(StyledForm):
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
+    # Validation complète (taille, format, nettoyage EXIF) dans services.photos.
+    photo = forms.ImageField(
+        label="Photo (facultatif, JPEG/PNG/WEBP, 5 Mo max)",
+        required=False,
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+
+    def __init__(self, *args, edition=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if edition:
+            self.fields["photo"].label = "Remplacer la photo (facultatif)"
+            self.fields["supprimer_photo"] = forms.BooleanField(
+                label="Supprimer la photo actuelle", required=False,
+                widget=forms.CheckboxInput(attrs={"class": "checkbox"}),
+            )
 
     def clean_date_limite(self):
         value = self.cleaned_data.get("date_limite")
