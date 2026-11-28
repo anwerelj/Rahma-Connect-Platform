@@ -122,6 +122,19 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # Anti force brute / anti spam sur les points d'entrée d'authentification
+    # (appliqué via ScopedRateThrottle dans core/api/views.py).
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": os.getenv("THROTTLE_AUTH", "10/min"),
+        "password_reset": os.getenv("THROTTLE_PASSWORD_RESET", "5/hour"),
+    },
+}
+
+# Même protection pour les pages web (core/ratelimit.py) : (max, période en s).
+RATE_LIMITS = {
+    "login": (10, 5 * 60),           # 10 échecs de connexion / 5 min par IP
+    "register": (10, 60 * 60),       # 10 inscriptions / heure par IP
+    "password_reset": (5, 60 * 60),  # 5 demandes de réinitialisation / heure par IP
 }
 
 SIMPLE_JWT = {

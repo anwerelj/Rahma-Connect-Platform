@@ -1,4 +1,4 @@
-﻿{% extends "core/common/base.html" %}
+{% extends "core/common/base.html" %}
 {% block title %}Inscription{% endblock %}
 {% block content %}
 <div class="auth-wrap">
@@ -10,9 +10,26 @@
       <div class="grid-2">
         {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
       </div>
+      {% if form.non_field_errors %}
+        <div class="flash flash-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+      {% endif %}
       <button class="btn btn-primary btn-block" type="submit">S'inscrire</button>
     </form>
     <p class="muted center">Déjà inscrit ? <a href="{% url 'login' %}">Connexion</a></p>
   </div>
 </div>
+<script>
+  // Affiche les champs "association" uniquement si ce rôle est choisi.
+  (function () {
+    var role = document.getElementById("id_role");
+    var champs = document.querySelectorAll('[data-role="association"]');
+    function maj() {
+      champs.forEach(function (el) {
+        el.closest(".field").style.display = role.value === "association" ? "" : "none";
+      });
+    }
+    role.addEventListener("change", maj);
+    maj();
+  })();
+</script>
 {% endblock %}

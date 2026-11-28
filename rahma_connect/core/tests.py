@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.core import mail
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -26,6 +27,7 @@ def reset_link_args(user):
 
 class BaseTestCase(TestCase):
     def setUp(self):
+        cache.clear()  # compteurs de limitation (rate limit) remis à zéro
         self.category = Categorie.objects.create(nom="Alimentation")
         self.donor = self.create_user("donateur", "donor@example.com")
         self.association = self.create_user("association", "association@example.com", ville="Tunis")
@@ -542,3 +544,92 @@ class ApiAccountTests(BaseTestCase):
         self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "Again-Pass-2026"}, format="json").status_code, 400)
         self.donor.refresh_from_db()
         self.assertTrue(self.donor.check_password("Reset-Pass-2026"))
+
+
+class RateLimitTests(BaseTestCase):
+    def test_web_login_blocked_after_too_many_failures(self):
+        for _ in range(10):
+            self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertEqual(response.status_code, 429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_web_successful_login_resets_counter(self):
+        for _ in range(9):
+            self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.client.logout()
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_web_password_reset_is_limited(self):
+        for _ in range(5):
+            self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_api_login_is_throttled(self):
+        api = APIClient()
+        url = reverse("api:login")
+        for _ in range(10):
+            api.post(url, {"email": self.donor.email, "password": "wrong"}, format="json")
+        response = api.post(url, {"email": self.donor.email, "password": PASSWORD}, format="json")
+        self.assertEqual(response.status_code, 429)
+
+    def test_api_password_reset_is_throttled(self):
+        api = APIClient()
+        url = reverse("api:password_reset")
+        for _ in range(5):
+            api.post(url, {"email": self.donor.email}, format="json")
+        self.assertEqual(api.post(url, {"email": self.donor.email}, format="json").status_code, 429)
+
+
+class AssociationAccountTests(BaseTestCase):
+    def register_association(self, **extra):
+        data = {
+            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000",
+            "role": "association", "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
+        }
+        data.update(extra)
+        return self.client.post(reverse("register"), data)
+
+    def test_association_registration_requires_registration_number(self):
+        response = self.register_association()
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="asso.tunis@example.com").exists())
+
+    def test_association_registration_saves_profile(self):
+        response = self.register_association(numero_enregistrement="RNE-12345", description="Aide alimentaire")
+        self.assertRedirects(response, reverse("dashboard"))
+        profil = ProfilAssociation.objects.get(utilisateur__email="asso.tunis@example.com")
+        self.assertEqual(profil.numero_enregistrement, "RNE-12345")
+        self.assertEqual(profil.description, "Aide alimentaire")
+        self.assertEqual(profil.statut_verification, "EN_ATTENTE")
+
+    def test_donor_registration_ignores_association_fields(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "role": "donateur",
+            "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
+            "numero_enregistrement": "X",
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertFalse(ProfilAssociation.objects.filter(utilisateur__email="donor2@example.com").exists())
+
+    def test_association_can_edit_its_profile_on_web(self):
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("profil"))
+        self.assertContains(response, "numero_enregistrement")
+        response = self.client.post(reverse("profil"), {
+            "nom": "association", "email": self.association.email, "telephone": "", "ville": "Tunis",
+            "numero_enregistrement": "RNE-999", "description": "Nouvelle description",
+        })
+        self.assertRedirects(response, reverse("profil"))
+        profil = ProfilAssociation.objects.get(utilisateur=self.association)
+        self.assertEqual(profil.numero_enregistrement, "RNE-999")
+        self.assertEqual(profil.statut_verification, "EN_ATTENTE")
+
+    def test_donor_profile_page_has_no_association_fields(self):
+        self.client.force_login(self.donor)
+        self.assertNotContains(self.client.get(reverse("profil")), "numero_enregistrement")

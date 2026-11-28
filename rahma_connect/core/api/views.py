@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import reverse
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -41,11 +42,15 @@ def _refus(exc):
 class LoginView(TokenObtainPairView):
     """POST {email, password} → {access, refresh, user}"""
     serializer_class = RahmaTokenObtainPairSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
 
 class RegisterView(APIView):
     """POST {nom, email, password, role, telephone?, ville?, profil?} → 201 {access, refresh, user}"""
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = InscriptionSerializer(data=request.data)
@@ -98,6 +103,8 @@ class PasswordChangeView(APIView):
     Toutes les sessions mobiles existantes sont révoquées ; de nouveaux jetons
     sont renvoyés pour l'appareil courant.
     """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = ChangementMotDePasseSerializer(data=request.data, context={"request": request})
@@ -118,6 +125,8 @@ class PasswordResetRequestView(APIView):
     mobile peut aussi extraire uid/token du lien et appeler /password/reset/confirm/.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = DemandeReinitialisationSerializer(data=request.data)
@@ -134,6 +143,8 @@ class PasswordResetRequestView(APIView):
 class PasswordResetConfirmView(APIView):
     """POST {uid, token, new_password} → 200"""
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = ConfirmationReinitialisationSerializer(data=request.data)

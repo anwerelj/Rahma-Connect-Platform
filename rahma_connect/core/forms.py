@@ -43,11 +43,23 @@ class RegisterForm(StyledForm):
         label="Je m'inscris comme",
         choices=ROLES_INSCRIPTION,
     )
+    # Champs propres aux associations (affichés seulement si rôle = association,
+    # cf. data-role dans register.html). L'admin s'en sert pour vérifier l'association.
+    numero_enregistrement = forms.CharField(
+        label="Numéro d'enregistrement (RNE / JORT)", max_length=50, required=False,
+        widget=forms.TextInput(attrs={"data-role": "association"}),
+    )
+    description = forms.CharField(
+        label="Présentation de l'association", required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "data-role": "association"}),
+    )
     mot_de_passe = forms.CharField(label="Mot de passe", min_length=8, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput)
 
     def clean(self):
         data = super().clean()
+        if data.get("role") == Utilisateur.Role.ASSOCIATION and not data.get("numero_enregistrement", "").strip():
+            self.add_error("numero_enregistrement", "Le numéro d'enregistrement est obligatoire pour une association.")
         if data.get("mot_de_passe") != data.get("confirmation"):
             self.add_error("confirmation", "Les deux mots de passe ne sont pas identiques.")
         elif data.get("mot_de_passe"):
@@ -91,6 +103,15 @@ class ProfilForm(StyledForm):
         super().__init__(*args, **kwargs)
         # On garde l'utilisateur pour valider l'e-mail unique et le mot de passe actuel
         self._user = user
+        if user is not None and user.role == Utilisateur.Role.ASSOCIATION:
+            self.fields["numero_enregistrement"] = forms.CharField(
+                label="Numéro d'enregistrement (RNE / JORT)", max_length=50,
+                widget=forms.TextInput(attrs={"class": "input"}),
+            )
+            self.fields["description"] = forms.CharField(
+                label="Présentation de l'association", required=False,
+                widget=forms.Textarea(attrs={"class": "input", "rows": 3}),
+            )
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()

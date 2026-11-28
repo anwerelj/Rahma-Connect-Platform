@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .. import services
+from .. import ratelimit, services
 from ..decorators import login_required
 from ..forms import (
     LoginForm,
@@ -35,6 +35,10 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     form = LoginForm(request.POST or None)
+    if request.method == "POST" and ratelimit.est_bloque(request, "login"):
+        form.is_valid()
+        form.add_error(None, ratelimit.MESSAGE)
+        return render(request, "core/common/login.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
         user = authenticate(
             request,
@@ -42,11 +46,13 @@ def login_view(request):
             password=form.cleaned_data["mot_de_passe"],
         )
         if user is not None:
+            ratelimit.reinitialiser(request, "login")
             login(request, user)
             target = request.GET.get("next", "")
             if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
                 target = reverse("dashboard")
             return redirect(target)
+        ratelimit.enregistrer_tentative(request, "login")  # seuls les échecs comptent
         form.add_error(None, "Adresse e-mail ou mot de passe incorrect.")
     return render(request, "core/common/login.html", {"form": form})
 
@@ -54,8 +60,18 @@ def login_view(request):
 def register_view(request):
     """Page d'inscription."""
     form = RegisterForm(request.POST or None)
+    if request.method == "POST" and ratelimit.est_bloque(request, "register"):
+        form.is_valid()
+        form.add_error(None, ratelimit.MESSAGE)
+        return render(request, "core/common/register.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
+        profil = None
+        if data["role"] == Utilisateur.Role.ASSOCIATION:
+            profil = {
+                "numero_enregistrement": data["numero_enregistrement"],
+                "description": data["description"],
+            }
         try:
             user = services.inscrire_utilisateur(
                 nom=data["nom"],
@@ -63,10 +79,12 @@ def register_view(request):
                 telephone=data["telephone"],
                 role=data["role"],
                 password=data["mot_de_passe"],
+                profil=profil,
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
+            ratelimit.enregistrer_tentative(request, "register")
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, f"Bienvenue {data['nom']} !")
             return redirect("dashboard")
@@ -78,7 +96,12 @@ def mot_de_passe_oublie(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     form = MotDePasseOublieForm(request.POST or None)
+    if request.method == "POST" and ratelimit.est_bloque(request, "password_reset"):
+        form.is_valid()
+        form.add_error(None, ratelimit.MESSAGE)
+        return render(request, "core/common/mot_de_passe_oublie.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
+        ratelimit.enregistrer_tentative(request, "password_reset")
         services.demander_reinitialisation(
             form.cleaned_data["email"],
             lambda uid, token: request.build_absolute_uri(
@@ -198,14 +221,22 @@ def profil(request):
         "telephone": actor.telephone,
         "ville": actor.ville,
     }
+    profil_asso = None
+    if actor.role == Utilisateur.Role.ASSOCIATION:
+        profil_asso = services.assurer_profil(actor)
+        initial["numero_enregistrement"] = profil_asso.numero_enregistrement
+        initial["description"] = profil_asso.description
     form = ProfilForm(request.POST or None, user=actor, initial=initial)
 
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
+        profil = None
+        if profil_asso is not None:
+            profil = {"numero_enregistrement": data["numero_enregistrement"], "description": data["description"]}
         try:
             services.mettre_a_jour_profil(
                 actor, nom=data["nom"], email=data["email"],
-                telephone=data["telephone"], ville=data["ville"],
+                telephone=data["telephone"], ville=data["ville"], profil=profil,
             )
             if data.get("nouveau_mot_de_passe"):
                 services.changer_mot_de_passe(actor, data["mot_de_passe_actuel"], data["nouveau_mot_de_passe"])
@@ -216,7 +247,7 @@ def profil(request):
             messages.success(request, "Profil mis à jour avec succès.")
             return redirect("profil")
 
-    return render(request, "core/common/profil.html", {"form": form})
+    return render(request, "core/common/profil.html", {"form": form, "profil_asso": profil_asso})
 
 
 # ---------------------------------------------------------------------------
