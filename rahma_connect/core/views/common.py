@@ -59,6 +59,8 @@ def login_view(request):
 
 def register_view(request):
     """Page d'inscription."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and ratelimit.est_bloque(request, "register"):
         form.is_valid()

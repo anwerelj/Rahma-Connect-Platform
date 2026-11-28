@@ -630,6 +630,10 @@ class AssociationAccountTests(BaseTestCase):
         self.assertEqual(profil.numero_enregistrement, "RNE-999")
         self.assertEqual(profil.statut_verification, "EN_ATTENTE")
 
+    def test_logged_in_user_is_redirected_from_registration(self):
+        self.client.force_login(self.donor)
+        self.assertRedirects(self.client.get(reverse("register")), reverse("dashboard"))
+
     def test_donor_profile_page_has_no_association_fields(self):
         self.client.force_login(self.donor)
         self.assertNotContains(self.client.get(reverse("profil")), "numero_enregistrement")
