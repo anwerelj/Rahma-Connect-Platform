@@ -21,11 +21,20 @@ from .associations import creer_besoin
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
     changer_statut_don,
-    confirmer_reception_demande,
     dons_disponibles,
     dons_visibles,
     modifier_don,
     publier_don,
+)
+from ._commun import association_verifiee
+from .demandes import (
+    CHAMPS_DEMANDE_MODIFIABLES,
+    annuler_demande,
+    confirmer_reception_demande,
+    demandes_en_attente,
+    demandes_visibles,
+    dons_compatibles,
+    modifier_demande,
     soumettre_demande,
     traiter_demande,
 )
@@ -45,8 +54,11 @@ __all__ = [
     "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
     "reinitialiser_mot_de_passe", "utilisateur_du_lien",
     "creer_besoin",
-    "CHAMPS_DON_MODIFIABLES", "changer_statut_don", "confirmer_reception_demande",
+    "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
     "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
+    "association_verifiee",
+    "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
+    "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
     "soumettre_demande", "traiter_demande",
     "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo",
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",

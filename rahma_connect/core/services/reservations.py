@@ -4,8 +4,9 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Don, Mission, ProfilAssociation, Reservation, Utilisateur
-from .donations import _exiger_role, _verrouiller
+from ..models import DemandeAide, Don, Mission, Reservation, Utilisateur
+from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
+from .demandes import avancer_demande_liee, verifier_demande_pour_reservation
 from .errors import ActionRefusee, PermissionRefusee
 from .geo import distance_entre
 from .tracking import changer_statut, enregistrer_historique, notifier
@@ -19,16 +20,14 @@ R = Utilisateur.Role
 
 @transaction.atomic
 def reserver_don(don_id, association, demande=None, besoin=None):
-    """L'association réserve un don disponible ; le donateur doit confirmer."""
-    _exiger_role(association, R.ASSOCIATION)
-    if not association.is_admin:
-        verifiee = ProfilAssociation.objects.filter(
-            utilisateur=association, statut_verification=ProfilAssociation.Verification.VERIFIEE,
-        ).exists()
-        if not verifiee:
-            raise PermissionRefusee(
-                "Votre association doit être vérifiée par un administrateur avant de réserver des dons."
-            )
+    """L'association réserve un don disponible ; le donateur doit confirmer.
+
+    `demande` (objet ou id) : demande d'aide validée que ce don doit couvrir (BF3).
+    """
+    _exiger_association_verifiee(association, "réserver des dons")
+    if demande is not None:
+        demande = _verrouiller(DemandeAide, getattr(demande, "pk", demande))
+        verifier_demande_pour_reservation(demande, association)
     don = _verrouiller(Don, don_id)
     if don.statut != Don.Statut.DISPONIBLE:
         raise ActionRefusee("Ce don n'est plus disponible.")
@@ -68,7 +67,11 @@ def repondre_reservation(reservation_id, code, acteur):
     reservation.date_reponse = timezone.now()
     changer_statut(reservation, code, acteur, champs=("date_reponse",))
     if code == Reservation.Statut.REFUSEE:
+        # La demande liée éventuelle reste « Validée » : l'association peut chercher un autre don.
         changer_statut(don, Don.Statut.DISPONIBLE, acteur, "Réservation refusée par le donateur")
+    else:
+        avancer_demande_liee(reservation.demande_id, DemandeAide.Statut.DON_TROUVE, acteur,
+                             f"Réservation #{reservation.pk} acceptée")
 
     verbe = "acceptée" if code == Reservation.Statut.CONFIRMEE else "refusée"
     notifier(
@@ -153,6 +156,9 @@ def avancer_mission(mission_id, code, acteur):
         changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
         notifier(mission.association, "Don livré",
                  f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
+    elif code == Mission.Statut.EN_LIVRAISON and mission.reservation_id:
+        demande_id = Reservation.objects.filter(pk=mission.reservation_id).values_list("demande_id", flat=True).first()
+        avancer_demande_liee(demande_id, DemandeAide.Statut.EN_LIVRAISON, acteur, f"Mission #{mission.pk}")
     elif code == Mission.Statut.ACCEPTE:
         notifier(mission.association, "Mission acceptée",
                  f"Un livreur a accepté la mission pour « {don.titre} ».", reverse("asso_distribution"))

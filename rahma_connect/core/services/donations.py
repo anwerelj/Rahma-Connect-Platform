@@ -1,5 +1,6 @@
 """
-Dons (BF2) et demandes d'aide (BF3) : création et cycle de vie.
+Dons (BF2) : publication, modification et cycle de vie.
+(Les demandes d'aide — BF3 — sont dans services/demandes.py.)
 
 Toutes les fonctions qui modifient un statut :
 - verrouillent la ligne (select_for_update) dans une transaction ;
@@ -10,27 +11,16 @@ Toutes les fonctions qui modifient un statut :
 
 from django.db import transaction
 from django.db.models import Q
-from django.urls import reverse
 from django.utils import timezone
 
-from ..models import DemandeAide, Don, Utilisateur
-from .errors import ActionRefusee, Introuvable, PermissionRefusee
+from ..models import Don, Utilisateur
+from ._commun import _exiger_role, _verrouiller  # noqa: F401 (réexportés pour reservations)
+from .demandes import avancer_demande_liee, demande_liee_au_don
+from .errors import ActionRefusee, PermissionRefusee
 from .photos import preparer_photo
-from .tracking import changer_statut, enregistrer_historique, notifier
+from .tracking import changer_statut, enregistrer_historique
 
 R = Utilisateur.Role
-
-
-def _verrouiller(modele, pk):
-    try:
-        return modele.objects.select_for_update().get(pk=pk)
-    except modele.DoesNotExist:
-        raise Introuvable()
-
-
-def _exiger_role(acteur, *roles):
-    if not acteur.has_role(*roles):
-        raise PermissionRefusee()
 
 
 # ---------------------------------------------------------------------------
@@ -137,60 +127,10 @@ def changer_statut_don(don_id, code, acteur):
     _exiger_role(acteur, role_attendu)
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
         raise PermissionRefusee("Ce don ne vous appartient pas.")
-    return changer_statut(don, code, acteur)
-
-
-# ---------------------------------------------------------------------------
-# Demandes d'aide
-# ---------------------------------------------------------------------------
-
-@transaction.atomic
-def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, motif,
-                      priorite, localisation, latitude=None, longitude=None):
-    _exiger_role(beneficiaire, R.BENEFICIAIRE)
-    demande = DemandeAide.objects.create(
-        beneficiaire=beneficiaire, titre=titre, categorie=categorie, description=description,
-        quantite=quantite, motif=motif, priorite=priorite, localisation=localisation,
-        latitude=latitude if latitude is not None else beneficiaire.latitude,
-        longitude=longitude if longitude is not None else beneficiaire.longitude,
-        statut=DemandeAide.Statut.EN_ATTENTE,
-    )
-    enregistrer_historique(demande, DemandeAide.Statut.CREE, demande.statut, beneficiaire, "Demande soumise")
-    return demande
-
-
-@transaction.atomic
-def traiter_demande(demande_id, code, acteur, motif_refus=""):
-    """Validation ou refus d'une demande par une association."""
-    if code not in (DemandeAide.Statut.VALIDE, DemandeAide.Statut.REFUSE):
-        raise ActionRefusee()
-    _exiger_role(acteur, R.ASSOCIATION)
-    demande = _verrouiller(DemandeAide, demande_id)
-    if demande.statut != DemandeAide.Statut.EN_ATTENTE:
-        raise ActionRefusee("Cette demande a déjà été traitée.")
-    demande.association = acteur if acteur.role == R.ASSOCIATION else None
-    demande.date_traitement = timezone.now()
-    demande.motif_refus = motif_refus if code == DemandeAide.Statut.REFUSE else ""
-    changer_statut(demande, code, acteur, motif_refus,
-                   champs=("association", "date_traitement", "motif_refus"))
-    if code == DemandeAide.Statut.VALIDE:
-        notifier(demande.beneficiaire, "Demande validée",
-                 f"Votre demande « {demande.titre} » a été validée par une association.",
-                 reverse("demande_detail", args=[demande.pk]))
-    else:
-        notifier(demande.beneficiaire, "Demande refusée",
-                 f"Votre demande « {demande.titre} » a été refusée. {motif_refus}".strip(),
-                 reverse("demande_detail", args=[demande.pk]))
-    return demande
-
-
-@transaction.atomic
-def confirmer_reception_demande(demande_id, acteur):
-    """Le bénéficiaire confirme avoir reçu l'aide."""
-    _exiger_role(acteur, R.BENEFICIAIRE)
-    demande = _verrouiller(DemandeAide, demande_id)
-    if demande.statut != DemandeAide.Statut.EN_LIVRAISON:
-        raise ActionRefusee()
-    if not acteur.is_admin and demande.beneficiaire_id != acteur.id:
-        raise PermissionRefusee("Cette demande ne vous appartient pas.")
-    return changer_statut(demande, DemandeAide.Statut.RECU, acteur)
+    changer_statut(don, code, acteur)
+    if code == Don.Statut.DISTRIBUE:
+        # Remise directe au bénéficiaire : la demande liée passe en livraison.
+        demande = demande_liee_au_don(don)
+        if demande is not None:
+            avancer_demande_liee(demande.pk, demande.Statut.EN_LIVRAISON, acteur, f"Don {don.ref} distribué")
+    return don

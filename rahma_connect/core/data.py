@@ -33,6 +33,7 @@ REQUEST_STATUS = {
     "DON_TROUVE": ("Don trouvé", "blue"),
     "EN_LIVRAISON": ("Livraison en cours", "blue"),
     "RECU": ("Reçue", "purple"),
+    "ANNULEE": ("Annulée", "gray"),
 }
 
 DELIVERY_STATUS = {

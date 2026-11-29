@@ -44,11 +44,11 @@ class BaseTestCase(TestCase):
     def set_pending(self, association):
         ProfilAssociation.objects.filter(utilisateur=association).update(statut_verification="EN_ATTENTE")
 
-    def post_action(self, user, kind, pk, code, next_url="/"):
+    def post_action(self, user, kind, pk, code, next_url="/", **extra):
         self.client.force_login(user)
         return self.client.post(
             reverse("change_status"),
-            {"kind": kind, "pk": pk, "code": code, "next": next_url},
+            {"kind": kind, "pk": pk, "code": code, "next": next_url, **extra},
         )
 
     def create_donation(self, status="DISPONIBLE", donor=None):
@@ -147,9 +147,10 @@ class AccountTests(BaseTestCase):
         self.assertRedirects(response, reverse("login"))
         self.assertEqual(len(mail.outbox), 1)
 
-        args = reset_link_args(self.donor)
-        self.assertIn(reverse("reinitialiser_mot_de_passe", args=args), mail.outbox[0].body)
-        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=args), {
+        # Utilise le lien réellement envoyé (le jeton contient un horodatage).
+        import re
+        url = re.search(r"https?://testserver(/reinitialisation-mot-de-passe/\S+/)", mail.outbox[0].body).group(1)
+        response = self.client.post(url, {
             "nouveau_mot_de_passe": "nouveauPass123",
             "confirmation": "nouveauPass123",
         })
@@ -260,7 +261,7 @@ class WorkflowTests(BaseTestCase):
         refused = self.create_request("EN_ATTENTE")
 
         self.post_action(self.association, "request", accepted.pk, "VALIDE")
-        self.post_action(self.association, "request", refused.pk, "REFUSE")
+        self.post_action(self.association, "request", refused.pk, "REFUSE", motif_refus="Hors zone")
 
         accepted.refresh_from_db()
         refused.refresh_from_db()
@@ -892,4 +893,262 @@ class ApiDonationTests(BaseTestCase):
         response = self.api.get(reverse("api:mes_dons"))
         self.assertEqual([d["id"] for d in response.data["results"]], [mine.pk])
         self.assertEqual(self.api.get(reverse("api:mes_dons"), {"statut": "ANNULE"}).data["count"], 0)
+
+
+# ---------------------------------------------------------------------------
+# BF3 — demandes d'aide : suivi complet, refus motivé, confidentialité, API
+# ---------------------------------------------------------------------------
+
+class HelpRequestBF3Tests(BaseTestCase):
+    def validated_request(self, **extra):
+        req = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=req.pk).update(association=self.association, **extra)
+        req.refresh_from_db()
+        return req
+
+    def reserve_and_accept(self, req, don=None):
+        don = don or self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association, demande=req)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return don, reservation
+
+    def statut(self, req):
+        req.refresh_from_db()
+        return req.statut
+
+    # --- parcours complet ---------------------------------------------------
+    def test_full_journey_with_delivery_mission(self):
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Colis", "description": "Pour 4 personnes",
+            "quantite": 1, "motif": "Perte d'emploi", "priorite": "ELEVEE", "localisation": "Tunis",
+        })
+        req = DemandeAide.objects.get(titre="Colis")
+        self.assertEqual(req.statut, "EN_ATTENTE")
+
+        self.post_action(self.association, "request", req.pk, "VALIDE")
+        self.assertEqual(self.statut(req), "VALIDE")
+
+        don = self.create_donation()
+        self.client.force_login(self.association)
+        response = self.client.post(reverse("asso_demande_dons", args=[req.pk]), {"don": don.pk})
+        self.assertRedirects(response, reverse("demande_detail", args=[req.pk]))
+        self.assertEqual(self.statut(req), "VALIDE")  # en attente de la réponse du donateur
+
+        reservation = Reservation.objects.get(don=don)
+        self.assertEqual(reservation.demande_id, req.pk)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            services.avancer_mission(mission.pk, code, self.logistician)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        self.assertEqual(self.statut(req), "EN_LIVRAISON")
+
+        self.post_action(self.beneficiary, "request", req.pk, "RECU")
+        self.assertEqual(self.statut(req), "RECU")
+        steps = list(services.historique(req).values_list("nouveau_statut", flat=True))
+        for code in ("EN_ATTENTE", "VALIDE", "DON_TROUVE", "EN_LIVRAISON", "RECU"):
+            self.assertIn(code, steps)
+        titles = set(Notification.objects.filter(destinataire=self.beneficiary).values_list("titre", flat=True))
+        self.assertTrue({"Demande validée", "Un don a été trouvé", "Livraison en cours"} <= titles)
+
+    def test_direct_handover_moves_request_to_delivery(self):
+        req = self.validated_request()
+        don, _ = self.reserve_and_accept(req)
+        services.changer_statut_don(don.pk, "COLLECTE", self.donor)
+        services.changer_statut_don(don.pk, "RECU", self.association)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+        services.changer_statut_don(don.pk, "DISTRIBUE", self.association)
+        self.assertEqual(self.statut(req), "EN_LIVRAISON")
+
+    def test_donor_refusal_keeps_request_validated_and_allows_another_donation(self):
+        req = self.validated_request()
+        don = self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association, demande=req)
+        with self.assertRaises(services.ActionRefusee):  # une seule réservation active par demande
+            services.reserver_don(self.create_donation().pk, self.association, demande=req)
+        services.repondre_reservation(reservation.pk, "REFUSEE", self.donor)
+        self.assertEqual(self.statut(req), "VALIDE")
+        self.reserve_and_accept(req)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+
+    def test_cannot_reserve_for_other_association_or_unvalidated_request(self):
+        other = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=other).update(statut_verification="VERIFIEE")
+        req = self.validated_request()
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(self.create_donation().pk, other, demande=req)
+        pending = self.create_request("EN_ATTENTE")
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(self.create_donation().pk, self.association, demande=pending)
+        self.assertFalse(Reservation.objects.exists())
+
+    def test_receipt_only_once_delivery_started(self):
+        req = self.validated_request()
+        with self.assertRaises(services.ActionRefusee):
+            services.confirmer_reception_demande(req.pk, self.beneficiary)
+
+    # --- refus motivé -------------------------------------------------------
+    def test_refusal_requires_reason_and_shows_it(self):
+        req = self.create_request("EN_ATTENTE")
+        self.post_action(self.association, "request", req.pk, "REFUSE")
+        self.assertEqual(self.statut(req), "EN_ATTENTE")
+        self.post_action(self.association, "request", req.pk, "REFUSE", motif_refus="Hors de notre zone")
+        self.assertEqual(self.statut(req), "REFUSE")
+        self.client.force_login(self.beneficiary)
+        self.assertContains(self.client.get(reverse("demande_detail", args=[req.pk])), "Hors de notre zone")
+
+    def test_unverified_association_cannot_review(self):
+        self.set_pending(self.association)
+        req = self.create_request("EN_ATTENTE")
+        with self.assertRaises(services.PermissionRefusee):
+            services.traiter_demande(req.pk, "VALIDE", self.association)
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_demandes")), "doit être vérifiée")
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[req.pk])).status_code, 404)
+
+    # --- confidentialité ----------------------------------------------------
+    def test_beneficiary_cannot_see_other_requests(self):
+        req = self.create_request("EN_ATTENTE")
+        other = self.create_user("beneficiaire", "other.benef@example.com")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[req.pk])).status_code, 404)
+
+    def test_association_sees_pending_and_own_but_not_others(self):
+        pending = self.create_request("EN_ATTENTE")
+        mine = self.validated_request()
+        other = self.create_user("association", "asso2@example.com")
+        theirs = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=theirs.pk).update(association=other)
+        visible = set(services.demandes_visibles(self.association).values_list("pk", flat=True))
+        self.assertEqual(visible, {pending.pk, mine.pk})
+        self.client.force_login(self.association)
+        page = self.client.get(reverse("asso_demandes"))
+        self.assertNotContains(page, reverse("demande_detail", args=[theirs.pk]))
+
+    def test_pending_requests_sorted_by_urgency(self):
+        low = self.create_request("EN_ATTENTE")
+        urgent = self.create_request("EN_ATTENTE")
+        DemandeAide.objects.filter(pk=low.pk).update(priorite="FAIBLE")
+        DemandeAide.objects.filter(pk=urgent.pk).update(priorite="URGENTE")
+        self.assertEqual(list(services.demandes_en_attente().values_list("pk", flat=True))[:2], [urgent.pk, low.pk])
+
+    # --- modification / annulation ------------------------------------------
+    def test_beneficiary_can_edit_and_cancel_pending_request(self):
+        req = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.beneficiary)
+        response = self.client.post(reverse("demande_modifier", args=[req.pk]), {
+            "categorie": self.category.pk, "titre": "Nouveau titre", "description": "d",
+            "quantite": 3, "motif": "m", "priorite": "URGENTE", "localisation": "Sfax",
+        })
+        self.assertRedirects(response, reverse("demande_detail", args=[req.pk]))
+        req.refresh_from_db()
+        self.assertEqual((req.titre, req.priorite), ("Nouveau titre", "URGENTE"))
+        self.post_action(self.beneficiary, "request", req.pk, "ANNULEE")
+        self.assertEqual(self.statut(req), "ANNULEE")
+
+    def test_validated_request_cannot_be_edited_or_cancelled(self):
+        req = self.validated_request()
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_demande(req.pk, self.beneficiary, titre="X")
+        with self.assertRaises(services.ActionRefusee):
+            services.annuler_demande(req.pk, self.beneficiary)
+
+    def test_my_requests_status_filter(self):
+        self.create_request("EN_ATTENTE")
+        refused = self.create_request("REFUSE")
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("mes_demandes"), {"statut": "REFUSE"})
+        self.assertEqual([r.pk for r in response.context["requests"]], [refused.pk])
+
+    def test_find_donation_page_lists_same_category_nearest_first(self):
+        req = self.validated_request(latitude=36.80, longitude=10.18)
+        other_cat = Categorie.objects.create(nom="Vêtements")
+        far = self.create_donation()
+        near = self.create_donation()
+        wrong = self.create_donation()
+        Don.objects.filter(pk=far.pk).update(latitude=34.74, longitude=10.76)
+        Don.objects.filter(pk=near.pk).update(latitude=36.81, longitude=10.17)
+        Don.objects.filter(pk=wrong.pk).update(categorie=other_cat)
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demande_dons", args=[req.pk]))
+        self.assertEqual([d.pk for d in response.context["donations"]][:2], [near.pk, far.pk])
+        self.assertNotIn(wrong.pk, [d.pk for d in response.context["donations"]])
+
+
+class ApiHelpRequestTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def payload(self, **extra):
+        data = {"titre": "Couches", "categorie": self.category.pk, "description": "Pour bébé",
+                "quantite": 2, "motif": "Naissance", "priorite": "URGENTE", "localisation": "Tunis"}
+        data.update(extra)
+        return data
+
+    def test_beneficiary_submits_lists_edits_and_cancels(self):
+        self.as_user(self.beneficiary)
+        r = self.api.post(reverse("api:demandes"), self.payload(), format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        pk = r.data["id"]
+        self.assertEqual(r.data["statut"], "EN_ATTENTE")
+        self.assertEqual(self.api.get(reverse("api:demandes")).data["count"], 1)
+        r = self.api.patch(reverse("api:demande_detail", args=[pk]), {"quantite": 5}, format="json")
+        self.assertEqual(r.data["quantite"], 5)
+        self.assertEqual(r.data["priorite"], "URGENTE")  # PATCH partiel : le reste ne change pas
+        r = self.api.post(reverse("api:demande_statut", args=[pk]), {"statut": "ANNULEE"}, format="json")
+        self.assertEqual(r.data["statut"], "ANNULEE")
+
+    def test_only_beneficiaries_can_submit(self):
+        self.as_user(self.donor)
+        self.assertEqual(self.api.post(reverse("api:demandes"), self.payload(), format="json").status_code, 403)
+
+    def test_association_reviews_with_reason(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.association)
+        listing = self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"})
+        self.assertEqual([d["id"] for d in listing.data["results"]], [req.pk])
+        url = reverse("api:demande_statut", args=[req.pk])
+        self.assertEqual(self.api.post(url, {"statut": "REFUSE"}, format="json").status_code, 400)
+        r = self.api.post(url, {"statut": "REFUSE", "motif_refus": "Doublon"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["motif_refus"], "Doublon")
+        self.assertEqual(r.data["association"]["id"], self.association.pk)
+
+    def test_association_finds_and_reserves_donation(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.association)
+        self.api.post(reverse("api:demande_statut", args=[req.pk]), {"statut": "VALIDE"}, format="json")
+        don = self.create_donation()
+        r = self.api.get(reverse("api:demande_dons_compatibles", args=[req.pk]))
+        self.assertEqual([d["id"] for d in r.data], [don.pk])
+        r = self.api.post(reverse("api:demande_reserver", args=[req.pk]), {"don": don.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self.api.post(reverse("api:demande_reserver", args=[req.pk]), {"don": 999999}, format="json")
+        self.assertIn(r.status_code, (400, 404))
+        detail = self.api.get(reverse("api:demande_detail", args=[req.pk])).data
+        self.assertEqual(detail["don"]["id"], don.pk)
+        self.assertEqual(detail["historique"][-1]["nouveau_statut"], "VALIDE")
+
+    def test_beneficiary_confirms_receipt_via_api(self):
+        req = self.create_request("EN_LIVRAISON")
+        self.as_user(self.beneficiary)
+        r = self.api.post(reverse("api:demande_statut", args=[req.pk]), {"statut": "RECU"}, format="json")
+        self.assertEqual(r.data["statut"], "RECU")
+
+    def test_privacy_through_api(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.create_user("beneficiaire", "other.benef@example.com"))
+        self.assertEqual(self.api.get(reverse("api:demande_detail", args=[req.pk])).status_code, 404)
+        self.assertEqual(self.api.get(reverse("api:demandes")).data["count"], 0)
+        self.set_pending(self.association)
+        self.as_user(self.association)
+        self.assertEqual(self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"}).data["count"], 0)
 

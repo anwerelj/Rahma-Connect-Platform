@@ -154,6 +154,13 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 .btn-sm { padding: .35rem .75rem; font-size: .85rem; }
 .btn-block { width: 100%; margin-top: .4rem; }
 .inline-form { display: inline; margin: 0; }
+.refus { display: inline-block; }
+.refus[open] { flex-basis: 100%; display: block; }
+.refus > summary { list-style: none; cursor: pointer; }
+.refus > summary::-webkit-details-marker { display: none; }
+.refus-form { display: flex; gap: .4rem; flex-wrap: wrap; margin: .5rem 0 0; width: 100%; }
+.refus-form .input { flex: 1 1 200px; }
+.reserve-for { margin-top: -.6rem; margin-bottom: 1.1rem; }
 
 /* ---------- cards ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.2rem; margin-bottom: 1.1rem; }

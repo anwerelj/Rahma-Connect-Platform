@@ -256,6 +256,7 @@ class DemandeAide(models.Model):
         DON_TROUVE = "DON_TROUVE", "Don trouvé"
         EN_LIVRAISON = "EN_LIVRAISON", "Livraison en cours"
         RECU = "RECU", "Reçue"
+        ANNULEE = "ANNULEE", "Annulée par le bénéficiaire"
 
     beneficiaire = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="demandes")
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="demandes")

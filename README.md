@@ -52,6 +52,17 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | PATCH | `/api/dons/<id>/` | champs partiels, `photo`, `supprimer_photo` | don modifié (tant qu'il est disponible) |
 | POST | `/api/dons/<id>/statut/` | `{statut}` : `RESERVE`, `COLLECTE`, `RECU`, `DISTRIBUE`, `ANNULE` | don mis à jour (mêmes règles que le web) |
 | GET | `/api/mes-dons/` | `?statut=` | dons du donateur connecté |
+| GET | `/api/demandes/` | `?statut=` | bénéficiaire : ses demandes ; association vérifiée : en attente (les plus urgentes d'abord) + celles qu'elle suit |
+| POST | `/api/demandes/` | `{titre, categorie, description, quantite, motif, priorite, localisation, latitude?, longitude?}` | 201, demande en attente (bénéficiaires) |
+| GET | `/api/demandes/<id>/` | — | détail + `historique` + `don` réservé |
+| PATCH | `/api/demandes/<id>/` | champs partiels | demande modifiée (tant qu'elle est en attente) |
+| POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
+| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
+| POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+
+Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANNULEE` par le bénéficiaire)
+→ `DON_TROUVE` (le donateur accepte la réservation liée) → `EN_LIVRAISON` (livraison démarrée ou don distribué)
+→ `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
 
 Photos des dons : JPEG, PNG ou WEBP, 5 Mo max. Elles sont redimensionnées (1600 px) et ré-encodées en JPEG,
 ce qui supprime les métadonnées EXIF (dont la position GPS). En production, servir `/media/` par le serveur web.

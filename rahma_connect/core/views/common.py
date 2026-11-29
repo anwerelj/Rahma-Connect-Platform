@@ -258,11 +258,13 @@ def profil(request):
 # qui vérifie les règles métier et les droits.
 # ---------------------------------------------------------------------------
 
-def _action(kind, code, pk, user):
+def _action(kind, code, pk, user, motif=""):
     if kind == "request":
         if code == "RECU":
             return services.confirmer_reception_demande(pk, user)
-        return services.traiter_demande(pk, code, user)
+        if code == "ANNULEE":
+            return services.annuler_demande(pk, user)
+        return services.traiter_demande(pk, code, user, motif_refus=motif)
     if kind == "donation":
         if code == "RESERVE":
             return services.reserver_don(pk, user)
@@ -287,7 +289,7 @@ def change_status(request):
         raise Http404("Identifiant invalide")
 
     try:
-        _action(kind, code, pk, request.user)
+        _action(kind, code, pk, request.user, motif=request.POST.get("motif_refus", ""))
     except services.Introuvable:
         raise Http404("Élément introuvable")
     except services.ActionRefusee as e:

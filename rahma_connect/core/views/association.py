@@ -5,7 +5,7 @@ Gestion des demandes, besoins, dons disponibles, stock et distribution.
 
 from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from .. import data as db
 from .. import services
@@ -43,12 +43,47 @@ def donations_list(request):
 
 @role_required("association")
 def asso_demandes(request):
-    """Tableau de gestion des demandes d'aide."""
-    reqs = DemandeAide.objects.select_related("categorie", "beneficiaire")
+    """Tableau de gestion des demandes d'aide (BF3).
+
+    En attente : toutes, triées par urgence. Suivies / historique : uniquement
+    celles traitées par cette association.
+    """
+    verifiee = services.association_verifiee(request.user)
+    mine = _scope(DemandeAide.objects.select_related("categorie", "beneficiaire"), request.user)
+    S = DemandeAide.Statut
     return render(request, "core/association/demandes.html", {
-        "pending": reqs.filter(statut="EN_ATTENTE"),
-        "validated": reqs.filter(statut__in=("VALIDE", "DON_TROUVE", "EN_LIVRAISON")),
-        "closed": reqs.filter(statut__in=("REFUSE", "RECU")),
+        "verifiee": verifiee,
+        "pending": services.demandes_en_attente().select_related("categorie", "beneficiaire") if verifiee else [],
+        "validated": mine.filter(statut__in=(S.VALIDE, S.DON_TROUVE, S.EN_LIVRAISON)),
+        "closed": mine.filter(statut__in=(S.REFUSE, S.RECU)),
+    })
+
+
+@role_required("association")
+def asso_demande_dons(request, pk):
+    """Trouver un don pour une demande validée, puis le réserver pour elle."""
+    demande = get_object_or_404(
+        _scope(DemandeAide.objects.select_related("categorie", "beneficiaire"), request.user), pk=pk,
+    )
+    if request.method == "POST":
+        try:
+            don_id = int(request.POST.get("don", ""))
+            services.reserver_don(don_id, request.user, demande=demande)
+        except ValueError:
+            messages.error(request, "Don invalide.")
+        except services.Introuvable:
+            messages.error(request, "Ce don n'existe plus.")
+        except services.ActionRefusee as exc:
+            messages.error(request, exc.message)
+        else:
+            messages.success(request, "Don réservé pour cette demande. Le donateur doit maintenant confirmer.")
+            return redirect("demande_detail", pk=demande.pk)
+    peut_reserver = demande.statut == DemandeAide.Statut.VALIDE and not Reservation.objects.filter(
+        demande=demande, statut__in=Reservation.ACTIVES).exists()
+    return render(request, "core/association/demande_dons.html", {
+        "demande": demande,
+        "donations": services.dons_compatibles(demande) if peut_reserver else [],
+        "peut_reserver": peut_reserver,
     })
 
 

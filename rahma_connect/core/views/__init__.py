@@ -8,9 +8,9 @@ from .common import (
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
 )
 from .donateur import mes_dons, don_nouveau, don_modifier, reservations, donation_detail
-from .beneficiaire import mes_demandes, demande_nouvelle, demande_detail
+from .beneficiaire import mes_demandes, demande_nouvelle, demande_modifier, demande_detail
 from .association import (
-    donations_list, asso_demandes, asso_besoins, asso_besoin_nouveau,
+    donations_list, asso_demandes, asso_demande_dons, asso_besoins, asso_besoin_nouveau,
     asso_stock, asso_distribution
 )
 from .logistique import missions, mission_detail
@@ -23,9 +23,9 @@ __all__ = [
     # donateur
     'mes_dons', 'don_nouveau', 'don_modifier', 'reservations', 'donation_detail',
     # beneficiaire
-    'mes_demandes', 'demande_nouvelle', 'demande_detail',
+    'mes_demandes', 'demande_nouvelle', 'demande_modifier', 'demande_detail',
     # association
-    'donations_list', 'asso_demandes', 'asso_besoins', 'asso_besoin_nouveau',
+    'donations_list', 'asso_demandes', 'asso_demande_dons', 'asso_besoins', 'asso_besoin_nouveau',
     'asso_stock', 'asso_distribution',
     # logistique
     'missions', 'mission_detail',
