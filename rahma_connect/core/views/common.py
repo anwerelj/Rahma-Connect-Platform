@@ -24,10 +24,10 @@ from ..models import DemandeAide, Don, Mission, Stock, Utilisateur
 
 
 def home(request):
-    """Redirige vers le dashboard si connecté, sinon vers la page de connexion."""
+    """Affiche la page d'accueil publique."""
     if request.user.is_authenticated:
         return redirect("dashboard")
-    return redirect("login")
+    return render(request, "core/common/home.html")
 
 
 def login_view(request):

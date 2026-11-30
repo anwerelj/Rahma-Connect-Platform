@@ -77,6 +77,18 @@ class BaseTestCase(TestCase):
         )
 
 
+class HomePageTests(TestCase):
+    def test_homepage_is_public_and_has_about_and_contact_sections(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "core/common/home.html")
+        self.assertContains(response, 'href="/#about">À propos</a>')
+        self.assertContains(response, 'href="/#contact">Contact</a>')
+        self.assertContains(response, 'id="about"')
+        self.assertContains(response, 'id="contact"')
+
+
 class AccountTests(BaseTestCase):
     def test_registration_creates_account_profile_and_logs_in(self):
         response = self.client.post(reverse("register"), {
@@ -110,7 +122,7 @@ class AccountTests(BaseTestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.donor.pk)
 
         response = self.client.get(reverse("logout"))
-        self.assertRedirects(response, reverse("home"), target_status_code=302)
+        self.assertRedirects(response, reverse("home"))
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_blocked_user_cannot_login(self):

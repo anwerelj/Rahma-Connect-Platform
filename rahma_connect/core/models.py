@@ -205,6 +205,7 @@ class Don(models.Model):
     quantite = models.PositiveIntegerField()
     etat = models.CharField(max_length=20, choices=Etat.choices)
     localisation = models.CharField(max_length=120)
+    distance_km = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     latitude = _coord_field()
     longitude = _coord_field()
     # Photo facultative, ré-encodée en JPEG par services.photos (métadonnées EXIF/GPS supprimées).
@@ -295,7 +296,7 @@ class Besoin(models.Model):
 
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="besoins",
-        limit_choices_to={"role": "association"},
+        limit_choices_to={"role": "association"}, null=True,
     )
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="besoins")
     description = models.CharField(max_length=200)
@@ -362,7 +363,7 @@ class Reservation(models.Model):
 class Stock(models.Model):
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="stocks",
-        limit_choices_to={"role": "association"},
+        limit_choices_to={"role": "association"}, null=True,
     )
     nom = models.CharField(max_length=80)
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="stocks")
@@ -422,10 +423,11 @@ class Mission(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.SET_NULL, null=True, blank=True, related_name="missions")
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="missions_recues",
-        limit_choices_to={"role": "association"},
+        limit_choices_to={"role": "association"}, null=True,
     )
     point_collecte = models.CharField(max_length=200)
     point_livraison = models.CharField(max_length=200)
+    type_livreur = models.CharField(max_length=50, blank=True)
     distance_km = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.CREE)
     livreur = models.ForeignKey(

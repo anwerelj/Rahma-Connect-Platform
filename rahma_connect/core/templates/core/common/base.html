@@ -93,11 +93,16 @@
     </header>
     {% else %}
     <header class="pubbar">
-      <a class="brand" href="{% url 'home' %}">Rahma Connect</a>
-      <nav>
+      <a class="brand" href="{% url 'home' %}" aria-label="Rahma Connect, accueil">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span>Rahma <span class="brand-light">Connect</span></span>
+      </a>
+      <nav aria-label="Navigation principale">
         <a href="{% url 'home' %}">Accueil</a>
+        <a href="{% url 'home' %}#about">À propos</a>
+        <a href="{% url 'home' %}#contact">Contact</a>
         <a href="{% url 'login' %}">Connexion</a>
-        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Inscription</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Nous rejoindre</a>
         <button class="theme-btn" id="theme-btn" aria-label="Passer en mode sombre">🌙</button>
       </nav>
     </header>

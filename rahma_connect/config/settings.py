@@ -76,10 +76,14 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # SQLite en développement. PostgreSQL (prévu par le cahier des charges)
 # pourra être branché ici plus tard sans changer le reste du code.
+DATABASE_PATH = Path(os.getenv("RAHMA_DATABASE_PATH", str(BASE_DIR / "db.sqlite3")))
+if not DATABASE_PATH.is_absolute():
+    DATABASE_PATH = BASE_DIR / DATABASE_PATH
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": DATABASE_PATH,
     }
 }
 
