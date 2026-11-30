@@ -451,6 +451,34 @@ class SeedTests(TestCase):
 class PageSmokeTests(BaseTestCase):
     """Chaque page du menu de chaque rôle s'affiche sans erreur."""
 
+    def test_admin_can_verify_association_and_unlock_request_review(self):
+        self.set_pending(self.association)
+        request = self.create_request("EN_ATTENTE")
+        admin = Utilisateur.objects.create_superuser(
+            "admin@example.com", PASSWORD, nom="Admin",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("admin_associations"))
+        self.assertContains(response, "Vérifier")
+        profile = self.association.profil_association
+        response = self.client.post(
+            reverse("admin_verifier_association", args=[profile.pk]),
+            {"statut": "VERIFIEE"},
+        )
+        self.assertRedirects(response, reverse("admin_associations"))
+
+        profile.refresh_from_db()
+        self.assertEqual(profile.statut_verification, "VERIFIEE")
+        self.assertEqual(profile.verifiee_par, admin)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association,
+            titre="Association vérifiée",
+        ).exists())
+
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_demandes")), request.titre)
+
     def test_association_dashboard_shows_requests_only_after_verification(self):
         request = self.create_request("EN_ATTENTE")
         self.client.force_login(self.association)
@@ -478,7 +506,13 @@ class PageSmokeTests(BaseTestCase):
         self.client.force_login(self.association)
 
         response = self.client.get(reverse("dashboard"))
-        self.assertContains(response, reverse("notification_detail", args=[notification.pk]))
+        self.assertContains(response, reverse("notification_open", args=[notification.pk]))
+        self.assertContains(response, 'target="_blank"')
+        open_response = self.client.get(reverse("notification_open", args=[notification.pk]))
+        self.assertEqual(open_response.status_code, 302)
+        self.assertEqual(open_response["Location"], reverse("demande_detail", args=[request.pk]))
+        notification.refresh_from_db()
+        self.assertTrue(notification.lue)
         detail_response = self.client.get(reverse("notification_detail", args=[notification.pk]))
         self.assertContains(detail_response, "Voir les détails")
         self.assertContains(detail_response, reverse("demande_detail", args=[request.pk]))

@@ -179,6 +179,21 @@ def notification_detail(request, pk):
 
 
 @login_required
+def notification_open(request, pk):
+    notification = request.user.notifications.filter(pk=pk).first()
+    if notification is None:
+        raise Http404("Notification introuvable")
+    if not notification.lue:
+        notification.lue = True
+        notification.save(update_fields=["lue"])
+    if notification.lien and url_has_allowed_host_and_scheme(
+        notification.lien, allowed_hosts={request.get_host()},
+    ):
+        return redirect(notification.lien)
+    return redirect("notification_detail", pk=notification.pk)
+
+
+@login_required
 def notifications_status(request):
     notifications = request.user.notifications.all()[:10]
     unread = request.user.notifications.filter(lue=False).count()

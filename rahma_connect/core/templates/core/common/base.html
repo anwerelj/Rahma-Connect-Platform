@@ -70,7 +70,8 @@
           <div class="notif-list">
             {% for notif in notifications %}
                 <a class="notif-item{% if not notif.lue %} unread{% endif %}"
-                   href="{% url 'notification_detail' notif.pk %}"
+                   href="{% url 'notification_open' notif.pk %}"
+                   target="_blank" rel="noopener noreferrer"
                    aria-label="Ouvrir la notification : {{ notif.titre }}">
                   {% if not notif.lue %}<span class="notif-dot"></span>{% endif %}
                   <div>

@@ -7,6 +7,15 @@
     <div class="list-item">
       <div class="grow"><strong>{{ a.nom }}</strong><small class="muted block">{{ a.ville }} · Inscrite le {{ a.date_joined|date:"d/m/Y" }}</small></div>
       <span class="badge {% if a.profil_association.est_verifiee %}badge-green{% else %}badge-amber{% endif %}">{{ a.profil_association.get_statut_verification_display|default:"Profil manquant" }}</span>
+      {% if a.profil_association.statut_verification != "VERIFIEE" %}
+        <form method="post" action="{% url 'admin_verifier_association' a.pk %}" class="inline-form">
+          {% csrf_token %}
+          <button class="btn btn-primary btn-sm" type="submit" name="statut" value="VERIFIEE">Vérifier</button>
+          {% if a.profil_association.statut_verification != "REFUSEE" %}
+            <button class="btn btn-danger btn-sm" type="submit" name="statut" value="REFUSEE">Refuser</button>
+          {% endif %}
+        </form>
+      {% endif %}
     </div>
   {% empty %}<p class="empty">Aucune association inscrite.</p>{% endfor %}
 </div>

@@ -5,7 +5,7 @@ from .views import (
     home, login_view, register_view, logout_view, dashboard, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_mark_all_read, notification_mark_read,
-    notification_detail, notifications_status,
+    notification_detail, notification_open, notifications_status,
     # Donateur
     mes_dons, don_nouveau, don_modifier, reservations, donation_detail,
     # Bénéficiaire
@@ -16,7 +16,7 @@ from .views import (
     # Logistique
     missions, mission_detail,
     # Admin
-    admin_utilisateurs, admin_associations, admin_categories,
+    admin_utilisateurs, admin_associations, admin_verifier_association, admin_categories,
 )
 
 urlpatterns = [
@@ -35,6 +35,7 @@ urlpatterns = [
     path("action/", change_status, name="change_status"),
     path("notifications/lire-toutes/", notifications_mark_all_read, name="notifications_mark_all_read"),
     path("notifications/<int:pk>/lue/", notification_mark_read, name="notification_mark_read"),
+    path("notifications/<int:pk>/ouvrir/", notification_open, name="notification_open"),
     path("notifications/<int:pk>/", notification_detail, name="notification_detail"),
     path("notifications/statut/", notifications_status, name="notifications_status"),
 
@@ -69,5 +70,6 @@ urlpatterns = [
     # pages de l'administrateur
     path("gestion/utilisateurs/", admin_utilisateurs, name="admin_utilisateurs"),
     path("gestion/associations/", admin_associations, name="admin_associations"),
+    path("gestion/associations/<int:pk>/verification/", admin_verifier_association, name="admin_verifier_association"),
     path("gestion/categories/", admin_categories, name="admin_categories"),
 ]
