@@ -123,6 +123,7 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
   display: flex; align-items: center; gap: 1rem; padding: .8rem 1.4rem;
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
+.topbar { position: relative; z-index: 21; }
 .topbar-title { font-weight: 600; color: var(--muted); }
 /* "Rahma Connect" cliquable dans la topbar */
 .topbar-brand {
@@ -360,7 +361,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 10px 25px rgba(0,0,0,0.18);
-  z-index: 100;
+  z-index: 30;
   overflow: hidden;
 }
 
@@ -410,6 +411,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   transition: background .15s;
   min-width: 0;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .notif-item > div { min-width: 0; }

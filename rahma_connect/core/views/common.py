@@ -230,12 +230,17 @@ def dashboard(request):
         ctx["recent"] = mine.select_related("categorie", "beneficiaire")[:5]
 
     elif role == "association":
-        pending = DemandeAide.objects.filter(statut=DemandeAide.Statut.EN_ATTENTE).select_related("categorie", "beneficiaire")
+        association_verified = services.association_verifiee(user)
+        pending = (
+            services.demandes_en_attente().select_related("categorie", "beneficiaire")
+            if association_verified else DemandeAide.objects.none()
+        )
         stocks = Stock.objects.filter(association=user)
         ctx["stats"] = [
             {"label": "Demandes en attente", "value": pending.count()},
             {"label": "Stocks faibles", "value": sum(1 for s in stocks if s.est_faible)},
         ]
+        ctx["association_verified"] = association_verified
         ctx["pending"] = pending
         ctx["available"] = _avec_distance(
             services.dons_disponibles().select_related("categorie", "donateur")[:4], user,

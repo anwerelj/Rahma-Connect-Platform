@@ -451,6 +451,42 @@ class SeedTests(TestCase):
 class PageSmokeTests(BaseTestCase):
     """Chaque page du menu de chaque rôle s'affiche sans erreur."""
 
+    def test_association_dashboard_shows_requests_only_after_verification(self):
+        request = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.association)
+
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, request.titre)
+        self.assertEqual(
+            self.client.get(reverse("demande_detail", args=[request.pk])).status_code,
+            200,
+        )
+
+        self.set_pending(self.association)
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "doit être vérifiée")
+        self.assertNotContains(response, request.titre)
+
+    def test_association_can_open_notification_and_linked_request_details(self):
+        request = self.create_request("EN_ATTENTE")
+        notification = Notification.objects.create(
+            destinataire=self.association,
+            titre="Nouvelle demande à examiner",
+            message="Une nouvelle demande est disponible.",
+            lien=reverse("demande_detail", args=[request.pk]),
+        )
+        self.client.force_login(self.association)
+
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, reverse("notification_detail", args=[notification.pk]))
+        detail_response = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertContains(detail_response, "Voir les détails")
+        self.assertContains(detail_response, reverse("demande_detail", args=[request.pk]))
+        self.assertEqual(
+            self.client.get(reverse("demande_detail", args=[request.pk])).status_code,
+            200,
+        )
+
     def test_notifications_are_rendered_and_can_be_marked_read(self):
         Notification.objects.create(
             destinataire=self.beneficiary,
