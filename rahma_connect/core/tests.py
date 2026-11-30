@@ -477,6 +477,10 @@ class PageSmokeTests(BaseTestCase):
         notification.refresh_from_db()
         self.assertTrue(notification.lue)
 
+        response = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertContains(response, "Demande validée")
+        self.assertContains(response, "Voir les détails")
+
         response = self.client.post(reverse("notifications_mark_all_read"))
         self.assertEqual(response.status_code, 200)
 

@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from ..models import Categorie, ProfilAssociation, ProfilBeneficiaire, ProfilDonateur, Utilisateur
+from ..models import Categorie, Notification, ProfilAssociation, ProfilBeneficiaire, ProfilDonateur, Utilisateur
 from ..services import ROLES_INSCRIPTION, email_disponible
 
 
@@ -130,6 +130,12 @@ class CategorieSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categorie
         fields = ["id", "nom", "description"]
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ["id", "titre", "message", "lien", "lue", "date"]
 
 
 class RahmaTokenObtainPairSerializer(TokenObtainPairSerializer):

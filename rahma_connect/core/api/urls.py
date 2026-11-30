@@ -33,4 +33,9 @@ urlpatterns = [
     path("demandes/<int:pk>/dons-compatibles/", views_demandes.DemandeDonsCompatiblesView.as_view(),
          name="demande_dons_compatibles"),
     path("demandes/<int:pk>/reserver/", views_demandes.DemandeReserverView.as_view(), name="demande_reserver"),
+
+    # Notifications mobiles (consultation, suivi non lu, lecture)
+    path("notifications/", views.NotificationListView.as_view(), name="notifications"),
+    path("notifications/<int:pk>/lue/", views.NotificationReadView.as_view(), name="notification_read"),
+    path("notifications/lire-toutes/", views.NotificationsReadAllView.as_view(), name="notifications_read_all"),
 ]

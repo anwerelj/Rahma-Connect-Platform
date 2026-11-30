@@ -110,6 +110,38 @@ def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, 
         statut=S.EN_ATTENTE,
     )
     enregistrer_historique(demande, S.CREE, demande.statut, beneficiaire, "Demande soumise")
+    notifier(beneficiaire, "Demande envoyée",
+             f"Votre demande « {demande.titre} » a été envoyée et attend l'examen d'une association.",
+             _lien(demande))
+
+    associations = Utilisateur.objects.filter(
+        role=R.ASSOCIATION,
+        is_active=True,
+        profil_association__statut_verification="VERIFIEE",
+    ).distinct()
+    for association in associations:
+        compatible = dons_compatibles(demande)
+        if compatible:
+            titres = ", ".join(don.titre for don in compatible[:3])
+            message = (
+                f"Nouvelle demande {demande.priorite.lower()} : « {demande.titre} » "
+                f"({demande.quantite} unité(s)). Dons recommandés : {titres}."
+            )
+        else:
+            message = (
+                f"Nouvelle demande {demande.priorite.lower()} : « {demande.titre} » "
+                f"({demande.quantite} unité(s))."
+            )
+        notifier(association, "Nouvelle demande à examiner", message, _lien(demande))
+
+    if priorite == Priorite.URGENTE:
+        for admin in Utilisateur.objects.filter(role=R.ADMIN, is_active=True):
+            notifier(
+                admin,
+                "Demande urgente sans réponse",
+                f"La demande urgente « {demande.titre} » attend une prise en charge.",
+                _lien(demande),
+            )
     return demande
 
 

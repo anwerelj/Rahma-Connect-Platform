@@ -166,6 +166,39 @@ def notification_mark_read(request, pk):
 
 
 @login_required
+def notification_detail(request, pk):
+    notification = Notification.objects.filter(pk=pk, destinataire=request.user).first()
+    if notification is None:
+        raise Http404("Notification introuvable")
+    if not notification.lue:
+        notification.lue = True
+        notification.save(update_fields=["lue"])
+    return render(request, "core/common/notification_detail.html", {
+        "notification": notification,
+    })
+
+
+@login_required
+def notifications_status(request):
+    notifications = request.user.notifications.all()[:10]
+    unread = request.user.notifications.filter(lue=False).count()
+    return JsonResponse({
+        "unread": unread,
+        "notifications": [
+            {
+                "id": notification.pk,
+                "titre": notification.titre,
+                "message": notification.message,
+                "lien": notification.lien,
+                "lue": notification.lue,
+                "date": notification.date.isoformat(),
+            }
+            for notification in notifications
+        ],
+    })
+
+
+@login_required
 def dashboard(request):
     """Tableau de bord adapté au rôle de l'utilisateur."""
     user = request.user

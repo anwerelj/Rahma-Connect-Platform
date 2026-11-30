@@ -7,6 +7,7 @@ from .common import (
     home, login_view, register_view, logout_view, dashboard, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_mark_all_read, notification_mark_read,
+    notification_detail, notifications_status,
 )
 from .donateur import mes_dons, don_nouveau, don_modifier, reservations, donation_detail
 from .beneficiaire import mes_demandes, demande_nouvelle, demande_modifier, demande_detail
@@ -22,6 +23,7 @@ __all__ = [
     'home', 'login_view', 'register_view', 'logout_view', 'dashboard', 'profil', 'change_status',
     'mot_de_passe_oublie', 'reinitialiser_mot_de_passe',
     'notifications_mark_all_read', 'notification_mark_read',
+    'notification_detail', 'notifications_status',
     # donateur
     'mes_dons', 'don_nouveau', 'don_modifier', 'reservations', 'donation_detail',
     # beneficiaire

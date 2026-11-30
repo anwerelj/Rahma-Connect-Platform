@@ -448,6 +448,18 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   margin: 0;
 }
 
+.notif-item {
+  text-decoration: none;
+}
+
+.notif-item:hover {
+  text-decoration: none;
+}
+
+.notification-detail p:last-of-type {
+  margin-bottom: 0;
+}
+
 /* route / map */
 .route li { display: flex; gap: .7rem; align-items: center; margin-bottom: .6rem; }
 /* ---------- responsive ---------- */

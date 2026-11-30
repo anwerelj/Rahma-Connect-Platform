@@ -70,21 +70,27 @@ if (notifBtn && notifDropdown) {
     });
   }
 
-  document.querySelectorAll(".notif-item[data-mark-url]").forEach(function (item) {
-    item.addEventListener("click", function () {
-      var csrfInput = document.querySelector("#notif-csrf input[name='csrfmiddlewaretoken']");
-      fetch(item.dataset.markUrl, {
-        method: "POST",
-        headers: csrfInput ? {"X-CSRFToken": csrfInput.value} : {}
-      }).catch(function () {});
-    });
-  });
 }
 
 // Cacher le badge si le compteur est 0 dès le départ
 if (notifBadge) {
   var count = parseInt(notifBadge.textContent, 10) || 0;
   if (count === 0) notifBadge.classList.add("hidden");
+
+  var currentUnread = count;
+  setInterval(function () {
+    fetch("/notifications/statut/", {
+      headers: {"Accept": "application/json"},
+      credentials: "same-origin"
+    }).then(function (response) {
+      if (!response.ok) throw new Error("Statut indisponible");
+      return response.json();
+    }).then(function (status) {
+      if (status.unread !== currentUnread) {
+        window.location.reload();
+      }
+    }).catch(function () {});
+  }, 15000);
 }
 
 // ---- Bouton mode sombre / clair ----

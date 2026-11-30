@@ -1,0 +1,21 @@
+{% extends "core/common/base.html" %}
+{% block title %}{{ notification.titre }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="{% url 'dashboard' %}">Notifications</a></p>
+    <h1>{{ notification.titre }}</h1>
+  </div>
+  <span class="badge badge-green">Lue</span>
+</div>
+
+<div class="card notification-detail">
+  {% if notification.message %}<p>{{ notification.message }}</p>{% endif %}
+  <p class="muted small">Reçue le {{ notification.date|date:"d/m/Y à H:i" }}</p>
+  {% if notification.lien %}
+    <div class="actions">
+      <a class="btn btn-primary" href="{{ notification.lien }}">Voir les détails</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -24,6 +24,7 @@ from .serializers import (
     ConfirmationReinitialisationSerializer,
     DemandeReinitialisationSerializer,
     InscriptionSerializer,
+    NotificationSerializer,
     RahmaTokenObtainPairSerializer,
     UtilisateurSerializer,
 )
@@ -170,3 +171,35 @@ class CategorieListView(generics.ListAPIView):
 
     def get_queryset(self):
         return db.categories_actives()
+
+
+class NotificationListView(generics.ListAPIView):
+    """Notifications de l'utilisateur connecté, utilisables par le mobile."""
+    serializer_class = NotificationSerializer
+
+    def get_queryset(self):
+        queryset = self.request.user.notifications.all()
+        unread = self.request.query_params.get("unread")
+        if unread in ("1", "true"):
+            queryset = queryset.filter(lue=False)
+        return queryset
+
+
+class NotificationReadView(APIView):
+    """Marque une notification comme lue."""
+
+    def post(self, request, pk):
+        notification = request.user.notifications.filter(pk=pk).first()
+        if notification is None:
+            return Response({"detail": "Notification introuvable."}, status=404)
+        notification.lue = True
+        notification.save(update_fields=["lue"])
+        return Response(NotificationSerializer(notification).data)
+
+
+class NotificationsReadAllView(APIView):
+    """Marque toutes les notifications de l'utilisateur comme lues."""
+
+    def post(self, request):
+        updated = request.user.notifications.filter(lue=False).update(lue=True)
+        return Response({"updated": updated})
