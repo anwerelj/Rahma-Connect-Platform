@@ -182,8 +182,9 @@ def notification_detail(request, pk):
 def notifications_status(request):
     notifications = request.user.notifications.all()[:10]
     unread = request.user.notifications.filter(lue=False).count()
-    return JsonResponse({
+    data = {
         "unread": unread,
+        "latest_id": notifications[0].pk if notifications else None,
         "notifications": [
             {
                 "id": notification.pk,
@@ -195,7 +196,14 @@ def notifications_status(request):
             }
             for notification in notifications
         ],
-    })
+    }
+    if request.user.role in (Utilisateur.Role.ASSOCIATION, Utilisateur.Role.ADMIN):
+        data["pending_requests"] = (
+            DemandeAide.objects.filter(statut=DemandeAide.Statut.EN_ATTENTE).count()
+            if request.user.is_admin or services.association_verifiee(request.user)
+            else 0
+        )
+    return JsonResponse(data)
 
 
 @login_required

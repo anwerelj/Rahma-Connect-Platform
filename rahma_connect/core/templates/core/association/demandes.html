@@ -8,7 +8,7 @@
   <div class="flash flash-error">Votre association doit être vérifiée par un administrateur avant de pouvoir examiner des demandes d'aide.</div>
 {% endif %}
 <div class="card">
-  <h2>À examiner ({{ pending|length }})</h2>
+  <h2>À examiner (<span id="pending-count" data-pending-count="{{ pending|length }}">{{ pending|length }}</span>)</h2>
   <p class="muted small">Les plus urgentes en premier. Un refus doit être motivé : le motif est transmis au bénéficiaire.</p>
   <div class="list">
   {% for r in pending %}

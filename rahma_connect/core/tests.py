@@ -961,6 +961,44 @@ class HelpRequestBF3Tests(BaseTestCase):
         req.refresh_from_db()
         return req.statut
 
+    def test_new_request_notifies_verified_association_and_refreshes_pending_list(self):
+        self.create_donation()
+        self.client.force_login(self.beneficiary)
+        response = self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk,
+            "titre": "Aide alimentaire urgente",
+            "description": "Produits alimentaires pour la famille",
+            "quantite": 2,
+            "motif": "Besoin urgent",
+            "priorite": "ELEVEE",
+            "localisation": "Tunis",
+        })
+        self.assertEqual(response.status_code, 302)
+
+        request = DemandeAide.objects.get(titre="Aide alimentaire urgente")
+        notification = Notification.objects.get(
+            destinataire=self.association,
+            titre="Nouvelle demande à examiner",
+        )
+        self.assertEqual(notification.lien, reverse("demande_detail", args=[request.pk]))
+        self.assertIn("Colis alimentaire", notification.message)
+
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demandes"))
+        self.assertContains(response, request.titre)
+        status_response = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_response.json()["pending_requests"], 1)
+        self.assertEqual(status_response.json()["latest_id"], notification.pk)
+
+    def test_unverified_association_is_told_why_it_cannot_review_requests(self):
+        self.set_pending(self.association)
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demandes"))
+        self.assertContains(response, "doit être vérifiée")
+        self.assertContains(response, "Aucune demande en attente.")
+        status_response = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_response.json()["pending_requests"], 0)
+
     # --- parcours complet ---------------------------------------------------
     def test_full_journey_with_delivery_mission(self):
         self.client.force_login(self.beneficiary)

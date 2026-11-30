@@ -119,10 +119,10 @@ def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, 
         is_active=True,
         profil_association__statut_verification="VERIFIEE",
     ).distinct()
+    compatible = dons_compatibles(demande)
+    titres = ", ".join(don.titre for don in compatible[:3])
     for association in associations:
-        compatible = dons_compatibles(demande)
-        if compatible:
-            titres = ", ".join(don.titre for don in compatible[:3])
+        if titres:
             message = (
                 f"Nouvelle demande {demande.priorite.lower()} : « {demande.titre} » "
                 f"({demande.quantite} unité(s)). Dons recommandés : {titres}."

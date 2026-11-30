@@ -408,7 +408,11 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   font-size: .83rem;
   color: var(--ink);
   transition: background .15s;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+
+.notif-item > div { min-width: 0; }
 
 .notif-item:last-child {
   border-bottom: none;

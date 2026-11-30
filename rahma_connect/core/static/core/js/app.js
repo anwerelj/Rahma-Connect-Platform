@@ -66,7 +66,10 @@ if (notifBtn && notifDropdown) {
           notifBadge.textContent = "0";
           notifBadge.classList.add("hidden");
         }
-      }).catch(function () {});
+        currentUnread = 0;
+      }).catch(function (error) {
+        console.error("Impossible de marquer les notifications comme lues.", error);
+      });
     });
   }
 
@@ -78,6 +81,9 @@ if (notifBadge) {
   if (count === 0) notifBadge.classList.add("hidden");
 
   var currentUnread = count;
+  var currentLatestId = notifBadge.dataset.latestId || "";
+  var pendingCount = document.getElementById("pending-count");
+  var currentPendingCount = pendingCount ? pendingCount.dataset.pendingCount : null;
   setInterval(function () {
     fetch("/notifications/statut/", {
       headers: {"Accept": "application/json"},
@@ -86,10 +92,16 @@ if (notifBadge) {
       if (!response.ok) throw new Error("Statut indisponible");
       return response.json();
     }).then(function (status) {
-      if (status.unread !== currentUnread) {
+      var latestId = status.latest_id === null ? "" : String(status.latest_id);
+      var pendingChanged = pendingCount &&
+        status.pending_requests !== undefined &&
+        String(status.pending_requests) !== currentPendingCount;
+      if (status.unread !== currentUnread || latestId !== currentLatestId || pendingChanged) {
         window.location.reload();
       }
-    }).catch(function () {});
+    }).catch(function (error) {
+      console.error("Impossible de vérifier les notifications.", error);
+    });
   }, 15000);
 }
 
