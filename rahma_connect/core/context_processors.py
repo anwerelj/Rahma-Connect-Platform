@@ -69,5 +69,8 @@ def rahma(request):
         ctx["role_label"] = db.ROLES[role]
         ctx["menu"] = build_menu(MENUS[role])
         ctx["menu_extra"] = build_menu(ADMIN_EXTRA) if role == "admin" else []
+        notifications = user.notifications.all()[:10]
+        ctx["notifications"] = notifications
+        ctx["notifications_unread"] = user.notifications.filter(lue=False).count()
 
     return ctx

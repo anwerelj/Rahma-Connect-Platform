@@ -441,6 +441,13 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   font-size: .72rem;
 }
 
+.notif-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 1.2rem;
+  margin: 0;
+}
+
 /* route / map */
 .route li { display: flex; gap: .7rem; align-items: center; margin-bottom: .6rem; }
 /* ---------- responsive ---------- */

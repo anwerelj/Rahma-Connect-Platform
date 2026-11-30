@@ -451,6 +451,35 @@ class SeedTests(TestCase):
 class PageSmokeTests(BaseTestCase):
     """Chaque page du menu de chaque rôle s'affiche sans erreur."""
 
+    def test_notifications_are_rendered_and_can_be_marked_read(self):
+        Notification.objects.create(
+            destinataire=self.beneficiary,
+            titre="Demande validée",
+            message="Votre demande a été validée.",
+            lien=reverse("mes_demandes"),
+        )
+        Notification.objects.create(
+            destinataire=self.donor,
+            titre="Autre utilisateur",
+            message="Cette notification ne doit pas apparaître.",
+        )
+
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "Demande validée")
+        self.assertContains(response, "Votre demande a été validée.")
+        self.assertNotContains(response, "Cette notification ne doit pas apparaître.")
+
+        notification = Notification.objects.get(destinataire=self.beneficiary)
+        response = self.client.post(reverse("notification_mark_read", args=[notification.pk]))
+        self.assertEqual(response.status_code, 200)
+        notification.refresh_from_db()
+        self.assertTrue(notification.lue)
+
+        response = self.client.post(reverse("notifications_mark_all_read"))
+        self.assertEqual(response.status_code, 200)
+
     def test_every_menu_page_renders_for_every_role(self):
         from .context_processors import ADMIN_EXTRA, MENUS
 

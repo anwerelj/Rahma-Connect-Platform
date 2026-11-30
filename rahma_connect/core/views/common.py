@@ -5,7 +5,7 @@ Pages publiques et actions partagées.
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,7 +20,7 @@ from ..forms import (
     RegisterForm,
     ReinitialisationMotDePasseForm,
 )
-from ..models import DemandeAide, Don, Mission, Stock, Utilisateur
+from ..models import DemandeAide, Don, Mission, Notification, Stock, Utilisateur
 
 
 def home(request):
@@ -145,6 +145,24 @@ def logout_view(request):
     """Déconnexion."""
     logout(request)
     return redirect("home")
+
+
+@require_POST
+@login_required
+def notifications_mark_all_read(request):
+    updated = request.user.notifications.filter(lue=False).update(lue=True)
+    return JsonResponse({"updated": updated})
+
+
+@require_POST
+@login_required
+def notification_mark_read(request, pk):
+    notification = Notification.objects.filter(pk=pk, destinataire=request.user).first()
+    if notification is None:
+        return JsonResponse({"error": "Notification introuvable"}, status=404)
+    notification.lue = True
+    notification.save(update_fields=["lue"])
+    return JsonResponse({"ok": True})
 
 
 @login_required

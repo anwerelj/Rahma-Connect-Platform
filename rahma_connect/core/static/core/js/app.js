@@ -50,18 +50,35 @@ if (notifBtn && notifDropdown) {
   if (notifClear) {
     notifClear.addEventListener("click", function (e) {
       e.stopPropagation();
-      document.querySelectorAll(".notif-item.unread").forEach(function (el) {
-        el.classList.remove("unread");
-      });
-      document.querySelectorAll(".notif-dot").forEach(function (dot) {
-        dot.remove();
-      });
-      if (notifBadge) {
-        notifBadge.textContent = "0";
-        notifBadge.classList.add("hidden");
-      }
+      var csrfInput = document.querySelector("#notif-csrf input[name='csrfmiddlewaretoken']");
+      fetch("/notifications/lire-toutes/", {
+        method: "POST",
+        headers: csrfInput ? {"X-CSRFToken": csrfInput.value} : {}
+      }).then(function (response) {
+        if (!response.ok) throw new Error("Lecture impossible");
+        document.querySelectorAll(".notif-item.unread").forEach(function (el) {
+          el.classList.remove("unread");
+        });
+        document.querySelectorAll(".notif-dot").forEach(function (dot) {
+          dot.remove();
+        });
+        if (notifBadge) {
+          notifBadge.textContent = "0";
+          notifBadge.classList.add("hidden");
+        }
+      }).catch(function () {});
     });
   }
+
+  document.querySelectorAll(".notif-item[data-mark-url]").forEach(function (item) {
+    item.addEventListener("click", function () {
+      var csrfInput = document.querySelector("#notif-csrf input[name='csrfmiddlewaretoken']");
+      fetch(item.dataset.markUrl, {
+        method: "POST",
+        headers: csrfInput ? {"X-CSRFToken": csrfInput.value} : {}
+      }).catch(function () {});
+    });
+  });
 }
 
 // Cacher le badge si le compteur est 0 dès le départ
