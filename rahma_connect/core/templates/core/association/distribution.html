@@ -10,7 +10,7 @@
     {% for d in col.items %}
       <div class="card mini">
         <strong><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></strong>
-        <small class="muted block">{{ d.localisation }} · {{ d.distance_km }} km</small>
+        <small class="muted block">{{ d.localisation }}{% if d.distance_km is not None %} · {{ d.distance_km }} km{% endif %}</small>
         <div class="actions">
           {% if col.code == "RESERVE" %}
             {% if d.reservation_confirmee %}

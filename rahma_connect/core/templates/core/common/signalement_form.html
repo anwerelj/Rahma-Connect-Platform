@@ -1,0 +1,30 @@
+{% extends "core/common/base.html" %}
+{% block title %}Signaler un problème{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="javascript:history.back()">Retour</a></p>
+    <h1>Signaler un problème</h1>
+    <p class="muted">Décrivez le problème rencontré afin que l'équipe d'administration puisse intervenir.</p>
+  </div>
+</div>
+
+<div class="card form-card">
+  {% if don %}
+    <p class="muted small">Concernant le don : <strong>{{ don.titre }}</strong> (<code>{{ don.ref }}</code>)</p>
+  {% elif demande %}
+    <p class="muted small">Concernant la demande : <strong>{{ demande.titre }}</strong> (#{{ demande.pk }})</p>
+  {% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if don %}<input type="hidden" name="don" value="{{ don.pk }}">{% endif %}
+    {% if demande %}<input type="hidden" name="demande" value="{{ demande.pk }}">{% endif %}
+    {% if form.non_field_errors %}<div class="flash flash-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="javascript:history.back()">Annuler</a>
+      <button class="btn btn-primary" type="submit">Envoyer le signalement</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

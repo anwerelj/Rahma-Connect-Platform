@@ -1,17 +1,26 @@
 
 from datetime import date
 from django import forms
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.password_validation import validate_password
 from . import data as db
 from .models import Utilisateur
+from .services import ROLES_INSCRIPTION
 
 
-def category_choices():
-    """Returns list of categories for dropdowns."""
-    return [(c["id"], c["nom"]) for c in db.CATEGORIES]
+def category_field(label):
+    """Liste déroulante des catégories actives (renvoie un objet Categorie)."""
+    return forms.ModelChoiceField(label=label, queryset=db.categories_actives(), empty_label=None)
 
 
 PRIORITY_CHOICES = [(code, label) for code, (label, _) in db.PRIORITY.items()]
+
+
+def _valider_mot_de_passe(form, champ, mot_de_passe, user):
+    """Applique AUTH_PASSWORD_VALIDATORS (mêmes règles que l'API mobile)."""
+    try:
+        validate_password(mot_de_passe, user)
+    except forms.ValidationError as exc:
+        form.add_error(champ, exc)
 
 
 class StyledForm(forms.Form):
@@ -32,15 +41,30 @@ class RegisterForm(StyledForm):
     telephone = forms.CharField(label="Téléphone", max_length=20)
     role = forms.ChoiceField(
         label="Je m'inscris comme",
-        choices=[(k, v) for k, v in db.ROLES.items() if k != "admin"],
+        choices=ROLES_INSCRIPTION,
+    )
+    # Champs propres aux associations (affichés seulement si rôle = association,
+    # cf. data-role dans register.html). L'admin s'en sert pour vérifier l'association.
+    numero_enregistrement = forms.CharField(
+        label="Numéro d'enregistrement (RNE / JORT)", max_length=50, required=False,
+        widget=forms.TextInput(attrs={"data-role": "association"}),
+    )
+    description = forms.CharField(
+        label="Présentation de l'association", required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "data-role": "association"}),
     )
     mot_de_passe = forms.CharField(label="Mot de passe", min_length=8, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput)
 
     def clean(self):
         data = super().clean()
+        if data.get("role") == Utilisateur.Role.ASSOCIATION and not data.get("numero_enregistrement", "").strip():
+            self.add_error("numero_enregistrement", "Le numéro d'enregistrement est obligatoire pour une association.")
         if data.get("mot_de_passe") != data.get("confirmation"):
             self.add_error("confirmation", "Les deux mots de passe ne sont pas identiques.")
+        elif data.get("mot_de_passe"):
+            candidat = Utilisateur(email=data.get("email", ""), nom=data.get("nom", ""))
+            _valider_mot_de_passe(self, "mot_de_passe", data["mot_de_passe"], candidat)
         return data
 
     def clean_email(self):
@@ -79,6 +103,15 @@ class ProfilForm(StyledForm):
         super().__init__(*args, **kwargs)
         # On garde l'utilisateur pour valider l'e-mail unique et le mot de passe actuel
         self._user = user
+        if user is not None and user.role == Utilisateur.Role.ASSOCIATION:
+            self.fields["numero_enregistrement"] = forms.CharField(
+                label="Numéro d'enregistrement (RNE / JORT)", max_length=50,
+                widget=forms.TextInput(attrs={"class": "input"}),
+            )
+            self.fields["description"] = forms.CharField(
+                label="Présentation de l'association", required=False,
+                widget=forms.Textarea(attrs={"class": "input", "rows": 3}),
+            )
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -98,15 +131,17 @@ class ProfilForm(StyledForm):
         if nouveau:
             if not actuel:
                 self.add_error("mot_de_passe_actuel", "Entrez votre mot de passe actuel pour le modifier.")
-            elif self._user and not check_password(actuel, self._user.password_hash):
+            elif self._user and not self._user.check_password(actuel):
                 self.add_error("mot_de_passe_actuel", "Mot de passe actuel incorrect.")
             if nouveau != confirmation:
                 self.add_error("confirmation_mot_de_passe", "Les deux nouveaux mots de passe ne correspondent pas.")
+            else:
+                _valider_mot_de_passe(self, "nouveau_mot_de_passe", nouveau, self._user)
         return data
 
 
 class DonationForm(StyledForm):
-    categorie = forms.ChoiceField(label="Catégorie")
+    categorie = category_field("Catégorie")
     titre = forms.CharField(label="Titre du don", max_length=80)
     description = forms.CharField(label="Description", widget=forms.Textarea(attrs={"rows": 3}))
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
@@ -124,9 +159,21 @@ class DonationForm(StyledForm):
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
-    def __init__(self, *args, **kwargs):
+    # Validation complète (taille, format, nettoyage EXIF) dans services.photos.
+    photo = forms.ImageField(
+        label="Photo (facultatif, JPEG/PNG/WEBP, 5 Mo max)",
+        required=False,
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+
+    def __init__(self, *args, edition=False, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
+        if edition:
+            self.fields["photo"].label = "Remplacer la photo (facultatif)"
+            self.fields["supprimer_photo"] = forms.BooleanField(
+                label="Supprimer la photo actuelle", required=False,
+                widget=forms.CheckboxInput(attrs={"class": "checkbox"}),
+            )
 
     def clean_date_limite(self):
         value = self.cleaned_data.get("date_limite")
@@ -136,7 +183,7 @@ class DonationForm(StyledForm):
 
 
 class HelpRequestForm(StyledForm):
-    categorie = forms.ChoiceField(label="Type de ressource")
+    categorie = category_field("Type de ressource")
     titre = forms.CharField(label="Ressource souhaitée", max_length=80)
     description = forms.CharField(label="Détails", widget=forms.Textarea(attrs={"rows": 3}))
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
@@ -144,33 +191,22 @@ class HelpRequestForm(StyledForm):
     priorite = forms.ChoiceField(label="Urgence", choices=PRIORITY_CHOICES, initial="MOYENNE")
     localisation = forms.CharField(label="Votre ville ou quartier", max_length=80)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
 
 
 class NeedForm(StyledForm):
     """Formulaire pour qu'une association déclare un besoin."""
-    categorie = forms.ChoiceField(label="Catégorie")
+    categorie = category_field("Catégorie")
     description = forms.CharField(label="Description du besoin", max_length=200)
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
     priorite = forms.ChoiceField(label="Priorité", choices=PRIORITY_CHOICES, initial="MOYENNE")
     localisation = forms.CharField(label="Lieu de livraison", max_length=80)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["categorie"].choices = category_choices()
 
 
 class MotDePasseOublieForm(StyledForm):
     """Formulaire pour demander la réinitialisation de mot de passe."""
+    # Pas de vérification d'existence : on ne révèle pas quels e-mails sont inscrits.
     email = forms.EmailField(label="Votre adresse e-mail")
-
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
-        if not Utilisateur.objects.filter(email__iexact=email, actif=True).exists():
-            raise forms.ValidationError("Aucun compte actif trouvé avec cette adresse e-mail.")
-        return email
 
 
 class ReinitialisationMotDePasseForm(StyledForm):
@@ -178,8 +214,38 @@ class ReinitialisationMotDePasseForm(StyledForm):
     nouveau_mot_de_passe = forms.CharField(label="Nouveau mot de passe", min_length=8, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="Confirmer le nouveau mot de passe", widget=forms.PasswordInput)
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._user = user
+
     def clean(self):
         data = super().clean()
         if data.get("nouveau_mot_de_passe") != data.get("confirmation"):
             self.add_error("confirmation", "Les deux mots de passe ne correspondent pas.")
+        elif data.get("nouveau_mot_de_passe"):
+            _valider_mot_de_passe(self, "nouveau_mot_de_passe", data["nouveau_mot_de_passe"], self._user)
         return data
+
+
+class StockForm(StyledForm):
+    """Formulaire pour créer un article dans le stock associatif."""
+    nom = forms.CharField(label="Ressource / article", max_length=80)
+    categorie = category_field("Catégorie")
+    quantite_actuelle = forms.IntegerField(label="Quantité initiale", min_value=0, initial=0)
+    stock_min = forms.IntegerField(label="Seuil minimum (alerte)", min_value=0, initial=5)
+    stock_max = forms.IntegerField(label="Capacité maximale (0 = illimité)", min_value=0, initial=100)
+
+
+class CategoryForm(StyledForm):
+    """Formulaire pour ajouter une catégorie de ressources."""
+    nom = forms.CharField(label="Nom de la catégorie", max_length=80)
+    description = forms.CharField(label="Description (facultatif)", max_length=200, required=False)
+
+
+class SignalementForm(StyledForm):
+    """Formulaire de signalement d'un problème."""
+    motif = forms.CharField(label="Motif du signalement", max_length=120)
+    description = forms.CharField(
+        label="Détails (facultatif)", required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

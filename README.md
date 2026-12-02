@@ -1,1 +1,97 @@
-# Rahma-Connect-Platform
+# Rahma Connect Platform
+
+Plateforme de solidarité et de redistribution des ressources (donateurs, associations, bénéficiaires, partenaires logistiques, administrateur).
+
+- **Web** : Django + templates (dossier `rahma_connect/core/templates`)
+- **API mobile** : Django REST Framework + JWT (`/api/`)
+- **Logique métier** : `rahma_connect/core/services/` — partagée par le web et l'API. Une vue (web ou API) ne modifie jamais un statut directement : elle appelle un service.
+
+## Installation
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+cd rahma_connect
+copy .env.example .env      # puis compléter si besoin (Mailtrap, SECRET_KEY...)
+python manage.py migrate
+python manage.py seed --demo                       # catégories + comptes/données de démo
+python manage.py seed --admin-email admin@rahma.tn # compte administrateur (mot de passe demandé)
+python manage.py runserver
+```
+
+Comptes de démonstration (développement uniquement) : voir `DEMO_USERS` et `DEMO_PASSWORD` dans
+`rahma_connect/core/management/commands/seed.py`.
+
+Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la console du serveur.
+
+Tests : `python manage.py test core`
+
+Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
+
+## API REST (application mobile)
+
+Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
+Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque refresh renvoie un nouveau refresh token).
+
+| Méthode | URL | Corps | Réponse |
+|---|---|---|---|
+| POST | `/api/auth/login/` | `{email, password}` | `{access, refresh, user}` |
+| POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
+| POST | `/api/auth/verify/` | `{token}` | 200 si valide |
+| POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, profil?}` | 201 `{access, refresh, user}` |
+| GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
+| POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
+| POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
+| POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
+| GET | `/api/categories/` | — | catégories actives (public) |
+| GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
+| POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
+| GET | `/api/dons/<id>/` | — | détail + `historique` (un donateur ne voit que ses dons) |
+| PATCH | `/api/dons/<id>/` | champs partiels, `photo`, `supprimer_photo` | don modifié (tant qu'il est disponible) |
+| POST | `/api/dons/<id>/statut/` | `{statut}` : `RESERVE`, `COLLECTE`, `RECU`, `DISTRIBUE`, `ANNULE` | don mis à jour (mêmes règles que le web) |
+| GET | `/api/mes-dons/` | `?statut=` | dons du donateur connecté |
+| GET | `/api/demandes/` | `?statut=` | bénéficiaire : ses demandes ; association vérifiée : en attente (les plus urgentes d'abord) + celles qu'elle suit |
+| POST | `/api/demandes/` | `{titre, categorie, description, quantite, motif, priorite, localisation, latitude?, longitude?}` | 201, demande en attente (bénéficiaires) |
+| GET | `/api/demandes/<id>/` | — | détail + `historique` + `don` réservé |
+| PATCH | `/api/demandes/<id>/` | champs partiels | demande modifiée (tant qu'elle est en attente) |
+| POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
+| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
+| POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/notifications/` | `?unread=1` | notifications de l'utilisateur connecté |
+| POST | `/api/notifications/<id>/lue/` | — | notification marquée comme lue |
+| POST | `/api/notifications/lire-toutes/` | — | `{updated}` |
+| GET | `/api/dons/<id>/qr/` | — | QR code SVG du don (référence + lien) ; mêmes droits que la fiche du don |
+| GET | `/api/stock/` | — | articles du stock de l'association connectée |
+| POST | `/api/stock/` | `{nom, categorie, quantite_actuelle?, stock_min?, stock_max?}` | 201, article créé (associations) |
+| GET / PATCH | `/api/stock/<id>/` | `{stock_min?, stock_max?}` | article (seuils d'alerte modifiés) |
+| POST | `/api/stock/<id>/mouvement/` | `{type, quantite}` : `ENTREE`, `SORTIE`, `AJUSTEMENT` (= nouvelle quantité exacte) | 201, article mis à jour |
+| GET | `/api/stock/mouvements/` | `?stock=<id>` | historique des mouvements (plus récents d'abord) |
+| GET | `/api/signalements/` | `?statut=OUVERT\|EN_COURS\|TRAITE` | mes signalements (administrateur : tous) |
+| POST | `/api/signalements/` | `{motif, description?, don?, demande?}` | 201, signalement transmis aux administrateurs |
+| POST | `/api/signalements/<id>/traiter/` | `{statut}` : `EN_COURS`, `TRAITE` | signalement mis à jour (administrateur) |
+| POST | `/api/admin/utilisateurs/<id>/statut/` | — | `{id, is_active}` : bloque / débloque le compte (administrateur) |
+| POST | `/api/admin/categories/` | `{nom, description?}` | 201, catégorie créée (administrateur) |
+| POST | `/api/admin/categories/<id>/statut/` | — | catégorie activée / désactivée (administrateur) |
+| POST | `/api/admin/associations/<id>/verification/` | `{statut}` : `VERIFIEE`, `REFUSEE` (`id` du profil association) | `{id, statut_verification}` (administrateur) |
+
+Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANNULEE` par le bénéficiaire)
+→ `DON_TROUVE` (le donateur accepte la réservation liée) → `EN_LIVRAISON` (livraison démarrée ou don distribué)
+→ `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
+
+Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
+l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais
+mélangés avec ceux gérés à la main. Un don réservé pour la demande d'un bénéficiaire n'entre pas dans le stock :
+il est destiné à ce bénéficiaire. Sous le seuil minimum, l'association reçoit une alerte « Stock faible ».
+
+Photos des dons : JPEG, PNG ou WEBP, 5 Mo max. Elles sont redimensionnées (1600 px) et ré-encodées en JPEG,
+ce qui supprime les métadonnées EXIF (dont la position GPS). En production, servir `/media/` par le serveur web.
+
+Le jeton d'accès contient aussi `role` et `nom` (claims JWT). Un compte bloqué (`is_active = False`) ne peut plus obtenir de jeton.
+
+## Modèle de données (résumé)
+
+- `Utilisateur` (connexion par e-mail, champ `role`) + `ProfilDonateur`, `ProfilAssociation` (vérification par l'admin), `ProfilBeneficiaire`
+- `Categorie`, `Don` (référence `RAHMA-DON-AAAA-NNNN`), `DemandeAide`, `Besoin`, `Reservation` (une seule active par don), `Stock` + `MouvementStock`, `Mission`
+- Support : `HistoriqueStatut` (traçabilité de chaque changement de statut), `Notification`, `Signalement`

@@ -1,10 +1,37 @@
 ﻿{% extends "core/common/base.html" %}
 {% block title %}Catégories{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Catégories de ressources</h1><p class="muted">Les catégories disponibles sur la plateforme.</p></div></div>
+<div class="page-head"><div><h1>Catégories de ressources</h1><p class="muted">Ajoutez ou activez/désactivez les catégories disponibles sur la plateforme.</p></div></div>
+
 <div class="cat-grid">
   {% for c in categories %}
-    <div class="card cat-card"><h3>{{ c.nom }}</h3><p class="muted">{{ c.description }}</p></div>
+    <div class="card cat-card">
+      <div>
+        <div class="row-between">
+          <h3>{{ c.nom }}</h3>
+          {% if c.active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-gray">Inactive</span>{% endif %}
+        </div>
+        <p class="muted small">{{ c.description|default:"Aucune description." }}</p>
+      </div>
+      <form method="post" action="{% url 'admin_toggle_categorie' c.pk %}" class="inline-form">
+        {% csrf_token %}
+        {% if c.active %}
+          <button class="btn btn-ghost btn-sm" type="submit">Désactiver</button>
+        {% else %}
+          <button class="btn btn-soft btn-sm" type="submit">Activer</button>
+        {% endif %}
+      </form>
+    </div>
   {% endfor %}
+</div>
+
+<div class="card form-card">
+  <h2>Ajouter une catégorie</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="flash flash-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Créer la catégorie</button>
+  </form>
 </div>
 {% endblock %}

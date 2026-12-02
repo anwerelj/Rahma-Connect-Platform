@@ -1,0 +1,181 @@
+"""Réservations de dons (BF4) et missions de livraison (BF6)."""
+
+from django.db import IntegrityError, transaction
+from django.urls import reverse
+from django.utils import timezone
+
+from ..models import DemandeAide, Don, Mission, Reservation, Utilisateur
+from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
+from .demandes import avancer_demande_liee, verifier_demande_pour_reservation
+from .errors import ActionRefusee, PermissionRefusee
+from .geo import distance_entre
+from .tracking import changer_statut, enregistrer_historique, notifier
+
+R = Utilisateur.Role
+
+
+# ---------------------------------------------------------------------------
+# Réservations
+# ---------------------------------------------------------------------------
+
+@transaction.atomic
+def reserver_don(don_id, association, demande=None, besoin=None):
+    """L'association réserve un don disponible ; le donateur doit confirmer.
+
+    `demande` (objet ou id) : demande d'aide validée que ce don doit couvrir (BF3).
+    """
+    _exiger_association_verifiee(association, "réserver des dons")
+    if demande is not None:
+        demande = _verrouiller(DemandeAide, getattr(demande, "pk", demande))
+        verifier_demande_pour_reservation(demande, association)
+    don = _verrouiller(Don, don_id)
+    if don.statut != Don.Statut.DISPONIBLE:
+        raise ActionRefusee("Ce don n'est plus disponible.")
+    if don.est_expire:
+        raise ActionRefusee("La date limite de ce don est dépassée.")
+    try:
+        with transaction.atomic():
+            reservation = Reservation.objects.create(
+                don=don, association=association, demande=demande, besoin=besoin, quantite=don.quantite,
+            )
+    except IntegrityError:
+        raise ActionRefusee("Ce don est déjà réservé par une autre association.")
+    enregistrer_historique(reservation, "", reservation.statut, association)
+    changer_statut(don, Don.Statut.RESERVE, association, f"Réservation #{reservation.pk}")
+    notifier(
+        don.donateur, f"Don réservé : {don.titre}",
+        f"L'association « {association.nom} » a réservé votre don « {don.titre} » "
+        f"({reservation.quantite} unité(s)). Connectez-vous pour accepter ou refuser la réservation.",
+        reverse("reservations"), email=True,
+    )
+    return reservation
+
+
+@transaction.atomic
+def repondre_reservation(reservation_id, code, acteur):
+    """Le donateur accepte (CONFIRMEE) ou refuse (REFUSEE) une réservation."""
+    if code not in (Reservation.Statut.CONFIRMEE, Reservation.Statut.REFUSEE):
+        raise ActionRefusee()
+    _exiger_role(acteur, R.DONATEUR)
+    reservation = _verrouiller(Reservation, reservation_id)
+    don = _verrouiller(Don, reservation.don_id)
+    if reservation.statut != Reservation.Statut.EN_ATTENTE or don.statut != Don.Statut.RESERVE:
+        raise ActionRefusee("Cette réservation a déjà reçu une réponse.")
+    if not acteur.is_admin and don.donateur_id != acteur.id:
+        raise PermissionRefusee("Ce don ne vous appartient pas.")
+
+    reservation.date_reponse = timezone.now()
+    changer_statut(reservation, code, acteur, champs=("date_reponse",))
+    if code == Reservation.Statut.REFUSEE:
+        # La demande liée éventuelle reste « Validée » : l'association peut chercher un autre don.
+        changer_statut(don, Don.Statut.DISPONIBLE, acteur, "Réservation refusée par le donateur")
+    else:
+        avancer_demande_liee(reservation.demande_id, DemandeAide.Statut.DON_TROUVE, acteur,
+                             f"Réservation #{reservation.pk} acceptée")
+
+    verbe = "acceptée" if code == Reservation.Statut.CONFIRMEE else "refusée"
+    notifier(
+        reservation.association, f"Réservation {verbe}",
+        f"Le donateur a {verbe} votre réservation pour le don « {don.titre} ».",
+        reverse("asso_distribution"), email=True,
+    )
+    return reservation
+
+
+# ---------------------------------------------------------------------------
+# Missions de livraison
+# ---------------------------------------------------------------------------
+
+@transaction.atomic
+def creer_mission(don_id, acteur):
+    """L'association crée une mission pour un don dont la réservation est confirmée."""
+    _exiger_role(acteur, R.ASSOCIATION)
+    don = _verrouiller(Don, don_id)
+    reservation = (
+        Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
+        .select_related("association").first()
+    )
+    if don.statut != Don.Statut.RESERVE or reservation is None:
+        raise ActionRefusee("La réservation de ce don n'est pas encore confirmée.")
+    if not acteur.is_admin and reservation.association_id != acteur.id:
+        raise PermissionRefusee("Ce don est réservé par une autre association.")
+    if don.missions.exists():
+        raise ActionRefusee("Une mission existe déjà pour ce don.")
+
+    association = reservation.association
+    mission = Mission.objects.create(
+        don=don,
+        reservation=reservation,
+        association=association,
+        point_collecte=don.localisation,
+        point_livraison=association.adresse or association.ville or don.localisation,
+        distance_km=distance_entre(don, association),
+    )
+    enregistrer_historique(mission, "", mission.statut, acteur)
+    for livreur in Utilisateur.objects.filter(role=R.LOGISTIQUE, is_active=True):
+        notifier(livreur, "Nouvelle mission disponible",
+                 f"Collecte : {mission.point_collecte} → Livraison : {mission.point_livraison}.",
+                 reverse("mission_detail", args=[mission.pk]))
+    return mission
+
+
+# Étape suivante d'une mission : (code, libellé du bouton)
+ETAPE_SUIVANTE = {
+    "CREE": ("ACCEPTE", "Accepter la mission"),
+    "ACCEPTE": ("EN_ROUTE", "Je pars vers le point de collecte"),
+    "EN_ROUTE": ("RECUPERE", "Confirmer la récupération du don"),
+    "RECUPERE": ("EN_LIVRAISON", "Démarrer la livraison"),
+    "EN_LIVRAISON": ("LIVRE", "Confirmer la livraison"),
+}
+
+
+@transaction.atomic
+def avancer_mission(mission_id, code, acteur):
+    """Le partenaire logistique fait avancer sa mission d'une étape."""
+    _exiger_role(acteur, R.LOGISTIQUE)
+    mission = _verrouiller(Mission, mission_id)
+    etape = ETAPE_SUIVANTE.get(mission.statut)
+    if etape is None or code != etape[0]:
+        raise ActionRefusee()
+    if not acteur.is_admin and mission.livreur_id not in (None, acteur.id):
+        raise PermissionRefusee("Cette mission est assignée à un autre livreur.")
+
+    champs = []
+    if mission.livreur_id is None and acteur.role == R.LOGISTIQUE:
+        mission.livreur = acteur
+        champs.append("livreur")
+    if code == Mission.Statut.LIVRE:
+        mission.date_livraison = timezone.now()
+        champs.append("date_livraison")
+    changer_statut(mission, code, acteur, champs=champs)
+
+    don = _verrouiller(Don, mission.don_id)
+    if code == Mission.Statut.RECUPERE and don.statut == Don.Statut.RESERVE:
+        changer_statut(don, Don.Statut.COLLECTE, acteur, f"Mission #{mission.pk}")
+        notifier(
+            don.donateur,
+            f"Don collecté : {don.titre}",
+            f"Le partenaire logistique a récupéré votre don « {don.titre} » ({don.ref}).",
+            reverse("don_detail", args=[don.pk]),
+        )
+    elif code == Mission.Statut.LIVRE and don.statut == Don.Statut.COLLECTE:
+        from ..models import MouvementStock
+        from .associations import synchroniser_stock_don
+
+        changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
+        synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
+        notifier(mission.association, "Don livré",
+                 f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
+        notifier(
+            don.donateur,
+            f"Don livré : {don.titre}",
+            f"Votre don « {don.titre} » ({don.ref}) a bien été livré à l'association.",
+            reverse("don_detail", args=[don.pk]),
+        )
+    elif code == Mission.Statut.EN_LIVRAISON and mission.reservation_id:
+        demande_id = Reservation.objects.filter(pk=mission.reservation_id).values_list("demande_id", flat=True).first()
+        avancer_demande_liee(demande_id, DemandeAide.Statut.EN_LIVRAISON, acteur, f"Mission #{mission.pk}")
+    elif code == Mission.Statut.ACCEPTE:
+        notifier(mission.association, "Mission acceptée",
+                 f"Un livreur a accepté la mission pour « {don.titre} ».", reverse("asso_distribution"))
+    return mission

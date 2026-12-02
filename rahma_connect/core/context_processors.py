@@ -33,6 +33,7 @@ MENUS = {
         ("Utilisateurs", "admin_utilisateurs"),
         ("Associations", "admin_associations"),
         ("Catégories", "admin_categories"),
+        ("Signalements", "admin_signalements"),
         ("Mon profil", "profil"),
     ],
 }
@@ -45,7 +46,8 @@ ADMIN_EXTRA = [
 
 
 def rahma(request):
-    role = request.session.get("role")
+    user = getattr(request, "user", None)
+    role = user.role if user is not None and user.is_authenticated else None
 
     ctx = {
         "role": role,
@@ -64,9 +66,13 @@ def rahma(request):
                 for label, name in items
             ]
 
-        ctx["current_user"] = request.session["user"]
+        ctx["current_user"] = user
         ctx["role_label"] = db.ROLES[role]
         ctx["menu"] = build_menu(MENUS[role])
         ctx["menu_extra"] = build_menu(ADMIN_EXTRA) if role == "admin" else []
+        notifications = user.notifications.all()[:10]
+        ctx["notifications"] = notifications
+        ctx["notifications_latest_id"] = notifications[0].pk if notifications else ""
+        ctx["notifications_unread"] = user.notifications.filter(lue=False).count()
 
     return ctx

@@ -6,41 +6,33 @@ Gestion des missions de livraison.
 from django.http import Http404
 from django.shortcuts import render
 
-from .. import data as db
 from ..decorators import role_required
-
-# Étapes de progression des missions
-NEXT_STEP = {
-    "CREE": ("ACCEPTE", "Accepter la mission"),
-    "ACCEPTE": ("EN_ROUTE", "Je pars vers le point de collecte"),
-    "EN_ROUTE": ("RECUPERE", "Confirmer la récupération du don"),
-    "RECUPERE": ("EN_LIVRAISON", "Démarrer la livraison"),
-    "EN_LIVRAISON": ("LIVRE", "Confirmer la livraison"),
-}
+from ..models import Mission
+from ..services import ETAPE_SUIVANTE
 
 
 @role_required("logistique")
 def missions(request):
     """Liste des missions (3 onglets : dispo, mes missions, terminées)."""
-    me = request.session["user"]["nom"]
-    all_missions = db.all_missions(request)
+    qs = Mission.objects.select_related("don", "livreur")
     tab = request.GET.get("onglet", "dispo")
     if tab == "mes":
-        shown = [m for m in all_missions if m["livreur"] == me and m["statut"] != "LIVRE"]
+        shown = qs.filter(livreur=request.user).exclude(statut=Mission.Statut.LIVRE)
     elif tab == "terminees":
-        shown = [m for m in all_missions if m["livreur"] == me and m["statut"] == "LIVRE"]
+        shown = qs.filter(livreur=request.user, statut=Mission.Statut.LIVRE)
     else:
         tab = "dispo"
-        shown = [m for m in all_missions if m["livreur"] is None]
+        shown = qs.filter(livreur__isnull=True)
     return render(request, "core/logistique/missions.html", {"missions": shown, "tab": tab})
 
 
 @role_required("logistique")
 def mission_detail(request, pk):
     """Page de détail d'une mission avec bouton d'action."""
-    mission = db.get_mission(request, pk)
-    if mission is None:
+    try:
+        mission = Mission.objects.select_related("don", "livreur").get(pk=pk)
+    except Mission.DoesNotExist:
         raise Http404("Mission introuvable")
     return render(request, "core/logistique/mission_detail.html", {
-        "m": mission, "next_step": NEXT_STEP.get(mission["statut"]),
+        "m": mission, "next_step": ETAPE_SUIVANTE.get(mission.statut),
     })
