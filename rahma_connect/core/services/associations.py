@@ -123,35 +123,51 @@ def modifier_seuils_stock(stock_id, acteur, *, stock_min, stock_max):
     return stock
 
 
+def _stock_dons_recus(association, categorie):
+    """Article de stock dédié aux dons reçus d'une catégorie.
+
+    Les dons reçus ne sont jamais mélangés avec les articles que l'association
+    gère à la main (ex. des manteaux comptés dans « Couvertures »).
+    """
+    nom = f"{categorie.nom} (dons reçus)"
+    stock = Stock.objects.select_for_update().filter(association=association, nom=nom).first()
+    if stock is None:
+        try:
+            with transaction.atomic():
+                stock = Stock.objects.create(association=association, nom=nom, categorie=categorie)
+        except IntegrityError:
+            stock = Stock.objects.select_for_update().get(association=association, nom=nom)
+    return stock
+
+
 def synchroniser_stock_don(don, type_mouvement, association, acteur):
-    """Met à jour le stock de l'association lors de la réception ou distribution d'un don."""
+    """Met à jour le stock de l'association lors de la réception ou distribution d'un don.
+
+    - Un don réservé pour la demande d'un bénéficiaire (BF3) ne fait pas partie
+      du stock de l'association : il est destiné à ce bénéficiaire, donc aucun
+      mouvement n'est enregistré (sinon le stock resterait gonflé).
+    - Réception : entrée dans l'article « <Catégorie> (dons reçus) ».
+    - Distribution : sortie de l'article où le don était entré.
+    - Chaque don n'entre et ne sort qu'une seule fois.
+    """
+    from .demandes import demande_liee_au_don  # import local : évite un import circulaire
+
     if association is None or association.role != Utilisateur.Role.ASSOCIATION:
         return None
-    stock = (
-        Stock.objects.select_for_update()
-        .filter(association=association, categorie=don.categorie)
-        .order_by("pk")
-        .first()
-    )
+    if demande_liee_au_don(don) is not None:
+        return None
+    deja = MouvementStock.objects.filter(don=don, type=type_mouvement).exists()
+    if deja:
+        return None
+
     if type_mouvement == MouvementStock.Type.ENTREE:
-        if stock is None:
-            nom_stock = don.categorie.nom
-            if Stock.objects.filter(association=association, nom=nom_stock).exists():
-                nom_stock = f"{don.categorie.nom} #{don.categorie_id}"
-            stock = Stock.objects.create(
-                association=association,
-                nom=nom_stock,
-                categorie=don.categorie,
-                quantite_actuelle=0,
-                stock_min=0,
-                stock_max=max(100, don.quantite),
-            )
+        stock = _stock_dons_recus(association, don.categorie)
         stock.quantite_actuelle += don.quantite
+        champs = ["quantite_actuelle"]
         if stock.stock_max and stock.quantite_actuelle > stock.stock_max:
             stock.stock_max = stock.quantite_actuelle
-            stock.save(update_fields=["quantite_actuelle", "stock_max"])
-        else:
-            stock.save(update_fields=["quantite_actuelle"])
+            champs.append("stock_max")
+        stock.save(update_fields=champs)
         MouvementStock.objects.create(
             stock=stock, type=MouvementStock.Type.ENTREE,
             quantite=don.quantite, don=don, auteur=acteur,
@@ -159,8 +175,14 @@ def synchroniser_stock_don(don, type_mouvement, association, acteur):
         _verifier_seuil_stock(stock)
         return stock
 
-    if type_mouvement == MouvementStock.Type.SORTIE and stock is not None and stock.quantite_actuelle > 0:
+    if type_mouvement == MouvementStock.Type.SORTIE:
+        entree = MouvementStock.objects.filter(don=don, type=MouvementStock.Type.ENTREE).first()
+        if entree is None:
+            return None
+        stock = _verrouiller(Stock, entree.stock_id)
         sortie = min(stock.quantite_actuelle, don.quantite)
+        if sortie <= 0:
+            return None
         stock.quantite_actuelle -= sortie
         stock.save(update_fields=["quantite_actuelle"])
         MouvementStock.objects.create(

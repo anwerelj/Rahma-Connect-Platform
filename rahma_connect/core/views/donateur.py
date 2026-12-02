@@ -7,8 +7,6 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-import qrcode
-import qrcode.image.svg
 
 from .. import data as db
 from .. import services
@@ -107,9 +105,7 @@ def don_qr(request, pk):
     """Génère le QR code SVG unique du don (BF11)."""
     don = get_object_or_404(services.dons_visibles(request.user), pk=pk)
     detail_url = request.build_absolute_uri(reverse("don_detail", args=[don.pk]))
-    payload = f"{don.ref} | {detail_url}"
-    img = qrcode.make(payload, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
-    svg_bytes = img.to_string()
+    svg_bytes = services.qr_code_don_svg(don, detail_url)
     response = HttpResponse(svg_bytes, content_type="image/svg+xml")
     if request.GET.get("download"):
         response["Content-Disposition"] = f'attachment; filename="{don.ref}.svg"'

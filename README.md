@@ -59,10 +59,31 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
 | GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/notifications/` | `?unread=1` | notifications de l'utilisateur connecté |
+| POST | `/api/notifications/<id>/lue/` | — | notification marquée comme lue |
+| POST | `/api/notifications/lire-toutes/` | — | `{updated}` |
+| GET | `/api/dons/<id>/qr/` | — | QR code SVG du don (référence + lien) ; mêmes droits que la fiche du don |
+| GET | `/api/stock/` | — | articles du stock de l'association connectée |
+| POST | `/api/stock/` | `{nom, categorie, quantite_actuelle?, stock_min?, stock_max?}` | 201, article créé (associations) |
+| GET / PATCH | `/api/stock/<id>/` | `{stock_min?, stock_max?}` | article (seuils d'alerte modifiés) |
+| POST | `/api/stock/<id>/mouvement/` | `{type, quantite}` : `ENTREE`, `SORTIE`, `AJUSTEMENT` (= nouvelle quantité exacte) | 201, article mis à jour |
+| GET | `/api/stock/mouvements/` | `?stock=<id>` | historique des mouvements (plus récents d'abord) |
+| GET | `/api/signalements/` | `?statut=OUVERT\|EN_COURS\|TRAITE` | mes signalements (administrateur : tous) |
+| POST | `/api/signalements/` | `{motif, description?, don?, demande?}` | 201, signalement transmis aux administrateurs |
+| POST | `/api/signalements/<id>/traiter/` | `{statut}` : `EN_COURS`, `TRAITE` | signalement mis à jour (administrateur) |
+| POST | `/api/admin/utilisateurs/<id>/statut/` | — | `{id, is_active}` : bloque / débloque le compte (administrateur) |
+| POST | `/api/admin/categories/` | `{nom, description?}` | 201, catégorie créée (administrateur) |
+| POST | `/api/admin/categories/<id>/statut/` | — | catégorie activée / désactivée (administrateur) |
+| POST | `/api/admin/associations/<id>/verification/` | `{statut}` : `VERIFIEE`, `REFUSEE` (`id` du profil association) | `{id, statut_verification}` (administrateur) |
 
 Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANNULEE` par le bénéficiaire)
 → `DON_TROUVE` (le donateur accepte la réservation liée) → `EN_LIVRAISON` (livraison démarrée ou don distribué)
 → `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
+
+Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
+l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais
+mélangés avec ceux gérés à la main. Un don réservé pour la demande d'un bénéficiaire n'entre pas dans le stock :
+il est destiné à ce bénéficiaire. Sous le seuil minimum, l'association reçoit une alerte « Stock faible ».
 
 Photos des dons : JPEG, PNG ou WEBP, 5 Mo max. Elles sont redimensionnées (1600 px) et ré-encodées en JPEG,
 ce qui supprime les métadonnées EXIF (dont la position GPS). En production, servir `/media/` par le serveur web.

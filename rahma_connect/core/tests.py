@@ -1497,5 +1497,172 @@ class StockQrAndAdminTests(BaseTestCase):
         ).exists())
 
 
+class StockSyncTests(BaseTestCase):
+    """Mise à jour automatique du stock à la réception / distribution des dons."""
+
+    def deliver_to_association(self, don):
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+
+    def test_received_donations_never_mix_with_manual_items(self):
+        manuel = services.creer_stock(self.association, nom="Couvertures", categorie=self.category,
+                                      quantite_actuelle=25, stock_min=10, stock_max=40)
+        don = self.create_donation()
+        self.deliver_to_association(don)
+
+        manuel.refresh_from_db()
+        self.assertEqual(manuel.quantite_actuelle, 25)
+        recus = Stock.objects.get(association=self.association, nom="Alimentation (dons reçus)")
+        self.assertEqual(recus.quantite_actuelle, don.quantite)
+
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+        recus.refresh_from_db()
+        manuel.refresh_from_db()
+        self.assertEqual(recus.quantite_actuelle, 0)
+        self.assertEqual(manuel.quantite_actuelle, 25)
+
+    def test_donation_reserved_for_a_request_does_not_enter_association_stock(self):
+        demande = self.create_request("VALIDE")
+        demande.association = self.association
+        demande.save()
+        don = self.create_donation()
+        res = services.reserver_don(don.pk, self.association, demande=demande)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ["ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"]:
+            services.avancer_mission(mission.pk, code, self.logistician)
+
+        don.refresh_from_db()
+        self.assertEqual(don.statut, Don.Statut.RECU)
+        self.assertFalse(MouvementStock.objects.filter(don=don).exists())
+        self.assertFalse(Stock.objects.filter(association=self.association).exists())
+
+    def test_mission_delivery_without_request_enters_stock_once(self):
+        don = self.create_donation()
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ["ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"]:
+            services.avancer_mission(mission.pk, code, self.logistician)
+
+        self.assertEqual(MouvementStock.objects.filter(don=don, type="ENTREE").count(), 1)
+        # Appeler la synchronisation une seconde fois ne compte pas le don deux fois.
+        services.synchroniser_stock_don(don, MouvementStock.Type.ENTREE, self.association, self.association)
+        self.assertEqual(MouvementStock.objects.filter(don=don, type="ENTREE").count(), 1)
+        stock = Stock.objects.get(association=self.association)
+        self.assertEqual(stock.quantite_actuelle, don.quantite)
 
 
+class ApiStockTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.api.force_authenticate(self.association)
+
+    def test_create_list_move_and_thresholds(self):
+        r = self.api.post("/api/stock/", {"nom": "Riz", "categorie": self.category.pk,
+                                          "quantite_actuelle": 10, "stock_min": 5, "stock_max": 50}, format="json")
+        self.assertEqual(r.status_code, 201)
+        pk = r.data["id"]
+        self.assertEqual(self.api.get("/api/stock/").data["count"], 1)
+
+        r = self.api.post(f"/api/stock/{pk}/mouvement/", {"type": "SORTIE", "quantite": 7}, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["quantite_actuelle"], 3)
+        self.assertTrue(r.data["est_faible"])
+
+        r = self.api.post(f"/api/stock/{pk}/mouvement/", {"type": "SORTIE", "quantite": 99}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+        r = self.api.patch(f"/api/stock/{pk}/", {"stock_min": 2}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.data["stock_min"], r.data["stock_max"]), (2, 50))
+        self.assertFalse(r.data["est_faible"])
+
+        mouvements = self.api.get(f"/api/stock/mouvements/?stock={pk}").data["results"]
+        self.assertEqual([m["type"] for m in mouvements], ["SORTIE", "ENTREE"])
+
+    def test_other_users_cannot_touch_stock(self):
+        stock = services.creer_stock(self.association, nom="Riz", categorie=self.category, quantite_actuelle=5)
+        autre = self.create_user("association", "autre@example.com")
+        self.api.force_authenticate(autre)
+        self.assertEqual(self.api.get(f"/api/stock/{stock.pk}/").status_code, 404)
+        r = self.api.post(f"/api/stock/{stock.pk}/mouvement/", {"type": "SORTIE", "quantite": 1}, format="json")
+        self.assertEqual(r.status_code, 404)
+        self.api.force_authenticate(self.donor)
+        self.assertEqual(self.api.get("/api/stock/").status_code, 403)
+        r = self.api.post("/api/stock/", {"nom": "X", "categorie": self.category.pk}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+
+class ApiQrSignalementAdminTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+
+    def test_qr_code_follows_donation_visibility(self):
+        don = self.create_donation()
+        self.api.force_authenticate(self.donor)
+        r = self.api.get(f"/api/dons/{don.pk}/qr/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/svg+xml")
+        self.assertIn(b"<svg", r.content)
+
+        self.api.force_authenticate(self.create_user("donateur", "other-donor@example.com"))
+        self.assertEqual(self.api.get(f"/api/dons/{don.pk}/qr/").status_code, 404)
+        self.api.force_authenticate(self.beneficiary)
+        self.assertEqual(self.api.get(f"/api/dons/{don.pk}/qr/").status_code, 403)
+
+    def test_web_qr_code_still_works(self):
+        don = self.create_donation()
+        self.client.force_login(self.donor)
+        r = self.client.get(reverse("don_qr", args=[don.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b"<svg", r.content)
+
+    def test_report_lifecycle(self):
+        demande = self.create_request("EN_ATTENTE")
+        self.api.force_authenticate(self.beneficiary)
+        r = self.api.post("/api/signalements/", {"motif": "Erreur", "demande": demande.pk}, format="json")
+        self.assertEqual(r.status_code, 201)
+        pk = r.data["id"]
+        self.assertTrue(Notification.objects.filter(destinataire=self.admin, titre="Nouveau signalement").exists())
+
+        # On ne peut pas signaler un don que l'on ne voit pas.
+        don = self.create_donation()
+        r = self.api.post("/api/signalements/", {"motif": "X", "don": don.pk}, format="json")
+        self.assertEqual(r.status_code, 404)
+
+        self.assertEqual(self.api.post(f"/api/signalements/{pk}/traiter/", {"statut": "TRAITE"}, format="json").status_code, 403)
+        self.api.force_authenticate(self.admin)
+        self.assertEqual(self.api.get("/api/signalements/?statut=OUVERT").data["count"], 1)
+        r = self.api.post(f"/api/signalements/{pk}/traiter/", {"statut": "TRAITE"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["statut"], "TRAITE")
+        self.assertEqual(self.api.post("/api/signalements/999/traiter/", {"statut": "TRAITE"}, format="json").status_code, 404)
+
+        self.api.force_authenticate(self.beneficiary)
+        self.assertEqual(self.api.get("/api/signalements/").data["count"], 1)
+
+    def test_admin_actions(self):
+        self.api.force_authenticate(self.donor)
+        self.assertEqual(self.api.post(f"/api/admin/utilisateurs/{self.logistician.pk}/statut/").status_code, 403)
+
+        self.api.force_authenticate(self.admin)
+        r = self.api.post(f"/api/admin/utilisateurs/{self.logistician.pk}/statut/")
+        self.assertEqual((r.status_code, r.data["is_active"]), (200, False))
+        self.assertEqual(self.api.post(f"/api/admin/utilisateurs/{self.admin.pk}/statut/").status_code, 400)
+
+        r = self.api.post("/api/admin/categories/", {"nom": "Hygiène"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(self.api.post("/api/admin/categories/", {"nom": "hygiène"}, format="json").status_code, 400)
+        r = self.api.post(f"/api/admin/categories/{r.data['id']}/statut/")
+        self.assertFalse(r.data["active"])
+
+        self.set_pending(self.association)
+        profil = ProfilAssociation.objects.get(utilisateur=self.association)
+        r = self.api.post(f"/api/admin/associations/{profil.pk}/verification/", {"statut": "VERIFIEE"}, format="json")
+        self.assertEqual(r.data["statut_verification"], "VERIFIEE")

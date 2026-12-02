@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import views, views_demandes, views_dons
+from . import views, views_demandes, views_dons, views_gestion
 
 app_name = "api"
 
@@ -25,6 +25,7 @@ urlpatterns = [
     path("dons/<int:pk>/", views_dons.DonDetailView.as_view(), name="don_detail"),
     path("dons/<int:pk>/statut/", views_dons.DonStatutView.as_view(), name="don_statut"),
     path("mes-dons/", views_dons.MesDonsView.as_view(), name="mes_dons"),
+    path("dons/<int:pk>/qr/", views_gestion.DonQrCodeView.as_view(), name="don_qr"),
 
     # Demandes d'aide (BF3)
     path("demandes/", views_demandes.DemandeListCreateView.as_view(), name="demandes"),
@@ -38,4 +39,20 @@ urlpatterns = [
     path("notifications/", views.NotificationListView.as_view(), name="notifications"),
     path("notifications/<int:pk>/lue/", views.NotificationReadView.as_view(), name="notification_read"),
     path("notifications/lire-toutes/", views.NotificationsReadAllView.as_view(), name="notifications_read_all"),
+
+    # Stock des associations (BF5)
+    path("stock/", views_gestion.StockListCreateView.as_view(), name="stock"),
+    path("stock/mouvements/", views_gestion.MouvementsStockView.as_view(), name="stock_mouvements"),
+    path("stock/<int:pk>/", views_gestion.StockDetailView.as_view(), name="stock_detail"),
+    path("stock/<int:pk>/mouvement/", views_gestion.StockMouvementView.as_view(), name="stock_mouvement"),
+
+    # Signalements (BF8)
+    path("signalements/", views_gestion.SignalementListCreateView.as_view(), name="signalements"),
+    path("signalements/<int:pk>/traiter/", views_gestion.SignalementTraiterView.as_view(), name="signalement_traiter"),
+
+    # Administration (BF8)
+    path("admin/utilisateurs/<int:pk>/statut/", views_gestion.AdminUtilisateurStatutView.as_view(), name="admin_utilisateur_statut"),
+    path("admin/categories/", views_gestion.AdminCategorieCreateView.as_view(), name="admin_categories"),
+    path("admin/categories/<int:pk>/statut/", views_gestion.AdminCategorieStatutView.as_view(), name="admin_categorie_statut"),
+    path("admin/associations/<int:pk>/verification/", views_gestion.AdminVerificationAssociationView.as_view(), name="admin_association_verification"),
 ]
