@@ -68,6 +68,19 @@ def publier_don(donateur, *, titre, categorie, description, quantite, etat, loca
         don.photo = preparer_photo(photo)
     don.save()
     enregistrer_historique(don, "", don.statut, donateur, "Publication du don")
+    associations = Utilisateur.objects.filter(
+        role=R.ASSOCIATION,
+        is_active=True,
+        profil_association__statut_verification="VERIFIEE",
+    ).distinct()
+    for association in associations:
+        notifier(
+            association,
+            f"Nouveau don disponible : {don.titre}",
+            f"{donateur.nom} vient de publier « {don.titre} » "
+            f"({don.quantite} unité(s) · {don.categorie.nom} · {don.localisation}).",
+            reverse("don_detail", args=[don.pk]),
+        )
     return don
 
 

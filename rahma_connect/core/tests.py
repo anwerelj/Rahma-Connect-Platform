@@ -1480,5 +1480,22 @@ class StockQrAndAdminTests(BaseTestCase):
         self.assertIn("open_url", first)
         self.assertIn("date_label", first)
 
+    def test_publishing_donation_notifies_verified_associations(self):
+        don = services.publier_don(
+            self.donor,
+            titre="Cartables scolaires",
+            categorie=self.category,
+            description="10 cartables neufs",
+            quantite=10,
+            etat="Neuf",
+            localisation="Sfax",
+        )
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association,
+            titre=f"Nouveau don disponible : {don.titre}",
+            lien=reverse("don_detail", args=[don.pk]),
+        ).exists())
+
+
 
 
