@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Rahma Connect{% endblock %} · Rahma Connect</title>
-  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.2">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.9">
   <!--
     Ce script s'exécute avant le premier rendu de la page.
     Il applique le thème sauvegardé (ou la préférence système) pour éviter
@@ -56,36 +56,35 @@
       <a class="topbar-brand" href="{% url 'dashboard' %}">Rahma Connect</a>
       <!-- Menu notifications avec dropdown interactif -->
       <div class="notif-wrapper" style="margin-inline-start:auto">
+        <form id="notif-csrf" hidden>{% csrf_token %}</form>
         <button type="button" class="notif-btn" id="notif-btn" aria-label="Notifications" aria-expanded="false">
           🔔
-          <span class="notif-badge" id="notif-badge">2</span>
+          <span class="notif-badge{% if notifications_unread == 0 %} hidden{% endif %}"
+                id="notif-badge" data-latest-id="{{ notifications_latest_id }}">{{ notifications_unread }}</span>
         </button>
         <div class="notif-dropdown" id="notif-dropdown">
           <div class="notif-header">
             <strong>Notifications</strong>
             <button type="button" class="notif-clear-btn" id="notif-clear">Tout marquer comme lu</button>
           </div>
-          <div class="notif-list">
-            <div class="notif-item unread">
-              <span class="notif-dot"></span>
-              <div>
-                <p class="notif-text">Nouvelle réservation reçue pour votre don alimentaire.</p>
-                <small class="notif-time">Il y a 10 min</small>
-              </div>
-            </div>
-            <div class="notif-item unread">
-              <span class="notif-dot"></span>
-              <div>
-                <p class="notif-text">Votre demande de fournitures scolaires a été validée.</p>
-                <small class="notif-time">Il y a 2 heures</small>
-              </div>
-            </div>
-            <div class="notif-item">
-              <div>
-                <p class="notif-text">Bienvenue sur Rahma Connect ! Votre compte est actif.</p>
-                <small class="notif-time">Hier</small>
-              </div>
-            </div>
+          <div class="notif-list" id="notif-list">
+            {% for notif in notifications %}
+                <a class="notif-item{% if not notif.lue %} unread{% endif %}"
+                   href="{% url 'notification_open' notif.pk %}"
+                   target="_blank" rel="noopener noreferrer"
+                   aria-label="Ouvrir la notification : {{ notif.titre }}">
+                  {% if not notif.lue %}<span class="notif-dot"></span>{% endif %}
+                  <div>
+                    <p class="notif-text"><strong>{{ notif.titre }}</strong>{% if notif.message %}<br>{{ notif.message }}{% endif %}</p>
+                    <small class="notif-time">{{ notif.date|date:"d/m/Y H:i" }} · {{ notif.date|timesince }} auparavant</small>
+                  </div>
+                </a>
+            {% empty %}
+              <p class="notif-empty">Aucune notification</p>
+            {% endfor %}
+          </div>
+          <div class="notif-footer">
+            <a href="{% url 'notifications_list' %}">Voir toutes les notifications</a>
           </div>
         </div>
       </div>
@@ -93,11 +92,16 @@
     </header>
     {% else %}
     <header class="pubbar">
-      <a class="brand" href="{% url 'home' %}">Rahma Connect</a>
-      <nav>
+      <a class="brand" href="{% url 'home' %}" aria-label="Rahma Connect, accueil">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span>Rahma <span class="brand-light">Connect</span></span>
+      </a>
+      <nav aria-label="Navigation principale">
         <a href="{% url 'home' %}">Accueil</a>
+        <a href="{% url 'home' %}#about">À propos</a>
+        <a href="{% url 'home' %}#contact">Contact</a>
         <a href="{% url 'login' %}">Connexion</a>
-        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Inscription</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Nous rejoindre</a>
         <button class="theme-btn" id="theme-btn" aria-label="Passer en mode sombre">🌙</button>
       </nav>
     </header>
@@ -115,6 +119,6 @@
     <footer class="footer">Rahma Connect © {% now "Y" %}</footer>
   </div>
 </div>
-<script src="{% static 'core/js/app.js' %}?v=1.2"></script>
+<script src="{% static 'core/js/app.js' %}?v=1.6"></script>
 </body>
 </html>

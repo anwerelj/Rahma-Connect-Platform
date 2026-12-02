@@ -1,0 +1,84 @@
+"""
+Couche « services » : toute la logique métier de Rahma Connect.
+
+Les vues web (templates) ET les vues de l'API REST appellent ces fonctions,
+pour ne jamais dupliquer les règles (cahier des charges, §5 « Cohérence web
+et mobile »). Une vue ne doit pas modifier un statut directement.
+"""
+
+from .accounts import (
+    ROLES_INSCRIPTION,
+    assurer_profil,
+    changer_mot_de_passe,
+    demander_reinitialisation,
+    email_disponible,
+    inscrire_utilisateur,
+    mettre_a_jour_profil,
+    reinitialiser_mot_de_passe,
+    utilisateur_du_lien,
+)
+from .admin import (
+    basculer_categorie,
+    basculer_statut_utilisateur,
+    creer_categorie,
+    creer_signalement,
+    traiter_signalement,
+)
+from .associations import (
+    creer_besoin,
+    creer_stock,
+    enregistrer_mouvement_stock,
+    modifier_seuils_stock,
+    synchroniser_stock_don,
+    verifier_association,
+)
+from .donations import (
+    CHAMPS_DON_MODIFIABLES,
+    changer_statut_don,
+    dons_disponibles,
+    dons_visibles,
+    modifier_don,
+    publier_don,
+)
+from ._commun import association_verifiee
+from .demandes import (
+    CHAMPS_DEMANDE_MODIFIABLES,
+    annuler_demande,
+    confirmer_reception_demande,
+    demandes_en_attente,
+    demandes_visibles,
+    dons_compatibles,
+    modifier_demande,
+    soumettre_demande,
+    traiter_demande,
+)
+from .errors import ActionRefusee, Introuvable, PermissionRefusee
+from .photos import preparer_photo
+from .qrcodes import qr_code_don_svg
+from .reservations import (
+    ETAPE_SUIVANTE,
+    avancer_mission,
+    creer_mission,
+    repondre_reservation,
+    reserver_don,
+)
+from .tracking import historique, notifier
+
+__all__ = [
+    "ROLES_INSCRIPTION", "assurer_profil", "changer_mot_de_passe", "demander_reinitialisation",
+    "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
+    "reinitialiser_mot_de_passe", "utilisateur_du_lien",
+    "creer_besoin", "creer_stock", "enregistrer_mouvement_stock",
+    "modifier_seuils_stock", "synchroniser_stock_don", "verifier_association",
+    "basculer_categorie", "basculer_statut_utilisateur", "creer_categorie",
+    "creer_signalement", "traiter_signalement",
+    "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
+    "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
+    "association_verifiee",
+    "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
+    "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
+    "soumettre_demande", "traiter_demande",
+    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg",
+    "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
+    "historique", "notifier",
+]

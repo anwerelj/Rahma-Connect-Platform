@@ -1,4 +1,4 @@
-﻿{% extends "core/common/base.html" %}
+{% extends "core/common/base.html" %}
 {% block title %}Mon profil{% endblock %}
 {% block content %}
 
@@ -20,6 +20,10 @@
       <dt>Téléphone</dt><dd>{{ current_user.telephone|default:"—" }}</dd>
       <dt>Ville</dt>    <dd>{{ current_user.ville|default:"—" }}</dd>
       <dt>Rôle</dt>     <dd>{{ role_label }}</dd>
+      {% if profil_asso %}
+      <dt>N° d'enregistrement</dt><dd>{{ profil_asso.numero_enregistrement|default:"—" }}</dd>
+      <dt>Vérification</dt>       <dd>{{ profil_asso.get_statut_verification_display }}</dd>
+      {% endif %}
     </dl>
   </div>
 
@@ -39,6 +43,20 @@
           </div>
         {% endif %}
       {% endfor %}
+
+      {% if profil_asso %}
+      <hr>
+      <h3>Informations de l'association</h3>
+      {% for field in form %}
+        {% if field.name == "numero_enregistrement" or field.name == "description" %}
+          <div class="field {% if field.errors %}has-error{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for err in field.errors %}<p class="err">{{ err }}</p>{% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% endif %}
 
       <hr>
       <h3>Changer le mot de passe <span class="muted small">(facultatif)</span></h3>

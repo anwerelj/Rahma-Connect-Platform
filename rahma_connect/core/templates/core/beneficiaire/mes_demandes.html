@@ -1,10 +1,15 @@
-﻿{% extends "core/common/base.html" %}
+{% extends "core/common/base.html" %}
+{% load ui %}
 {% block title %}Mes demandes{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Mes demandes d'aide</h1><p class="muted">Historique et suivi de chaque demande.</p></div>
   <a class="btn btn-primary" href="{% url 'demande_nouvelle' %}">Nouvelle demande</a></div>
+<div class="chips">
+  <a class="chip {% if not status_filter %}on{% endif %}" href="{% url 'mes_demandes' %}">Toutes</a>
+  {% for code, info in statuses.items %}<a class="chip {% if status_filter == code %}on{% endif %}" href="?statut={{ code }}">{{ info.0 }}</a>{% endfor %}
+</div>
 <div class="card list">
   {% for r in requests %}{% include "core/partials/request_row.html" %}
-  {% empty %}<p class="empty">Vous n'avez pas encore fait de demande.</p>{% endfor %}
+  {% empty %}<p class="empty">{% if status_filter %}Aucune demande avec ce statut.{% else %}Vous n'avez pas encore fait de demande.{% endif %}</p>{% endfor %}
 </div>
 {% endblock %}

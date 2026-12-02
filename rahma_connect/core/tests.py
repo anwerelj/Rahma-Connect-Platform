@@ -1,44 +1,59 @@
-from datetime import date
+from datetime import timedelta
 
-from django.contrib.auth.hashers import make_password
+from django.core import mail
+from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient
 
-from .models import Besoin, Categorie, DemandeAide, Don, Mission, Reservation, Utilisateur
+from . import services
+from .models import (
+    Besoin, Categorie, DemandeAide, Don, HistoriqueStatut, Mission, MouvementStock,
+    Notification, ProfilAssociation, ProfilBeneficiaire, Reservation, Signalement,
+    Stock, Utilisateur,
+)
+
+PASSWORD = "Test-Pass-2026"
 
 
-class StatusActionTests(TestCase):
+def reset_link_args(user):
+    """uid + jeton tels qu'envoyés dans l'e-mail de réinitialisation."""
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+    return [urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)]
+
+
+class BaseTestCase(TestCase):
     def setUp(self):
+        cache.clear()  # compteurs de limitation (rate limit) remis à zéro
         self.category = Categorie.objects.create(nom="Alimentation")
         self.donor = self.create_user("donateur", "donor@example.com")
-        self.association = self.create_user("association", "association@example.com")
+        self.association = self.create_user("association", "association@example.com", ville="Tunis")
+        # Seule une association vérifiée peut réserver des dons (BF2).
+        ProfilAssociation.objects.filter(utilisateur=self.association).update(statut_verification="VERIFIEE")
         self.beneficiary = self.create_user("beneficiaire", "beneficiary@example.com")
         self.logistician = self.create_user("logistique", "logistician@example.com")
 
-    def create_user(self, role, email):
-        return Utilisateur.objects.create(
-            nom=email.split("@")[0],
-            email=email,
-            role=role,
-            date_inscription=date.today(),
+    def create_user(self, role, email, **extra):
+        return services.inscrire_utilisateur(
+            nom=email.split("@")[0], email=email, password=PASSWORD, role=role, **extra,
         )
 
-    def post_action(self, user, kind, pk, code, next_url="/"):
-        self.set_user_session(user)
+    def set_pending(self, association):
+        ProfilAssociation.objects.filter(utilisateur=association).update(statut_verification="EN_ATTENTE")
+
+    def post_action(self, user, kind, pk, code, next_url="/", **extra):
+        self.client.force_login(user)
         return self.client.post(
             reverse("change_status"),
-            {"kind": kind, "pk": pk, "code": code, "next": next_url},
+            {"kind": kind, "pk": pk, "code": code, "next": next_url, **extra},
         )
 
-    def set_user_session(self, user):
-        session = self.client.session
-        session["role"] = user.role
-        session["user"] = {"nom": user.nom, "email": user.email}
-        session.save()
-
-    def create_donation(self, status="DISPONIBLE"):
+    def create_donation(self, status="DISPONIBLE", donor=None):
         return Don.objects.create(
-            ref=f"DON-{Don.objects.count() + 1}",
             titre="Colis alimentaire",
             categorie=self.category,
             description="Produits alimentaires",
@@ -46,25 +61,152 @@ class StatusActionTests(TestCase):
             etat="Emballé",
             localisation="Tunis",
             statut=status,
-            donateur=self.donor,
-            date_publication=date.today(),
+            donateur=donor or self.donor,
         )
 
-    def test_association_can_accept_or_refuse_requests(self):
-        accepted = self.create_request("EN_ATTENTE")
-        refused = self.create_request("EN_ATTENTE")
+    def create_request(self, status):
+        return DemandeAide.objects.create(
+            beneficiaire=self.beneficiary,
+            categorie=self.category,
+            titre="Besoin alimentaire",
+            description="Demande de produits alimentaires",
+            quantite=2,
+            motif="Besoin urgent",
+            priorite="MOYENNE",
+            localisation="Tunis",
+            statut=status,
+        )
 
-        self.post_action(self.association, "request", accepted.pk, "VALIDE")
-        self.post_action(self.association, "request", refused.pk, "REFUSE")
 
-        accepted.refresh_from_db()
-        refused.refresh_from_db()
-        self.assertEqual(accepted.statut, "VALIDE")
-        self.assertEqual(refused.statut, "REFUSE")
+class HomePageTests(TestCase):
+    def test_homepage_is_public_and_has_about_and_contact_sections(self):
+        response = self.client.get(reverse("home"))
 
-    def test_donation_form_creates_donation(self):
-        self.set_user_session(self.donor)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "core/common/home.html")
+        self.assertContains(response, 'href="/#about">À propos</a>')
+        self.assertContains(response, 'href="/#contact">Contact</a>')
+        self.assertContains(response, 'id="about"')
+        self.assertContains(response, 'id="contact"')
 
+
+class AccountTests(BaseTestCase):
+    def test_registration_creates_account_profile_and_logs_in(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Nouvelle personne",
+            "email": "New@Example.com",
+            "telephone": "12345678",
+            "role": "beneficiaire",
+            "mot_de_passe": PASSWORD,
+            "confirmation": PASSWORD,
+        })
+
+        self.assertRedirects(response, reverse("dashboard"))
+        user = Utilisateur.objects.get(email="new@example.com")
+        self.assertTrue(ProfilBeneficiaire.objects.filter(utilisateur=user).exists())
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    def test_registration_cannot_create_admin(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Pirate", "email": "x@example.com", "telephone": "1",
+            "role": "admin", "mot_de_passe": PASSWORD, "confirmation": PASSWORD,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="x@example.com").exists())
+
+    def test_association_profile_starts_unverified(self):
+        self.assertEqual(self.association.profil_association.statut_verification, "EN_ATTENTE")
+
+    def test_login_and_logout(self):
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.donor.pk)
+
+        response = self.client.get(reverse("logout"))
+        self.assertRedirects(response, reverse("home"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_blocked_user_cannot_login(self):
+        self.donor.is_active = False
+        self.donor.save()
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_anonymous_is_redirected_to_login_with_next(self):
+        response = self.client.get(reverse("mes_dons"))
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('mes_dons')}")
+
+    def test_wrong_role_is_redirected(self):
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("mes_dons"))
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_change_keeps_user_logged_in(self):
+        self.client.force_login(self.donor)
+        response = self.client.post(reverse("profil"), {
+            "nom": "donor", "email": self.donor.email, "telephone": "", "ville": "",
+            "mot_de_passe_actuel": PASSWORD,
+            "nouveau_mot_de_passe": "Another-Pass-2026",
+            "confirmation_mot_de_passe": "Another-Pass-2026",
+        })
+        self.assertRedirects(response, reverse("profil"))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("Another-Pass-2026"))
+        self.assertEqual(self.client.get(reverse("profil")).status_code, 200)
+
+    def test_password_reset_flow(self):
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        self.assertRedirects(response, reverse("login"))
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Utilise le lien réellement envoyé (le jeton contient un horodatage).
+        import re
+        url = re.search(r"https?://testserver(/reinitialisation-mot-de-passe/\S+/)", mail.outbox[0].body).group(1)
+        response = self.client.post(url, {
+            "nouveau_mot_de_passe": "nouveauPass123",
+            "confirmation": "nouveauPass123",
+        })
+        self.assertRedirects(response, reverse("login"))
+
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "nouveauPass123"})
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_reset_link_is_single_use(self):
+        url = reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))
+        self.client.post(url, {"nouveau_mot_de_passe": "nouveauPass123", "confirmation": "nouveauPass123"})
+        response = self.client.post(url, {"nouveau_mot_de_passe": "autrePass456", "confirmation": "autrePass456"})
+        self.assertRedirects(response, reverse("mot_de_passe_oublie"))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("nouveauPass123"))
+
+    def test_password_reset_does_not_reveal_unknown_email(self):
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": "nobody@example.com"})
+        self.assertRedirects(response, reverse("login"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_registration_rejects_weak_password(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Weak", "email": "weak@example.com", "telephone": "123", "role": "donateur",
+            "mot_de_passe": "12345678", "confirmation": "12345678",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="weak@example.com").exists())
+
+    def test_my_donations_use_user_id_not_name(self):
+        homonyme = self.create_user("donateur", "other@example.com")
+        homonyme.nom = self.donor.nom
+        homonyme.save()
+        self.create_donation(donor=homonyme)
+
+        self.client.force_login(self.donor)
+        response = self.client.get(reverse("mes_dons"))
+        self.assertEqual(list(response.context["donations"]), [])
+
+
+class FormTests(BaseTestCase):
+    def test_donation_form_creates_donation_with_ref_and_history(self):
+        self.client.force_login(self.donor)
         response = self.client.post(reverse("don_nouveau"), {
             "categorie": self.category.pk,
             "titre": "Vêtements chauds",
@@ -79,10 +221,11 @@ class StatusActionTests(TestCase):
         donation = Don.objects.get(titre="Vêtements chauds")
         self.assertEqual(donation.donateur, self.donor)
         self.assertEqual(donation.statut, "DISPONIBLE")
+        self.assertRegex(donation.ref, r"^RAHMA-DON-\d{4}-\d{4,}$")
+        self.assertEqual(services.historique(donation).count(), 1)
 
     def test_help_request_form_creates_pending_request(self):
-        self.set_user_session(self.beneficiary)
-
+        self.client.force_login(self.beneficiary)
         response = self.client.post(reverse("demande_nouvelle"), {
             "categorie": self.category.pk,
             "titre": "Aide alimentaire",
@@ -98,9 +241,8 @@ class StatusActionTests(TestCase):
         self.assertEqual(help_request.beneficiaire, self.beneficiary)
         self.assertEqual(help_request.statut, "EN_ATTENTE")
 
-    def test_need_form_creates_need(self):
-        self.set_user_session(self.association)
-
+    def test_need_form_creates_need_owned_by_association(self):
+        self.client.force_login(self.association)
         response = self.client.post(reverse("asso_besoin_nouveau"), {
             "categorie": self.category.pk,
             "description": "Couvertures",
@@ -111,77 +253,54 @@ class StatusActionTests(TestCase):
 
         self.assertRedirects(response, reverse("asso_besoins"))
         need = Besoin.objects.get(description="Couvertures")
-        self.assertEqual(need.quantite, 12)
-
-    def test_registration_button_creates_account_and_starts_session(self):
-        response = self.client.post(reverse("register"), {
-            "nom": "Nouvelle personne",
-            "email": "new@example.com",
-            "telephone": "12345678",
-            "role": "beneficiaire",
-            "mot_de_passe": "password123",
-            "confirmation": "password123",
-        })
-
-        self.assertRedirects(response, reverse("dashboard"))
-        user = Utilisateur.objects.get(email="new@example.com")
-        self.assertEqual(self.client.session["user"]["email"], user.email)
-
-    def test_login_button_starts_session(self):
-        self.donor.password_hash = make_password("password123")
-        self.donor.save(update_fields=["password_hash"])
-
-        response = self.client.post(reverse("login"), {
-            "email": self.donor.email,
-            "mot_de_passe": "password123",
-        })
-
-        self.assertRedirects(response, reverse("dashboard"))
-        self.assertEqual(self.client.session["user"]["email"], self.donor.email)
-
-    def test_logout_link_clears_session(self):
-        self.set_user_session(self.donor)
-
-        response = self.client.get(reverse("logout"))
-
-        self.assertRedirects(response, reverse("home"), target_status_code=302)
-        self.assertNotIn("role", self.client.session)
+        self.assertEqual(need.association, self.association)
 
     def test_donation_filter_returns_matching_results(self):
         self.create_donation()
         other = self.create_donation()
         other.titre = "Livres scolaires"
         other.save(update_fields=["titre"])
-        self.set_user_session(self.association)
+        self.client.force_login(self.association)
 
         response = self.client.get(reverse("dons_liste"), {"q": "Colis"})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            [donation["titre"] for donation in response.context["donations"]],
-            ["Colis alimentaire"],
-        )
+        self.assertEqual([d.titre for d in response.context["donations"]], ["Colis alimentaire"])
+
+
+class WorkflowTests(BaseTestCase):
+    def test_association_can_accept_or_refuse_requests(self):
+        accepted = self.create_request("EN_ATTENTE")
+        refused = self.create_request("EN_ATTENTE")
+
+        self.post_action(self.association, "request", accepted.pk, "VALIDE")
+        self.post_action(self.association, "request", refused.pk, "REFUSE", motif_refus="Hors zone")
+
+        accepted.refresh_from_db()
+        refused.refresh_from_db()
+        self.assertEqual(accepted.statut, "VALIDE")
+        self.assertEqual(accepted.association, self.association)
+        self.assertEqual(refused.statut, "REFUSE")
+        self.assertEqual(Notification.objects.filter(destinataire=self.beneficiary).count(), 2)
+
     def test_beneficiary_can_confirm_receipt(self):
         help_request = self.create_request("EN_LIVRAISON")
-
         self.post_action(self.beneficiary, "request", help_request.pk, "RECU")
-
         help_request.refresh_from_db()
         self.assertEqual(help_request.statut, "RECU")
+
+    def test_other_beneficiary_cannot_confirm_receipt(self):
+        help_request = self.create_request("EN_LIVRAISON")
+        other = self.create_user("beneficiaire", "other-b@example.com")
+        self.post_action(other, "request", help_request.pk, "RECU")
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.statut, "EN_LIVRAISON")
 
     def test_donor_can_accept_or_reject_reservation(self):
         accepted_donation = self.create_donation("RESERVE")
         refused_donation = self.create_donation("RESERVE")
-        accepted = Reservation.objects.create(
-            don=accepted_donation,
-            association=self.association,
-            quantite=accepted_donation.quantite,
-        )
-        refused = Reservation.objects.create(
-            don=refused_donation,
-            association=self.association,
-            quantite=refused_donation.quantite,
-        )
+        accepted = Reservation.objects.create(don=accepted_donation, association=self.association, quantite=3)
+        refused = Reservation.objects.create(don=refused_donation, association=self.association, quantite=3)
 
         self.post_action(self.donor, "reservation", accepted.pk, "CONFIRMEE")
         self.post_action(self.donor, "reservation", refused.pk, "REFUSEE")
@@ -193,7 +312,7 @@ class StatusActionTests(TestCase):
         self.assertEqual(refused.statut, "REFUSEE")
         self.assertEqual(refused_donation.statut, "DISPONIBLE")
 
-    def test_donation_status_actions_are_saved(self):
+    def test_full_donation_lifecycle_is_traced(self):
         donation = self.create_donation()
 
         self.post_action(self.association, "donation", donation.pk, "RESERVE")
@@ -208,79 +327,1342 @@ class StatusActionTests(TestCase):
 
         donation.refresh_from_db()
         self.assertEqual(donation.statut, "DISTRIBUE")
+        statuts = list(services.historique(donation).values_list("nouveau_statut", flat=True))
+        self.assertEqual(statuts, ["RESERVE", "COLLECTE", "RECU", "DISTRIBUE"])
+
+    def test_donation_cannot_be_reserved_twice(self):
+        donation = self.create_donation()
+        other_asso = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=other_asso).update(statut_verification="VERIFIEE")
+        services.reserver_don(donation.pk, self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(donation.pk, other_asso)
+        self.assertEqual(Reservation.objects.filter(don=donation).count(), 1)
+
+    def test_donor_cannot_cancel_someone_elses_donation(self):
+        donation = self.create_donation()
+        other = self.create_user("donateur", "other-d@example.com")
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_don(donation.pk, "ANNULE", other)
 
     def test_association_can_create_mission_after_donor_confirms(self):
         donation = self.create_donation("RESERVE")
-        Reservation.objects.create(
-            don=donation,
-            association=self.association,
-            quantite=donation.quantite,
-            statut="CONFIRMEE",
-        )
+        Reservation.objects.create(don=donation, association=self.association, quantite=3, statut="CONFIRMEE")
 
         self.post_action(self.association, "mission", donation.pk, "CREE")
 
         mission = Mission.objects.get(don=donation)
         self.assertEqual(mission.statut, "CREE")
-        self.assertEqual(mission.point_livraison, self.association.ville or donation.localisation)
+        self.assertEqual(mission.association, self.association)
+        self.assertEqual(mission.point_livraison, "Tunis")
+        self.assertTrue(Notification.objects.filter(destinataire=self.logistician).exists())
 
     def test_delivery_actions_update_mission_and_donation(self):
         donation = self.create_donation("RESERVE")
         mission = Mission.objects.create(
-            don=donation,
-            point_collecte="Tunis",
-            point_livraison="Tunis",
-            distance_km=5,
-            type_livreur="Vélo",
-            date_creation=date.today(),
+            don=donation, association=self.association,
+            point_collecte="Tunis", point_livraison="Tunis",
         )
 
-        self.post_action(self.logistician, "delivery", mission.pk, "ACCEPTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "EN_ROUTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "RECUPERE")
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            self.post_action(self.logistician, "delivery", mission.pk, code)
         donation.refresh_from_db()
         self.assertEqual(donation.statut, "COLLECTE")
-        self.post_action(self.logistician, "delivery", mission.pk, "EN_LIVRAISON")
-        self.post_action(self.logistician, "delivery", mission.pk, "LIVRE")
+        for code in ("EN_LIVRAISON", "LIVRE"):
+            self.post_action(self.logistician, "delivery", mission.pk, code)
 
         mission.refresh_from_db()
         donation.refresh_from_db()
         self.assertEqual(mission.statut, "LIVRE")
+        self.assertEqual(mission.livreur, self.logistician)
+        self.assertIsNotNone(mission.date_livraison)
         self.assertEqual(donation.statut, "RECU")
 
-    def create_request(self, status):
-        return DemandeAide.objects.create(
-            beneficiaire=self.beneficiary,
-            categorie=self.category,
-            titre="Besoin alimentaire",
-            description="Demande de produits alimentaires",
-            quantite=2,
-            motif="Besoin urgent",
-            priorite="MOYENNE",
-            localisation="Tunis",
-            statut=status,
-            date_creation=date.today(),
+    def test_wrong_role_action_is_refused(self):
+        help_request = self.create_request("EN_ATTENTE")
+        self.post_action(self.donor, "request", help_request.pk, "VALIDE")
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.statut, "EN_ATTENTE")
+        self.assertFalse(HistoriqueStatut.objects.filter(objet_type="demande", objet_id=help_request.pk).exists())
+
+
+class ApiAuthTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def login(self, email="donor@example.com", password=PASSWORD):
+        return self.api.post(reverse("api:login"), {"email": email, "password": password}, format="json")
+
+    def test_jwt_login_returns_tokens_and_user(self):
+        response = self.login(email="DONOR@example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertEqual(response.data["user"]["role"], "donateur")
+
+    def test_jwt_login_wrong_password(self):
+        self.assertEqual(self.login(password="wrong").status_code, 401)
+
+    def test_blocked_user_gets_no_token(self):
+        self.donor.is_active = False
+        self.donor.save()
+        self.assertEqual(self.login().status_code, 401)
+
+    def test_me_requires_token(self):
+        self.assertEqual(self.api.get(reverse("api:me")).status_code, 401)
+        access = self.login().data["access"]
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = self.api.get(reverse("api:me"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["email"], self.donor.email)
+
+    def test_me_cannot_change_role(self):
+        access = self.login().data["access"]
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.api.patch(reverse("api:me"), {"role": "admin", "ville": "Sousse"}, format="json")
+        self.donor.refresh_from_db()
+        self.assertEqual(self.donor.role, "donateur")
+        self.assertEqual(self.donor.ville, "Sousse")
+
+    def test_logout_blacklists_refresh_token(self):
+        tokens = self.login().data
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        self.assertEqual(self.api.post(reverse("api:logout"), {"refresh": tokens["refresh"]}, format="json").status_code, 205)
+        response = self.api.post(reverse("api:token_refresh"), {"refresh": tokens["refresh"]}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_categories_are_public(self):
+        Categorie.objects.create(nom="Inactive", active=False)
+        response = self.api.get(reverse("api:categories"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([c["nom"] for c in response.data], ["Alimentation"])
+
+
+class SeedTests(TestCase):
+    def test_seed_is_idempotent(self):
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        self.assertEqual(Categorie.objects.count(), 5)
+        self.assertEqual(Utilisateur.objects.filter(email__endswith="@demo.tn").count(), 6)
+        self.assertEqual(Don.objects.count(), 5)
+        self.assertTrue(ProfilAssociation.objects.get(utilisateur__email="association@demo.tn").est_verifiee)
+
+
+class PageSmokeTests(BaseTestCase):
+    """Chaque page du menu de chaque rôle s'affiche sans erreur."""
+
+    def test_admin_can_verify_association_and_unlock_request_review(self):
+        self.set_pending(self.association)
+        request = self.create_request("EN_ATTENTE")
+        admin = Utilisateur.objects.create_superuser(
+            "admin@example.com", PASSWORD, nom="Admin",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("admin_associations"))
+        self.assertContains(response, "Vérifier")
+        profile = self.association.profil_association
+        response = self.client.post(
+            reverse("admin_verifier_association", args=[profile.pk]),
+            {"statut": "VERIFIEE"},
+        )
+        self.assertRedirects(response, reverse("admin_associations"))
+
+        profile.refresh_from_db()
+        self.assertEqual(profile.statut_verification, "VERIFIEE")
+        self.assertEqual(profile.verifiee_par, admin)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association,
+            titre="Association vérifiée",
+        ).exists())
+
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_demandes")), request.titre)
+
+    def test_association_dashboard_shows_requests_only_after_verification(self):
+        request = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.association)
+
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, request.titre)
+        self.assertEqual(
+            self.client.get(reverse("demande_detail", args=[request.pk])).status_code,
+            200,
         )
 
-    def test_mot_de_passe_oublie_flux_complet(self):
-        from django.core import signing
-        # 1. Demande de réinitialisation
-        response = self.client.post(reverse("mot_de_passe_oublie"), {
-            "email": self.donor.email,
-        })
-        self.assertRedirects(response, reverse("login"))
+        self.set_pending(self.association)
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "doit être vérifiée")
+        self.assertNotContains(response, request.titre)
 
-        # 2. Utilisation du token généré
-        token = signing.dumps({"email": self.donor.email}, salt="pwd-reset")
-        response = self.client.post(reverse("reinitialiser_mot_de_passe", args=[token]), {
-            "nouveau_mot_de_passe": "nouveauPass123",
-            "confirmation": "nouveauPass123",
-        })
-        self.assertRedirects(response, reverse("login"))
+    def test_association_can_open_notification_and_linked_request_details(self):
+        request = self.create_request("EN_ATTENTE")
+        notification = Notification.objects.create(
+            destinataire=self.association,
+            titre="Nouvelle demande à examiner",
+            message="Une nouvelle demande est disponible.",
+            lien=reverse("demande_detail", args=[request.pk]),
+        )
+        self.client.force_login(self.association)
 
-        # 3. Vérification de la connexion avec le nouveau mot de passe
-        response = self.client.post(reverse("login"), {
-            "email": self.donor.email,
-            "mot_de_passe": "nouveauPass123",
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, reverse("notification_open", args=[notification.pk]))
+        self.assertContains(response, 'target="_blank"')
+        open_response = self.client.get(reverse("notification_open", args=[notification.pk]))
+        self.assertEqual(open_response.status_code, 302)
+        self.assertEqual(open_response["Location"], reverse("demande_detail", args=[request.pk]))
+        notification.refresh_from_db()
+        self.assertTrue(notification.lue)
+        detail_response = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertContains(detail_response, "Voir les détails")
+        self.assertContains(detail_response, reverse("demande_detail", args=[request.pk]))
+        self.assertEqual(
+            self.client.get(reverse("demande_detail", args=[request.pk])).status_code,
+            200,
+        )
+
+    def test_notifications_are_rendered_and_can_be_marked_read(self):
+        Notification.objects.create(
+            destinataire=self.beneficiary,
+            titre="Demande validée",
+            message="Votre demande a été validée.",
+            lien=reverse("mes_demandes"),
+        )
+        Notification.objects.create(
+            destinataire=self.donor,
+            titre="Autre utilisateur",
+            message="Cette notification ne doit pas apparaître.",
+        )
+
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "Demande validée")
+        self.assertContains(response, "Votre demande a été validée.")
+        self.assertNotContains(response, "Cette notification ne doit pas apparaître.")
+
+        notification = Notification.objects.get(destinataire=self.beneficiary)
+        response = self.client.post(reverse("notification_mark_read", args=[notification.pk]))
+        self.assertEqual(response.status_code, 200)
+        notification.refresh_from_db()
+        self.assertTrue(notification.lue)
+
+        response = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertContains(response, "Demande validée")
+        self.assertContains(response, "Voir les détails")
+
+        response = self.client.post(reverse("notifications_mark_all_read"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_every_menu_page_renders_for_every_role(self):
+        from .context_processors import ADMIN_EXTRA, MENUS
+
+        call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        users = {
+            "donateur": Utilisateur.objects.get(email="donateur@demo.tn"),
+            "association": Utilisateur.objects.get(email="association@demo.tn"),
+            "beneficiaire": Utilisateur.objects.get(email="beneficiaire@demo.tn"),
+            "logistique": Utilisateur.objects.get(email="livreur@demo.tn"),
+            "admin": admin,
+        }
+        for role, user in users.items():
+            self.client.force_login(user)
+            pages = MENUS[role] + (ADMIN_EXTRA if role == "admin" else [])
+            for _label, name in pages:
+                with self.subTest(role=role, page=name):
+                    self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        don = Don.objects.first()
+        demande = DemandeAide.objects.first()
+        self.client.force_login(users["association"])
+        self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[demande.pk])).status_code, 200)
+
+
+class ApiAccountTests(BaseTestCase):
+    """BF1 côté API mobile : inscription, profil de rôle, mot de passe."""
+
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def auth(self, user=None, password=PASSWORD):
+        user = user or self.donor
+        tokens = self.api.post(reverse("api:login"), {"email": user.email, "password": password}, format="json").data
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        return tokens
+
+    def test_register_returns_tokens_and_role_profile(self):
+        response = self.api.post(reverse("api:register"), {
+            "nom": "Resto", "email": "Resto@Example.com", "password": "Strong-Pass-2026",
+            "role": "donateur", "profil": {"type_donateur": "restaurant"},
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIn("access", response.data)
+        self.assertEqual(response.data["user"]["email"], "resto@example.com")
+        self.assertEqual(response.data["user"]["profil"]["type_donateur"], "restaurant")
+
+    def test_register_refuses_admin_duplicate_and_weak_password(self):
+        base = {"nom": "X", "email": "x@example.com", "password": "Strong-Pass-2026", "role": "donateur"}
+        url = reverse("api:register")
+        self.assertEqual(self.api.post(url, {**base, "role": "admin"}, format="json").status_code, 400)
+        self.assertEqual(self.api.post(url, {**base, "email": self.donor.email}, format="json").status_code, 400)
+        response = self.api.post(url, {**base, "password": "12345678"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("password", response.data)
+
+    def test_register_refuses_protected_profile_fields(self):
+        response = self.api.post(reverse("api:register"), {
+            "nom": "Asso", "email": "asso2@example.com", "password": "Strong-Pass-2026",
+            "role": "association", "profil": {"statut_verification": "VERIFIEE"},
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Utilisateur.objects.filter(email="asso2@example.com").exists())
+
+    def test_me_exposes_and_updates_role_profile(self):
+        self.set_pending(self.association)
+        self.auth(self.association)
+        response = self.api.get(reverse("api:me"))
+        self.assertEqual(response.data["profil"]["statut_verification"], "EN_ATTENTE")
+        response = self.api.patch(reverse("api:me"), {"profil": {"description": "Aide alimentaire"}}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["profil"]["description"], "Aide alimentaire")
+
+    def test_me_cannot_self_verify_association_or_take_email(self):
+        self.set_pending(self.association)
+        self.auth(self.association)
+        response = self.api.patch(reverse("api:me"), {"profil": {"statut_verification": "VERIFIEE"}}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ProfilAssociation.objects.get(utilisateur=self.association).statut_verification, "EN_ATTENTE")
+        response = self.api.patch(reverse("api:me"), {"email": self.donor.email}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_password_change_revokes_old_refresh_tokens(self):
+        old = self.auth()
+        response = self.api.post(reverse("api:password_change"), {
+            "old_password": PASSWORD, "new_password": "Brand-New-2026",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        refresh = reverse("api:token_refresh")
+        self.assertEqual(self.api.post(refresh, {"refresh": old["refresh"]}, format="json").status_code, 401)
+        self.assertEqual(self.api.post(refresh, {"refresh": response.data["refresh"]}, format="json").status_code, 200)
+
+    def test_password_change_wrong_old_password(self):
+        self.auth()
+        response = self.api.post(reverse("api:password_change"), {
+            "old_password": "wrong", "new_password": "Brand-New-2026",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_password_reset_request_and_confirm(self):
+        reset = reverse("api:password_reset")
+        self.assertEqual(self.api.post(reset, {"email": "nobody@example.com"}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(self.api.post(reset, {"email": self.donor.email}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        uid, token = reset_link_args(self.donor)
+        url = reverse("api:password_reset_confirm")
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "123"}, format="json").status_code, 400)
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "Reset-Pass-2026"}, format="json").status_code, 200)
+        self.assertEqual(self.api.post(url, {"uid": uid, "token": token, "new_password": "Again-Pass-2026"}, format="json").status_code, 400)
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.check_password("Reset-Pass-2026"))
+
+
+class RateLimitTests(BaseTestCase):
+    def test_web_login_blocked_after_too_many_failures(self):
+        for _ in range(10):
+            self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertEqual(response.status_code, 429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_web_successful_login_resets_counter(self):
+        for _ in range(9):
+            self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.client.logout()
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "wrong"})
+        response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_web_password_reset_is_limited(self):
+        for _ in range(5):
+            self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        response = self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_api_login_is_throttled(self):
+        api = APIClient()
+        url = reverse("api:login")
+        for _ in range(10):
+            api.post(url, {"email": self.donor.email, "password": "wrong"}, format="json")
+        response = api.post(url, {"email": self.donor.email, "password": PASSWORD}, format="json")
+        self.assertEqual(response.status_code, 429)
+
+    def test_api_password_reset_is_throttled(self):
+        api = APIClient()
+        url = reverse("api:password_reset")
+        for _ in range(5):
+            api.post(url, {"email": self.donor.email}, format="json")
+        self.assertEqual(api.post(url, {"email": self.donor.email}, format="json").status_code, 429)
+
+
+class AssociationAccountTests(BaseTestCase):
+    def register_association(self, **extra):
+        data = {
+            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000",
+            "role": "association", "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
+        }
+        data.update(extra)
+        return self.client.post(reverse("register"), data)
+
+    def test_association_registration_requires_registration_number(self):
+        response = self.register_association()
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="asso.tunis@example.com").exists())
+
+    def test_association_registration_saves_profile(self):
+        response = self.register_association(numero_enregistrement="RNE-12345", description="Aide alimentaire")
+        self.assertRedirects(response, reverse("dashboard"))
+        profil = ProfilAssociation.objects.get(utilisateur__email="asso.tunis@example.com")
+        self.assertEqual(profil.numero_enregistrement, "RNE-12345")
+        self.assertEqual(profil.description, "Aide alimentaire")
+        self.assertEqual(profil.statut_verification, "EN_ATTENTE")
+
+    def test_donor_registration_ignores_association_fields(self):
+        response = self.client.post(reverse("register"), {
+            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "role": "donateur",
+            "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
+            "numero_enregistrement": "X",
         })
         self.assertRedirects(response, reverse("dashboard"))
+        self.assertFalse(ProfilAssociation.objects.filter(utilisateur__email="donor2@example.com").exists())
+
+    def test_association_can_edit_its_profile_on_web(self):
+        self.set_pending(self.association)
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("profil"))
+        self.assertContains(response, "numero_enregistrement")
+        response = self.client.post(reverse("profil"), {
+            "nom": "association", "email": self.association.email, "telephone": "", "ville": "Tunis",
+            "numero_enregistrement": "RNE-999", "description": "Nouvelle description",
+        })
+        self.assertRedirects(response, reverse("profil"))
+        profil = ProfilAssociation.objects.get(utilisateur=self.association)
+        self.assertEqual(profil.numero_enregistrement, "RNE-999")
+        self.assertEqual(profil.statut_verification, "EN_ATTENTE")
+
+    def test_logged_in_user_is_redirected_from_registration(self):
+        self.client.force_login(self.donor)
+        self.assertRedirects(self.client.get(reverse("register")), reverse("dashboard"))
+
+    def test_donor_profile_page_has_no_association_fields(self):
+        self.client.force_login(self.donor)
+        self.assertNotContains(self.client.get(reverse("profil")), "numero_enregistrement")
+
+
+# ---------------------------------------------------------------------------
+# BF2 — dons : photos, modification, expiration, API mobile
+# ---------------------------------------------------------------------------
+
+import shutil
+import tempfile
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
+
+_MEDIA_TEST = tempfile.mkdtemp(prefix="rahma-media-test-")
+
+
+def image_upload(name="photo.jpg", fmt="JPEG", size=(2400, 1200), exif_gps=False):
+    buf = BytesIO()
+    img = Image.new("RGB", size, (200, 80, 40))
+    kwargs = {}
+    if exif_gps:
+        exif = Image.Exif()
+        exif[0x010F] = "PhoneMaker"          # Make
+        exif[0x8825] = {1: "N", 2: (36.0, 48.0, 0.0)}  # GPSInfo
+        kwargs["exif"] = exif
+    img.save(buf, format=fmt, **kwargs)
+    content_type = {"JPEG": "image/jpeg", "PNG": "image/png", "GIF": "image/gif"}[fmt]
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=content_type)
+
+
+@override_settings(MEDIA_ROOT=_MEDIA_TEST)
+class DonationBF2Tests(BaseTestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_MEDIA_TEST, ignore_errors=True)
+
+    def donation_payload(self, **extra):
+        data = {
+            "categorie": self.category.pk, "titre": "Couvertures", "description": "Lot de couvertures",
+            "quantite": 4, "etat": "Bon", "localisation": "Tunis",
+        }
+        data.update(extra)
+        return data
+
+    # --- photos -----------------------------------------------------------
+    def test_web_publish_with_photo_is_resized_and_stripped(self):
+        self.client.force_login(self.donor)
+        response = self.client.post(reverse("don_nouveau"), self.donation_payload(photo=image_upload(exif_gps=True)))
+        self.assertRedirects(response, reverse("mes_dons"))
+        don = Don.objects.get(titre="Couvertures")
+        self.assertTrue(don.photo.name.startswith("dons/"))
+        self.assertTrue(don.photo.name.endswith(".jpg"))
+        with Image.open(don.photo.path) as img:
+            self.assertEqual(img.format, "JPEG")
+            self.assertLessEqual(max(img.size), 1600)
+            self.assertEqual(len(img.getexif()), 0)
+
+    def test_png_with_transparency_is_converted(self):
+        buf = BytesIO()
+        Image.new("RGBA", (50, 50), (0, 0, 0, 0)).save(buf, format="PNG")
+        upload = SimpleUploadedFile("t.png", buf.getvalue(), content_type="image/png")
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=upload)
+        with Image.open(don.photo.path) as img:
+            self.assertEqual(img.mode, "RGB")
+
+    def test_non_image_and_unsupported_format_are_refused(self):
+        fake = SimpleUploadedFile("x.jpg", b"not an image", content_type="image/jpeg")
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(fake)
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(image_upload("x.gif", fmt="GIF", size=(10, 10)))
+
+    @override_settings(DON_PHOTO_MAX_OCTETS=1000)
+    def test_too_large_photo_is_refused(self):
+        with self.assertRaises(services.ActionRefusee):
+            services.preparer_photo(image_upload(size=(800, 800)))
+
+    # --- modification -----------------------------------------------------
+    def test_donor_can_edit_available_donation_and_replace_photo(self):
+        don = services.publier_don(self.donor, titre="Old", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=image_upload())
+        old_path = don.photo.path
+        self.client.force_login(self.donor)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("don_modifier", args=[don.pk]),
+                                        self.donation_payload(titre="New", photo=image_upload()))
+        self.assertRedirects(response, reverse("don_detail", args=[don.pk]))
+        don.refresh_from_db()
+        self.assertEqual(don.titre, "New")
+        self.assertNotEqual(don.photo.path, old_path)
+        import os
+        self.assertFalse(os.path.exists(old_path))
+
+    def test_reserved_donation_cannot_be_edited(self):
+        don = self.create_donation("RESERVE")
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_don(don.pk, self.donor, titre="X")
+        self.client.force_login(self.donor)
+        response = self.client.get(reverse("don_modifier", args=[don.pk]))
+        self.assertRedirects(response, reverse("don_detail", args=[don.pk]))
+
+    def test_other_donor_cannot_edit_or_view(self):
+        don = self.create_donation()
+        other = self.create_user("donateur", "other@example.com")
+        with self.assertRaises(services.PermissionRefusee):
+            services.modifier_don(don.pk, other, titre="X")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("don_modifier", args=[don.pk])).status_code, 404)
+
+    def test_association_and_logistics_can_view_any_donation(self):
+        don = self.create_donation()
+        for user in (self.association, self.logistician):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("don_detail", args=[don.pk])).status_code, 200)
+
+    # --- expiration et vérification -------------------------------------
+    def test_expired_donations_are_hidden_and_cannot_be_reserved(self):
+        expired = self.create_donation()
+        Don.objects.filter(pk=expired.pk).update(date_limite=timezone.localdate() - timedelta(days=1))
+        fresh = self.create_donation()
+        self.assertEqual(list(services.dons_disponibles()), [fresh])
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(expired.pk, self.association)
+        self.client.force_login(self.association)
+        self.assertNotContains(self.client.get(reverse("dons_liste")), reverse("don_detail", args=[expired.pk]))
+
+    def test_unverified_association_cannot_reserve(self):
+        self.set_pending(self.association)
+        don = self.create_donation()
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.association)
+        don.refresh_from_db()
+        self.assertEqual(don.statut, "DISPONIBLE")
+
+    def test_publish_refuses_past_deadline(self):
+        with self.assertRaises(services.ActionRefusee):
+            services.publier_don(self.donor, titre="T", categorie=self.category, description="d", quantite=1,
+                                 etat="Bon", localisation="Tunis",
+                                 date_limite=timezone.localdate() - timedelta(days=1))
+
+
+@override_settings(MEDIA_ROOT=_MEDIA_TEST)
+class ApiDonationTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def test_donor_publishes_with_photo_via_multipart(self):
+        self.as_user(self.donor)
+        response = self.api.post(reverse("api:dons"), {
+            "titre": "Livres", "categorie": self.category.pk, "description": "Livres scolaires",
+            "quantite": 10, "etat": "Bon", "localisation": "Sousse", "photo": image_upload(),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(response.data["ref"].startswith("RAHMA-DON-"))
+        self.assertTrue(response.data["photo"].startswith("http://testserver/media/dons/"))
+
+    def test_only_donors_can_publish(self):
+        self.as_user(self.association)
+        response = self.api.post(reverse("api:dons"), {
+            "titre": "X", "categorie": self.category.pk, "description": "d",
+            "quantite": 1, "etat": "Bon", "localisation": "Tunis",
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_publish_validation_errors(self):
+        self.as_user(self.donor)
+        response = self.api.post(reverse("api:dons"), {"titre": "X", "quantite": 0}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("quantite", response.data)
+        self.assertIn("categorie", response.data)
+
+    def test_list_available_filters_and_permissions(self):
+        a = self.create_donation()
+        Don.objects.filter(pk=a.pk).update(titre="Riz")
+        self.create_donation()
+        self.create_donation("RESERVE")
+        self.as_user(self.association)
+        response = self.api.get(reverse("api:dons"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 2)
+        response = self.api.get(reverse("api:dons"), {"q": "riz", "tri": "distance"})
+        self.assertEqual([d["id"] for d in response.data["results"]], [a.pk])
+        self.as_user(self.donor)
+        self.assertEqual(self.api.get(reverse("api:dons")).status_code, 403)
+
+    def test_detail_includes_history_and_hides_other_donors(self):
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis")
+        self.as_user(self.donor)
+        response = self.api.get(reverse("api:don_detail", args=[don.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["historique"][0]["nouveau_statut"], "DISPONIBLE")
+        self.as_user(self.create_user("donateur", "other@example.com"))
+        self.assertEqual(self.api.get(reverse("api:don_detail", args=[don.pk])).status_code, 404)
+
+    def test_patch_edits_and_removes_photo(self):
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d",
+                                   quantite=1, etat="Bon", localisation="Tunis", photo=image_upload())
+        self.as_user(self.donor)
+        response = self.api.patch(reverse("api:don_detail", args=[don.pk]),
+                                  {"quantite": 5, "supprimer_photo": True}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["quantite"], 5)
+        self.assertIsNone(response.data["photo"])
+
+    def test_patch_refused_once_reserved(self):
+        don = self.create_donation("RESERVE")
+        self.as_user(self.donor)
+        response = self.api.patch(reverse("api:don_detail", args=[don.pk]), {"quantite": 5}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_status_flow_through_api(self):
+        don = self.create_donation()
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["statut"], "RESERVE")
+        # le donateur ne peut pas sauter d'étape (RECU est une action d'association)
+        self.as_user(self.donor)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RECU"}, format="json")
+        self.assertIn(r.status_code, (400, 403))
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "COLLECTE"}, format="json")
+        self.assertEqual(r.data["statut"], "COLLECTE")
+
+    def test_unverified_association_gets_403_on_reserve(self):
+        self.set_pending(self.association)
+        don = self.create_donation()
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_mes_dons_lists_only_own_donations(self):
+        mine = self.create_donation()
+        self.create_donation(donor=self.create_user("donateur", "other@example.com"))
+        self.as_user(self.donor)
+        response = self.api.get(reverse("api:mes_dons"))
+        self.assertEqual([d["id"] for d in response.data["results"]], [mine.pk])
+        self.assertEqual(self.api.get(reverse("api:mes_dons"), {"statut": "ANNULE"}).data["count"], 0)
+
+
+# ---------------------------------------------------------------------------
+# BF3 — demandes d'aide : suivi complet, refus motivé, confidentialité, API
+# ---------------------------------------------------------------------------
+
+class HelpRequestBF3Tests(BaseTestCase):
+    def validated_request(self, **extra):
+        req = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=req.pk).update(association=self.association, **extra)
+        req.refresh_from_db()
+        return req
+
+    def reserve_and_accept(self, req, don=None):
+        don = don or self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association, demande=req)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return don, reservation
+
+    def statut(self, req):
+        req.refresh_from_db()
+        return req.statut
+
+    def test_new_request_notifies_verified_association_and_refreshes_pending_list(self):
+        self.create_donation()
+        self.client.force_login(self.beneficiary)
+        response = self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk,
+            "titre": "Aide alimentaire urgente",
+            "description": "Produits alimentaires pour la famille",
+            "quantite": 2,
+            "motif": "Besoin urgent",
+            "priorite": "ELEVEE",
+            "localisation": "Tunis",
+        })
+        self.assertEqual(response.status_code, 302)
+
+        request = DemandeAide.objects.get(titre="Aide alimentaire urgente")
+        notification = Notification.objects.get(
+            destinataire=self.association,
+            titre="Nouvelle demande à examiner",
+        )
+        self.assertEqual(notification.lien, reverse("demande_detail", args=[request.pk]))
+        self.assertIn("Colis alimentaire", notification.message)
+
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demandes"))
+        self.assertContains(response, request.titre)
+        status_response = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_response.json()["pending_requests"], 1)
+        self.assertEqual(status_response.json()["latest_id"], notification.pk)
+
+    def test_unverified_association_is_told_why_it_cannot_review_requests(self):
+        self.set_pending(self.association)
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demandes"))
+        self.assertContains(response, "doit être vérifiée")
+        self.assertContains(response, "Aucune demande en attente.")
+        status_response = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_response.json()["pending_requests"], 0)
+
+    # --- parcours complet ---------------------------------------------------
+    def test_full_journey_with_delivery_mission(self):
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Colis", "description": "Pour 4 personnes",
+            "quantite": 1, "motif": "Perte d'emploi", "priorite": "ELEVEE", "localisation": "Tunis",
+        })
+        req = DemandeAide.objects.get(titre="Colis")
+        self.assertEqual(req.statut, "EN_ATTENTE")
+
+        self.post_action(self.association, "request", req.pk, "VALIDE")
+        self.assertEqual(self.statut(req), "VALIDE")
+
+        don = self.create_donation()
+        self.client.force_login(self.association)
+        response = self.client.post(reverse("asso_demande_dons", args=[req.pk]), {"don": don.pk})
+        self.assertRedirects(response, reverse("demande_detail", args=[req.pk]))
+        self.assertEqual(self.statut(req), "VALIDE")  # en attente de la réponse du donateur
+
+        reservation = Reservation.objects.get(don=don)
+        self.assertEqual(reservation.demande_id, req.pk)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            services.avancer_mission(mission.pk, code, self.logistician)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        self.assertEqual(self.statut(req), "EN_LIVRAISON")
+
+        self.post_action(self.beneficiary, "request", req.pk, "RECU")
+        self.assertEqual(self.statut(req), "RECU")
+        steps = list(services.historique(req).values_list("nouveau_statut", flat=True))
+        for code in ("EN_ATTENTE", "VALIDE", "DON_TROUVE", "EN_LIVRAISON", "RECU"):
+            self.assertIn(code, steps)
+        titles = set(Notification.objects.filter(destinataire=self.beneficiary).values_list("titre", flat=True))
+        self.assertTrue({"Demande validée", "Un don a été trouvé", "Livraison en cours"} <= titles)
+
+    def test_direct_handover_moves_request_to_delivery(self):
+        req = self.validated_request()
+        don, _ = self.reserve_and_accept(req)
+        services.changer_statut_don(don.pk, "COLLECTE", self.donor)
+        services.changer_statut_don(don.pk, "RECU", self.association)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+        services.changer_statut_don(don.pk, "DISTRIBUE", self.association)
+        self.assertEqual(self.statut(req), "EN_LIVRAISON")
+
+    def test_donor_refusal_keeps_request_validated_and_allows_another_donation(self):
+        req = self.validated_request()
+        don = self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association, demande=req)
+        with self.assertRaises(services.ActionRefusee):  # une seule réservation active par demande
+            services.reserver_don(self.create_donation().pk, self.association, demande=req)
+        services.repondre_reservation(reservation.pk, "REFUSEE", self.donor)
+        self.assertEqual(self.statut(req), "VALIDE")
+        self.reserve_and_accept(req)
+        self.assertEqual(self.statut(req), "DON_TROUVE")
+
+    def test_cannot_reserve_for_other_association_or_unvalidated_request(self):
+        other = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=other).update(statut_verification="VERIFIEE")
+        req = self.validated_request()
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(self.create_donation().pk, other, demande=req)
+        pending = self.create_request("EN_ATTENTE")
+        with self.assertRaises(services.ActionRefusee):
+            services.reserver_don(self.create_donation().pk, self.association, demande=pending)
+        self.assertFalse(Reservation.objects.exists())
+
+    def test_receipt_only_once_delivery_started(self):
+        req = self.validated_request()
+        with self.assertRaises(services.ActionRefusee):
+            services.confirmer_reception_demande(req.pk, self.beneficiary)
+
+    # --- refus motivé -------------------------------------------------------
+    def test_refusal_requires_reason_and_shows_it(self):
+        req = self.create_request("EN_ATTENTE")
+        self.post_action(self.association, "request", req.pk, "REFUSE")
+        self.assertEqual(self.statut(req), "EN_ATTENTE")
+        self.post_action(self.association, "request", req.pk, "REFUSE", motif_refus="Hors de notre zone")
+        self.assertEqual(self.statut(req), "REFUSE")
+        self.client.force_login(self.beneficiary)
+        self.assertContains(self.client.get(reverse("demande_detail", args=[req.pk])), "Hors de notre zone")
+
+    def test_unverified_association_cannot_review(self):
+        self.set_pending(self.association)
+        req = self.create_request("EN_ATTENTE")
+        with self.assertRaises(services.PermissionRefusee):
+            services.traiter_demande(req.pk, "VALIDE", self.association)
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_demandes")), "doit être vérifiée")
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[req.pk])).status_code, 404)
+
+    # --- confidentialité ----------------------------------------------------
+    def test_beneficiary_cannot_see_other_requests(self):
+        req = self.create_request("EN_ATTENTE")
+        other = self.create_user("beneficiaire", "other.benef@example.com")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("demande_detail", args=[req.pk])).status_code, 404)
+
+    def test_association_sees_pending_and_own_but_not_others(self):
+        pending = self.create_request("EN_ATTENTE")
+        mine = self.validated_request()
+        other = self.create_user("association", "asso2@example.com")
+        theirs = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=theirs.pk).update(association=other)
+        visible = set(services.demandes_visibles(self.association).values_list("pk", flat=True))
+        self.assertEqual(visible, {pending.pk, mine.pk})
+        self.client.force_login(self.association)
+        page = self.client.get(reverse("asso_demandes"))
+        self.assertNotContains(page, reverse("demande_detail", args=[theirs.pk]))
+
+    def test_pending_requests_sorted_by_urgency(self):
+        low = self.create_request("EN_ATTENTE")
+        urgent = self.create_request("EN_ATTENTE")
+        DemandeAide.objects.filter(pk=low.pk).update(priorite="FAIBLE")
+        DemandeAide.objects.filter(pk=urgent.pk).update(priorite="URGENTE")
+        self.assertEqual(list(services.demandes_en_attente().values_list("pk", flat=True))[:2], [urgent.pk, low.pk])
+
+    # --- modification / annulation ------------------------------------------
+    def test_beneficiary_can_edit_and_cancel_pending_request(self):
+        req = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.beneficiary)
+        response = self.client.post(reverse("demande_modifier", args=[req.pk]), {
+            "categorie": self.category.pk, "titre": "Nouveau titre", "description": "d",
+            "quantite": 3, "motif": "m", "priorite": "URGENTE", "localisation": "Sfax",
+        })
+        self.assertRedirects(response, reverse("demande_detail", args=[req.pk]))
+        req.refresh_from_db()
+        self.assertEqual((req.titre, req.priorite), ("Nouveau titre", "URGENTE"))
+        self.post_action(self.beneficiary, "request", req.pk, "ANNULEE")
+        self.assertEqual(self.statut(req), "ANNULEE")
+
+    def test_validated_request_cannot_be_edited_or_cancelled(self):
+        req = self.validated_request()
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_demande(req.pk, self.beneficiary, titre="X")
+        with self.assertRaises(services.ActionRefusee):
+            services.annuler_demande(req.pk, self.beneficiary)
+
+    def test_my_requests_status_filter(self):
+        self.create_request("EN_ATTENTE")
+        refused = self.create_request("REFUSE")
+        self.client.force_login(self.beneficiary)
+        response = self.client.get(reverse("mes_demandes"), {"statut": "REFUSE"})
+        self.assertEqual([r.pk for r in response.context["requests"]], [refused.pk])
+
+    def test_find_donation_page_lists_same_category_nearest_first(self):
+        req = self.validated_request(latitude=36.80, longitude=10.18)
+        other_cat = Categorie.objects.create(nom="Vêtements")
+        far = self.create_donation()
+        near = self.create_donation()
+        wrong = self.create_donation()
+        Don.objects.filter(pk=far.pk).update(latitude=34.74, longitude=10.76)
+        Don.objects.filter(pk=near.pk).update(latitude=36.81, longitude=10.17)
+        Don.objects.filter(pk=wrong.pk).update(categorie=other_cat)
+        self.client.force_login(self.association)
+        response = self.client.get(reverse("asso_demande_dons", args=[req.pk]))
+        self.assertEqual([d.pk for d in response.context["donations"]][:2], [near.pk, far.pk])
+        self.assertNotIn(wrong.pk, [d.pk for d in response.context["donations"]])
+
+
+class ApiHelpRequestTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def payload(self, **extra):
+        data = {"titre": "Couches", "categorie": self.category.pk, "description": "Pour bébé",
+                "quantite": 2, "motif": "Naissance", "priorite": "URGENTE", "localisation": "Tunis"}
+        data.update(extra)
+        return data
+
+    def test_beneficiary_submits_lists_edits_and_cancels(self):
+        self.as_user(self.beneficiary)
+        r = self.api.post(reverse("api:demandes"), self.payload(), format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        pk = r.data["id"]
+        self.assertEqual(r.data["statut"], "EN_ATTENTE")
+        self.assertEqual(self.api.get(reverse("api:demandes")).data["count"], 1)
+        r = self.api.patch(reverse("api:demande_detail", args=[pk]), {"quantite": 5}, format="json")
+        self.assertEqual(r.data["quantite"], 5)
+        self.assertEqual(r.data["priorite"], "URGENTE")  # PATCH partiel : le reste ne change pas
+        r = self.api.post(reverse("api:demande_statut", args=[pk]), {"statut": "ANNULEE"}, format="json")
+        self.assertEqual(r.data["statut"], "ANNULEE")
+
+    def test_only_beneficiaries_can_submit(self):
+        self.as_user(self.donor)
+        self.assertEqual(self.api.post(reverse("api:demandes"), self.payload(), format="json").status_code, 403)
+
+    def test_association_reviews_with_reason(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.association)
+        listing = self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"})
+        self.assertEqual([d["id"] for d in listing.data["results"]], [req.pk])
+        url = reverse("api:demande_statut", args=[req.pk])
+        self.assertEqual(self.api.post(url, {"statut": "REFUSE"}, format="json").status_code, 400)
+        r = self.api.post(url, {"statut": "REFUSE", "motif_refus": "Doublon"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["motif_refus"], "Doublon")
+        self.assertEqual(r.data["association"]["id"], self.association.pk)
+
+    def test_association_finds_and_reserves_donation(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.association)
+        self.api.post(reverse("api:demande_statut", args=[req.pk]), {"statut": "VALIDE"}, format="json")
+        don = self.create_donation()
+        r = self.api.get(reverse("api:demande_dons_compatibles", args=[req.pk]))
+        self.assertEqual([d["id"] for d in r.data], [don.pk])
+        r = self.api.post(reverse("api:demande_reserver", args=[req.pk]), {"don": don.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self.api.post(reverse("api:demande_reserver", args=[req.pk]), {"don": 999999}, format="json")
+        self.assertIn(r.status_code, (400, 404))
+        detail = self.api.get(reverse("api:demande_detail", args=[req.pk])).data
+        self.assertEqual(detail["don"]["id"], don.pk)
+        self.assertEqual(detail["historique"][-1]["nouveau_statut"], "VALIDE")
+
+    def test_beneficiary_confirms_receipt_via_api(self):
+        req = self.create_request("EN_LIVRAISON")
+        self.as_user(self.beneficiary)
+        r = self.api.post(reverse("api:demande_statut", args=[req.pk]), {"statut": "RECU"}, format="json")
+        self.assertEqual(r.data["statut"], "RECU")
+
+    def test_privacy_through_api(self):
+        req = self.create_request("EN_ATTENTE")
+        self.as_user(self.create_user("beneficiaire", "other.benef@example.com"))
+        self.assertEqual(self.api.get(reverse("api:demande_detail", args=[req.pk])).status_code, 404)
+        self.assertEqual(self.api.get(reverse("api:demandes")).data["count"], 0)
+        self.set_pending(self.association)
+        self.as_user(self.association)
+        self.assertEqual(self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"}).data["count"], 0)
+
+
+class StockQrAndAdminTests(BaseTestCase):
+    def test_stock_crud_movements_and_low_stock_priority_escalation(self):
+        self.client.force_login(self.association)
+        besoin = services.creer_besoin(
+            self.association, categorie=self.category, description="Pâtes et riz",
+            quantite=20, priorite="MOYENNE", localisation="Tunis",
+        )
+
+        # Création d'un article de stock
+        response = self.client.post(reverse("asso_stock"), {
+            "nom": "Packs alimentaires",
+            "categorie": self.category.pk,
+            "quantite_actuelle": 10,
+            "stock_min": 5,
+            "stock_max": 50,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock = Stock.objects.get(association=self.association, nom="Packs alimentaires")
+        self.assertEqual(MouvementStock.objects.filter(stock=stock, type="ENTREE", quantite=10).count(), 1)
+
+        # Sortie passant sous le seuil -> alerte + hausse priorité du besoin
+        response = self.client.post(reverse("asso_stock_mouvement", args=[stock.pk]), {
+            "type": "SORTIE",
+            "quantite": 7,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock.refresh_from_db()
+        besoin.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 3)
+        self.assertTrue(stock.est_faible)
+        self.assertEqual(besoin.priorite, "ELEVEE")
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association, titre__startswith="Stock faible",
+        ).exists())
+
+        # Sortie supérieure au stock -> refusée
+        response = self.client.post(reverse("asso_stock_mouvement", args=[stock.pk]), {
+            "type": "SORTIE",
+            "quantite": 10,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 3)
+
+        # Mise à jour des seuils
+        self.client.post(reverse("asso_stock_seuils", args=[stock.pk]), {
+            "stock_min": 2,
+            "stock_max": 40,
+        })
+        stock.refresh_from_db()
+        self.assertFalse(stock.est_faible)
+
+    def test_donation_receipt_and_distribution_sync_stock(self):
+        don = self.create_donation(status="DISPONIBLE")
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+        stock = Stock.objects.get(association=self.association, categorie=self.category)
+        self.assertEqual(stock.quantite_actuelle, don.quantite)
+        self.assertTrue(MouvementStock.objects.filter(stock=stock, don=don, type="ENTREE").exists())
+
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+        stock.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 0)
+        self.assertTrue(MouvementStock.objects.filter(stock=stock, don=don, type="SORTIE").exists())
+
+    def test_donation_qr_code_and_permissions(self):
+        don = self.create_donation()
+        self.client.force_login(self.donor)
+        res = self.client.get(reverse("don_qr", args=[don.pk]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Content-Type"], "image/svg+xml")
+        self.assertIn(b"<svg", res.content)
+
+        # Un autre donateur ne peut pas voir le QR d'un don qui ne lui appartient pas
+        other_donor = self.create_user("donateur", "other.donor@example.com")
+        self.client.force_login(other_donor)
+        self.assertEqual(self.client.get(reverse("don_qr", args=[don.pk])).status_code, 404)
+
+    def test_admin_user_block_categories_and_signalements(self):
+        admin = Utilisateur.objects.create_superuser("superadmin@example.com", PASSWORD, nom="Super Admin")
+        self.client.force_login(admin)
+
+        # Bloquer et débloquer le donateur
+        self.client.post(reverse("admin_toggle_utilisateur", args=[self.donor.pk]))
+        self.donor.refresh_from_db()
+        self.assertFalse(self.donor.is_active)
+
+        # Un utilisateur bloqué ne peut plus se connecter
+        self.client.logout()
+        login_res = self.client.post(reverse("login"), {
+            "email": self.donor.email,
+            "mot_de_passe": PASSWORD,
+        })
+        self.assertEqual(login_res.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Débloquer
+        self.client.force_login(admin)
+        self.client.post(reverse("admin_toggle_utilisateur", args=[self.donor.pk]))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.is_active)
+
+        # Création et désactivation d'une catégorie
+        self.client.post(reverse("admin_categories"), {
+            "nom": "Informatique",
+            "description": "Ordinateurs et écrans",
+        })
+        cat = Categorie.objects.get(nom="Informatique")
+        self.client.post(reverse("admin_toggle_categorie", args=[cat.pk]))
+        cat.refresh_from_db()
+        self.assertFalse(cat.active)
+
+        # Signalement créé par un bénéficiaire et traité par l'admin
+        req = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.beneficiary)
+        sig_res = self.client.post(reverse("signalement_nouveau"), {
+            "demande": req.pk,
+            "motif": "Retard de contact",
+            "description": "Aucun retour depuis 3 jours.",
+        })
+        self.assertRedirects(sig_res, reverse("demande_detail", args=[req.pk]))
+        sig = Signalement.objects.get(auteur=self.beneficiary, demande=req)
+        self.assertTrue(Notification.objects.filter(destinataire=admin, titre="Nouveau signalement").exists())
+
+        self.client.force_login(admin)
+        self.client.post(reverse("admin_traiter_signalement", args=[sig.pk]), {"statut": "TRAITE"})
+        sig.refresh_from_db()
+        self.assertEqual(sig.statut, "TRAITE")
+        self.assertEqual(sig.traite_par, admin)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.beneficiary, titre="Signalement traité",
+        ).exists())
+
+    def test_notifications_center_details_and_donation_lifecycle_notifications(self):
+        don = self.create_donation(status="DISPONIBLE")
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+
+        donor_titles = set(Notification.objects.filter(destinataire=self.donor).values_list("titre", flat=True))
+        self.assertIn(f"Don reçu : {don.titre}", donor_titles)
+        self.assertIn(f"Don distribué : {don.titre}", donor_titles)
+        asso_titles = set(Notification.objects.filter(destinataire=self.association).values_list("titre", flat=True))
+        self.assertIn(f"Don remis : {don.titre}", asso_titles)
+
+        notif = Notification.objects.filter(destinataire=self.donor, titre=f"Don distribué : {don.titre}").first()
+        self.client.force_login(self.donor)
+
+        # Page complète des notifications + filtre non lues
+        list_res = self.client.get(reverse("notifications_list"))
+        self.assertContains(list_res, notif.titre)
+        unread_res = self.client.get(reverse("notifications_list") + "?filtre=non-lues")
+        self.assertContains(unread_res, notif.titre)
+
+        # Page détail enrichie avec les infos du don lié
+        detail_res = self.client.get(reverse("notification_detail", args=[notif.pk]))
+        self.assertContains(detail_res, "Don concerné")
+        self.assertContains(detail_res, don.ref)
+        self.assertContains(detail_res, "Voir les détails")
+
+        # Le endpoint JSON de statut expose detail_url, open_url et date_label
+        status_res = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_res.status_code, 200)
+        first = status_res.json()["notifications"][0]
+        self.assertIn("detail_url", first)
+        self.assertIn("open_url", first)
+        self.assertIn("date_label", first)
+
+    def test_publishing_donation_notifies_verified_associations(self):
+        don = services.publier_don(
+            self.donor,
+            titre="Cartables scolaires",
+            categorie=self.category,
+            description="10 cartables neufs",
+            quantite=10,
+            etat="Neuf",
+            localisation="Sfax",
+        )
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association,
+            titre=f"Nouveau don disponible : {don.titre}",
+            lien=reverse("don_detail", args=[don.pk]),
+        ).exists())
+
+
+class StockSyncTests(BaseTestCase):
+    """Mise à jour automatique du stock à la réception / distribution des dons."""
+
+    def deliver_to_association(self, don):
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+
+    def test_received_donations_never_mix_with_manual_items(self):
+        manuel = services.creer_stock(self.association, nom="Couvertures", categorie=self.category,
+                                      quantite_actuelle=25, stock_min=10, stock_max=40)
+        don = self.create_donation()
+        self.deliver_to_association(don)
+
+        manuel.refresh_from_db()
+        self.assertEqual(manuel.quantite_actuelle, 25)
+        recus = Stock.objects.get(association=self.association, nom="Alimentation (dons reçus)")
+        self.assertEqual(recus.quantite_actuelle, don.quantite)
+
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+        recus.refresh_from_db()
+        manuel.refresh_from_db()
+        self.assertEqual(recus.quantite_actuelle, 0)
+        self.assertEqual(manuel.quantite_actuelle, 25)
+
+    def test_donation_reserved_for_a_request_does_not_enter_association_stock(self):
+        demande = self.create_request("VALIDE")
+        demande.association = self.association
+        demande.save()
+        don = self.create_donation()
+        res = services.reserver_don(don.pk, self.association, demande=demande)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ["ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"]:
+            services.avancer_mission(mission.pk, code, self.logistician)
+
+        don.refresh_from_db()
+        self.assertEqual(don.statut, Don.Statut.RECU)
+        self.assertFalse(MouvementStock.objects.filter(don=don).exists())
+        self.assertFalse(Stock.objects.filter(association=self.association).exists())
+
+    def test_mission_delivery_without_request_enters_stock_once(self):
+        don = self.create_donation()
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ["ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"]:
+            services.avancer_mission(mission.pk, code, self.logistician)
+
+        self.assertEqual(MouvementStock.objects.filter(don=don, type="ENTREE").count(), 1)
+        # Appeler la synchronisation une seconde fois ne compte pas le don deux fois.
+        services.synchroniser_stock_don(don, MouvementStock.Type.ENTREE, self.association, self.association)
+        self.assertEqual(MouvementStock.objects.filter(don=don, type="ENTREE").count(), 1)
+        stock = Stock.objects.get(association=self.association)
+        self.assertEqual(stock.quantite_actuelle, don.quantite)
+
+
+class ApiStockTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.api.force_authenticate(self.association)
+
+    def test_create_list_move_and_thresholds(self):
+        r = self.api.post("/api/stock/", {"nom": "Riz", "categorie": self.category.pk,
+                                          "quantite_actuelle": 10, "stock_min": 5, "stock_max": 50}, format="json")
+        self.assertEqual(r.status_code, 201)
+        pk = r.data["id"]
+        self.assertEqual(self.api.get("/api/stock/").data["count"], 1)
+
+        r = self.api.post(f"/api/stock/{pk}/mouvement/", {"type": "SORTIE", "quantite": 7}, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["quantite_actuelle"], 3)
+        self.assertTrue(r.data["est_faible"])
+
+        r = self.api.post(f"/api/stock/{pk}/mouvement/", {"type": "SORTIE", "quantite": 99}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+        r = self.api.patch(f"/api/stock/{pk}/", {"stock_min": 2}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.data["stock_min"], r.data["stock_max"]), (2, 50))
+        self.assertFalse(r.data["est_faible"])
+
+        mouvements = self.api.get(f"/api/stock/mouvements/?stock={pk}").data["results"]
+        self.assertEqual([m["type"] for m in mouvements], ["SORTIE", "ENTREE"])
+
+    def test_other_users_cannot_touch_stock(self):
+        stock = services.creer_stock(self.association, nom="Riz", categorie=self.category, quantite_actuelle=5)
+        autre = self.create_user("association", "autre@example.com")
+        self.api.force_authenticate(autre)
+        self.assertEqual(self.api.get(f"/api/stock/{stock.pk}/").status_code, 404)
+        r = self.api.post(f"/api/stock/{stock.pk}/mouvement/", {"type": "SORTIE", "quantite": 1}, format="json")
+        self.assertEqual(r.status_code, 404)
+        self.api.force_authenticate(self.donor)
+        self.assertEqual(self.api.get("/api/stock/").status_code, 403)
+        r = self.api.post("/api/stock/", {"nom": "X", "categorie": self.category.pk}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+
+class ApiQrSignalementAdminTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+
+    def test_qr_code_follows_donation_visibility(self):
+        don = self.create_donation()
+        self.api.force_authenticate(self.donor)
+        r = self.api.get(f"/api/dons/{don.pk}/qr/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/svg+xml")
+        self.assertIn(b"<svg", r.content)
+
+        self.api.force_authenticate(self.create_user("donateur", "other-donor@example.com"))
+        self.assertEqual(self.api.get(f"/api/dons/{don.pk}/qr/").status_code, 404)
+        self.api.force_authenticate(self.beneficiary)
+        self.assertEqual(self.api.get(f"/api/dons/{don.pk}/qr/").status_code, 403)
+
+    def test_web_qr_code_still_works(self):
+        don = self.create_donation()
+        self.client.force_login(self.donor)
+        r = self.client.get(reverse("don_qr", args=[don.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b"<svg", r.content)
+
+    def test_report_lifecycle(self):
+        demande = self.create_request("EN_ATTENTE")
+        self.api.force_authenticate(self.beneficiary)
+        r = self.api.post("/api/signalements/", {"motif": "Erreur", "demande": demande.pk}, format="json")
+        self.assertEqual(r.status_code, 201)
+        pk = r.data["id"]
+        self.assertTrue(Notification.objects.filter(destinataire=self.admin, titre="Nouveau signalement").exists())
+
+        # On ne peut pas signaler un don que l'on ne voit pas.
+        don = self.create_donation()
+        r = self.api.post("/api/signalements/", {"motif": "X", "don": don.pk}, format="json")
+        self.assertEqual(r.status_code, 404)
+
+        self.assertEqual(self.api.post(f"/api/signalements/{pk}/traiter/", {"statut": "TRAITE"}, format="json").status_code, 403)
+        self.api.force_authenticate(self.admin)
+        self.assertEqual(self.api.get("/api/signalements/?statut=OUVERT").data["count"], 1)
+        r = self.api.post(f"/api/signalements/{pk}/traiter/", {"statut": "TRAITE"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["statut"], "TRAITE")
+        self.assertEqual(self.api.post("/api/signalements/999/traiter/", {"statut": "TRAITE"}, format="json").status_code, 404)
+
+        self.api.force_authenticate(self.beneficiary)
+        self.assertEqual(self.api.get("/api/signalements/").data["count"], 1)
+
+    def test_admin_actions(self):
+        self.api.force_authenticate(self.donor)
+        self.assertEqual(self.api.post(f"/api/admin/utilisateurs/{self.logistician.pk}/statut/").status_code, 403)
+
+        self.api.force_authenticate(self.admin)
+        r = self.api.post(f"/api/admin/utilisateurs/{self.logistician.pk}/statut/")
+        self.assertEqual((r.status_code, r.data["is_active"]), (200, False))
+        self.assertEqual(self.api.post(f"/api/admin/utilisateurs/{self.admin.pk}/statut/").status_code, 400)
+
+        r = self.api.post("/api/admin/categories/", {"nom": "Hygiène"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(self.api.post("/api/admin/categories/", {"nom": "hygiène"}, format="json").status_code, 400)
+        r = self.api.post(f"/api/admin/categories/{r.data['id']}/statut/")
+        self.assertFalse(r.data["active"])
+
+        self.set_pending(self.association)
+        profil = ProfilAssociation.objects.get(utilisateur=self.association)
+        r = self.api.post(f"/api/admin/associations/{profil.pk}/verification/", {"statut": "VERIFIEE"}, format="json")
+        self.assertEqual(r.data["statut_verification"], "VERIFIEE")

@@ -1,25 +1,92 @@
 ﻿{% extends "core/common/base.html" %}
 {% block title %}Accueil{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="hero-text">
-    <span class="eyebrow">La solidarité, simplement</span>
-    <h1>Un don utile,<br>au bon endroit.</h1>
-    <p>Rahma Connect relie les donateurs, les associations et les personnes qui ont besoin d'aide. Alimentation, vêtements, fournitures scolaires et matériel : chaque don peut faire la différence.</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="{% url 'register' %}">Participer</a>
-      <a class="btn btn-ghost" href="{% url 'login' %}">Se connecter</a>
+<div class="home-page">
+  <section class="hero home-hero">
+    <div class="hero-text">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> La solidarité, simplement</span>
+      <h1>Chaque geste compte.<br><span>Chaque don trouve sa place.</span></h1>
+      <p>Rahma Connect rapproche les donateurs, les associations et les personnes qui en ont besoin. Une plateforme simple pour transformer la générosité en aide concrète.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{% url 'register' %}">Rejoindre la communauté <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#about">Découvrir notre mission</a>
+      </div>
+      <div class="home-trust">
+        <span class="trust-icon" aria-hidden="true">✓</span>
+        <span>Une démarche locale, humaine et transparente</span>
+      </div>
     </div>
-  </div>
-</section>
+    <div class="home-visual" aria-label="Un don passe du donateur à l'association, puis au bénéficiaire">
+      <div class="visual-orbit orbit-one"></div>
+      <div class="visual-orbit orbit-two"></div>
+      <div class="visual-label">La chaîne de solidarité</div>
+      <div class="visual-center">
+        <span class="visual-heart" aria-hidden="true">♡</span>
+        <strong>Un geste<br>qui rapproche</strong>
+        <small>La solidarité en mouvement</small>
+      </div>
+      <div class="visual-node node-donor">
+        <span class="node-icon" aria-hidden="true">01</span>
+        <span><strong>Donateur</strong><small>Je partage</small></span>
+      </div>
+      <div class="visual-node node-association">
+        <span class="node-icon" aria-hidden="true">02</span>
+        <span><strong>Association</strong><small>Elle accompagne</small></span>
+      </div>
+      <div class="visual-node node-beneficiary">
+        <span class="node-icon" aria-hidden="true">03</span>
+        <span><strong>Bénéficiaire</strong><small>Il reçoit une aide</small></span>
+      </div>
+      <span class="visual-spark spark-one" aria-hidden="true">✦</span>
+      <span class="visual-spark spark-two" aria-hidden="true">✦</span>
+    </div>
+  </section>
 
-<section class="section">
-  <h2>Une action concrète</h2>
-  <p class="muted">Les dons sont orientés vers les associations et les bénéficiaires selon leurs besoins.</p>
-  <div class="stats">
-    <div class="stat"><div><strong>{{ impact.beneficiaires }}</strong><small>Bénéficiaires aidés</small></div></div>
-    <div class="stat"><div><strong>{{ impact.dons_redistribues }}</strong><small>Dons redistribués</small></div></div>
-    <div class="stat"><div><strong>{{ impact.repas_sauves }}</strong><small>Repas sauvés</small></div></div>
-  </div>
-</section>
+  <section class="home-roles" aria-label="Les acteurs de Rahma Connect">
+    <p>Une même plateforme pour faire le lien entre</p>
+    <div>
+      <span><i class="role-dot role-dot-donor" aria-hidden="true"></i> Donateurs</span>
+      <span><i class="role-dot role-dot-association" aria-hidden="true"></i> Associations</span>
+      <span><i class="role-dot role-dot-beneficiary" aria-hidden="true"></i> Bénéficiaires</span>
+      <span><i class="role-dot role-dot-logistics" aria-hidden="true"></i> Partenaires logistiques</span>
+    </div>
+  </section>
+
+  <section class="section home-section" id="about">
+    <div class="section-intro">
+      <span class="section-kicker">À PROPOS</span>
+      <h2>La solidarité mérite un lien simple et fiable.</h2>
+      <p>Les besoins sont là. Les dons aussi. Rahma Connect facilite leur rencontre et accompagne chaque étape, du partage à la distribution.</p>
+    </div>
+    <div class="home-feature-grid">
+      <article class="home-feature">
+        <span class="feature-number">01</span>
+        <h3>Donner facilement</h3>
+        <p>Publiez un don et rendez-le visible auprès des associations qui peuvent en avoir besoin.</p>
+      </article>
+      <article class="home-feature">
+        <span class="feature-number">02</span>
+        <h3>Agir au bon endroit</h3>
+        <p>Les associations repèrent les dons et les besoins pour organiser une aide adaptée.</p>
+      </article>
+      <article class="home-feature">
+        <span class="feature-number">03</span>
+        <h3>Suivre chaque étape</h3>
+        <p>Les demandes, réservations et livraisons sont suivies sur une même plateforme.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-contact" id="contact">
+    <div>
+      <span class="section-kicker">CONTACT</span>
+      <h2>Envie de faire partie du mouvement&nbsp;?</h2>
+      <p>Créez votre compte pour proposer un don, exprimer un besoin ou agir avec votre association.</p>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-light" href="{% url 'register' %}">Créer un compte <span aria-hidden="true">→</span></a>
+      <a class="contact-login" href="{% url 'login' %}">J'ai déjà un compte</a>
+    </div>
+  </section>
+</div>
 {% endblock %}

@@ -1,20 +1,96 @@
 ﻿{% extends "core/common/base.html" %}
 {% block title %}Stock{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Stock de l'association</h1><p class="muted">Quand le stock passe sous le minimum, la priorité du besoin augmente.</p></div></div>
+<div class="page-head">
+  <div>
+    <h1>Stock de l'association</h1>
+    <p class="muted">Gérez vos quantités et seuils. Quand un stock passe sous le minimum, la priorité des besoins correspondants augmente.</p>
+  </div>
+</div>
+
 <div class="card table-wrap">
   <table class="table">
-    <thead><tr><th>Ressource</th><th>Niveau</th><th>Actuel</th><th>Min</th><th>Max</th><th></th></tr></thead>
+    <thead>
+      <tr>
+        <th>Ressource</th>
+        <th>Catégorie</th>
+        <th>Niveau</th>
+        <th>Actuel / Seuils</th>
+        <th>État</th>
+        <th>Mouvement</th>
+      </tr>
+    </thead>
     <tbody>
     {% for s in items %}
       <tr>
         <td><strong>{{ s.nom }}</strong></td>
-        <td class="level-cell"><div class="bar-track"><div class="bar-fill {% if s.faible %}danger{% endif %}" style="width: {{ s.pourcent }}%"></div></div></td>
-        <td><strong>{{ s.quantite_actuelle }}</strong></td><td>{{ s.stock_min }}</td><td>{{ s.stock_max }}</td>
-        <td>{% if s.faible %}<span class="badge badge-red">Stock faible</span>{% else %}<span class="badge badge-green">OK</span>{% endif %}</td>
+        <td><span class="tag">{{ s.categorie.nom }}</span></td>
+        <td class="level-cell"><div class="bar-track"><div class="bar-fill {% if s.est_faible %}danger{% endif %}" style="width: {{ s.pourcent }}%"></div></div></td>
+        <td>
+          <strong>{{ s.quantite_actuelle }}</strong>
+          <small class="muted block">Min : {{ s.stock_min }} · Max : {{ s.stock_max|default:"∞" }}</small>
+          <form method="post" action="{% url 'asso_stock_seuils' s.pk %}" class="stock-inline" style="margin-top:.35rem">
+            {% csrf_token %}
+            <input class="input" type="number" name="stock_min" min="0" value="{{ s.stock_min }}" title="Minimum" style="width:68px">
+            <input class="input" type="number" name="stock_max" min="0" value="{{ s.stock_max }}" title="Maximum" style="width:68px">
+            <button class="btn btn-ghost btn-sm" type="submit">Seuils</button>
+          </form>
+        </td>
+        <td>{% if s.est_faible %}<span class="badge badge-red">Stock faible</span>{% else %}<span class="badge badge-green">OK</span>{% endif %}</td>
+        <td>
+          <form method="post" action="{% url 'asso_stock_mouvement' s.pk %}" class="stock-inline">
+            {% csrf_token %}
+            <select name="type" class="input">
+              {% for code, label in mouvement_types %}
+                <option value="{{ code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+            <input class="input" type="number" name="quantite" min="0" value="1" required style="width:74px">
+            <button class="btn btn-soft btn-sm" type="submit">Appliquer</button>
+          </form>
+        </td>
       </tr>
+    {% empty %}
+      <tr><td colspan="6"><p class="empty">Aucun article en stock pour le moment.</p></td></tr>
     {% endfor %}
     </tbody>
   </table>
+</div>
+
+<div class="grid-2">
+  {% if role == "association" %}
+  <div class="card">
+    <h2>Ajouter un article au stock</h2>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="flash flash-error">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+      <button class="btn btn-primary" type="submit">Enregistrer l'article</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Derniers mouvements</h2>
+    <div class="list">
+      {% for m in mouvements %}
+        <div class="list-item">
+          <div class="grow">
+            <strong>{{ m.stock.nom }}</strong> — {{ m.get_type_display }}
+            <small class="muted block">
+              {{ m.date|date:"d/m/Y H:i" }}
+              {% if m.don %} · Don {{ m.don.ref }}{% endif %}
+              {% if m.auteur %} · {{ m.auteur.nom }}{% endif %}
+            </small>
+          </div>
+          <span class="badge {% if m.quantite >= 0 %}badge-green{% else %}badge-amber{% endif %}">
+            {% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}
+          </span>
+        </div>
+      {% empty %}
+        <p class="empty">Aucun mouvement enregistré.</p>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 {% endblock %}

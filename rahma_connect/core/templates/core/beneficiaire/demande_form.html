@@ -1,10 +1,14 @@
-﻿{% extends "core/common/base.html" %}
-{% block title %}Nouvelle demande{% endblock %}
+{% extends "core/common/base.html" %}
+{% block title %}{% if demande %}Modifier la demande{% else %}Nouvelle demande{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Nouvelle demande d'aide</h1><p class="muted">Votre demande sera examinée par une association avant d'être active.</p></div></div>
+<div class="page-head"><div><h1>{% if demande %}Modifier « {{ demande.titre }} »{% else %}Nouvelle demande d'aide{% endif %}</h1><p class="muted">Votre demande sera examinée par une association avant d'être active.</p></div></div>
 <form class="card form-card" method="post" novalidate>
   {% csrf_token %}
   <div class="grid-2">{% for field in form %}{% include "core/partials/field.html" %}{% endfor %}</div>
-  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'mes_demandes' %}">Annuler</a><button class="btn btn-primary" type="submit">Envoyer la demande</button></div>
+  {% if form.non_field_errors %}<div class="flash flash-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>{% endif %}
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="{% if demande %}{% url 'demande_detail' demande.pk %}{% else %}{% url 'mes_demandes' %}{% endif %}">Annuler</a>
+    <button class="btn btn-primary" type="submit">{% if demande %}Enregistrer les modifications{% else %}Envoyer la demande{% endif %}</button>
+  </div>
 </form>
 {% endblock %}

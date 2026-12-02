@@ -1,0 +1,31 @@
+{% extends "core/common/base.html" %}
+{% load ui %}
+{% block title %}Trouver un don{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <p class="crumb"><a href="{% url 'asso_demandes' %}">Demandes d'aide</a></p>
+  <h1>Trouver un don pour « {{ demande.titre }} »</h1>
+  <p class="muted">{{ demande.categorie.nom }} · {{ demande.quantite }} × · {{ demande.localisation }} · {{ demande.beneficiaire.nom }}</p>
+</div>{{ demande.priorite|badge:"priority" }}</div>
+
+{% if not peut_reserver %}
+  <div class="flash flash-error">Cette demande n'attend plus de don (statut : {{ demande.get_statut_display }}), ou un don est déjà réservé pour elle.</div>
+{% else %}
+  <p class="muted">Dons disponibles de la catégorie « {{ demande.categorie.nom }} », du plus proche au plus éloigné de la demande.
+  Le donateur devra confirmer la réservation ; la demande passera alors à « Don trouvé ».</p>
+  <div class="cards">
+  {% for d in donations %}
+    <div>
+      {% include "core/partials/donation_card.html" %}
+      <form method="post" class="reserve-for">
+        {% csrf_token %}
+        <input type="hidden" name="don" value="{{ d.id }}">
+        <button class="btn btn-primary btn-block" type="submit">Réserver pour cette demande</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="card"><p class="empty">Aucun don disponible dans cette catégorie pour le moment.</p></div>
+  {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "core/common/base.html" %}
+{% load ui %}
+{% block title %}{{ notification.titre }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="{% url 'notifications_list' %}">Notifications</a></p>
+    <h1>{{ notification.titre }}</h1>
+  </div>
+  <span class="badge badge-green">Lue</span>
+</div>
+
+<div class="card notification-detail">
+  {% if notification.message %}<p>{{ notification.message }}</p>{% endif %}
+  <p class="muted small">Reçue le {{ notification.date|date:"d/m/Y à H:i" }} ({{ notification.date|timesince }} auparavant)</p>
+
+  {% if linked_don %}
+    <hr>
+    <h3>Don concerné</h3>
+    <dl class="dl">
+      <dt>Référence</dt><dd><code>{{ linked_don.ref }}</code></dd>
+      <dt>Titre</dt><dd>{{ linked_don.titre }}</dd>
+      <dt>Catégorie</dt><dd>{{ linked_don.categorie.nom }}</dd>
+      <dt>Quantité</dt><dd>{{ linked_don.quantite }}</dd>
+      <dt>Statut</dt><dd>{{ linked_don.statut|badge:"donation" }}</dd>
+      <dt>Localisation</dt><dd>{{ linked_don.localisation }}</dd>
+    </dl>
+  {% elif linked_demande %}
+    <hr>
+    <h3>Demande concernée</h3>
+    <dl class="dl">
+      <dt>Titre</dt><dd>{{ linked_demande.titre }}</dd>
+      <dt>Bénéficiaire</dt><dd>{{ linked_demande.beneficiaire.nom }}</dd>
+      <dt>Catégorie</dt><dd>{{ linked_demande.categorie.nom }}</dd>
+      <dt>Quantité</dt><dd>{{ linked_demande.quantite }}</dd>
+      <dt>Urgence</dt><dd>{{ linked_demande.priorite|badge:"priority" }}</dd>
+      <dt>Statut</dt><dd>{{ linked_demande.statut|badge:"request" }}</dd>
+    </dl>
+  {% elif linked_mission %}
+    <hr>
+    <h3>Mission de livraison concernée</h3>
+    <dl class="dl">
+      <dt>Don</dt><dd>{{ linked_mission.don.titre }} (<code>{{ linked_mission.don.ref }}</code>)</dd>
+      <dt>Collecte</dt><dd>{{ linked_mission.point_collecte }}</dd>
+      <dt>Livraison</dt><dd>{{ linked_mission.point_livraison }}</dd>
+      <dt>Statut</dt><dd>{{ linked_mission.statut|badge:"delivery" }}</dd>
+    </dl>
+  {% endif %}
+
+  {% if notification.lien %}
+    <div class="actions">
+      <a class="btn btn-primary" href="{{ notification.lien }}">Voir les détails</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

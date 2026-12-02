@@ -1,33 +1,49 @@
-﻿{% extends "core/common/base.html" %}
+{% extends "core/common/base.html" %}
 {% load ui %}
 {% block title %}Demandes à valider{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Demandes d'aide</h1><p class="muted">Une demande n'est active qu'après validation par une association.</p></div></div>
 
+{% if not verifiee %}
+  <div class="flash flash-error">Votre association doit être vérifiée par un administrateur avant de pouvoir examiner des demandes d'aide.</div>
+{% endif %}
 <div class="card">
-  <h2>À examiner ({{ pending|length }})</h2>
+  <h2>À examiner (<span id="pending-count" data-pending-count="{{ pending|length }}">{{ pending|length }}</span>)</h2>
+  <p class="muted small">Les plus urgentes en premier. Un refus doit être motivé : le motif est transmis au bénéficiaire.</p>
   <div class="list">
   {% for r in pending %}
     <div class="list-item">
-      <span class="tag">{{ r.cat_nom }}</span>
+      <span class="tag">{{ r.categorie.nom }}</span>
       <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong>
-        <small class="muted block">{{ r.beneficiaire }} · {{ r.quantite }} × · Motif : {{ r.motif }}</small></div>
+        <small class="muted block">{{ r.beneficiaire.nom }} · {{ r.quantite }} × · Motif : {{ r.motif }}</small></div>
       {{ r.priorite|badge:"priority" }}
       {% include "core/partials/status_button.html" with kind="request" pk=r.id code="VALIDE" label="Valider" %}
-      {% include "core/partials/status_button.html" with kind="request" pk=r.id code="REFUSE" label="Refuser" cls="btn-danger" %}
+      <details class="refus">
+        <summary class="btn btn-danger btn-sm">Refuser</summary>
+        <form method="post" action="{% url 'change_status' %}" class="refus-form">
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="request">
+          <input type="hidden" name="pk" value="{{ r.id }}">
+          <input type="hidden" name="code" value="REFUSE">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input class="input" name="motif_refus" maxlength="200" required placeholder="Motif du refus (communiqué au bénéficiaire)">
+          <button class="btn btn-danger btn-sm" type="submit">Confirmer le refus</button>
+        </form>
+      </details>
     </div>
   {% empty %}<p class="empty">Aucune demande en attente.</p>{% endfor %}
   </div>
 </div>
 
 <div class="card">
-  <h2>Validées — trouver un don ({{ validated|length }})</h2>
+  <h2>Suivies par votre association ({{ validated|length }})</h2>
   <div class="list">
   {% for r in validated %}
     <div class="list-item">
-      <span class="tag">{{ r.cat_nom }}</span>
-      <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong><small class="muted block">{{ r.beneficiaire }} · {{ r.quantite }} ×</small></div>
+      <span class="tag">{{ r.categorie.nom }}</span>
+      <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong><small class="muted block">{{ r.beneficiaire.nom }} · {{ r.quantite }} ×</small></div>
       {{ r.priorite|badge:"priority" }} {{ r.statut|badge:"request" }}
+      {% if r.statut == "VALIDE" %}<a class="btn btn-primary btn-sm" href="{% url 'asso_demande_dons' r.id %}">Trouver un don</a>{% endif %}
     </div>
   {% empty %}<p class="empty">Aucune demande validée.</p>{% endfor %}
   </div>

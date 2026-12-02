@@ -1,10 +1,12 @@
-﻿{% extends "core/common/base.html" %}
+{% extends "core/common/base.html" %}
 {% load ui %}
 {% block title %}{{ req.titre }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">Retour</a></p><h1>{{ req.titre }}</h1><p class="muted">Demande #{{ req.id }} · {{ req.date_creation|date:"d/m/Y" }}</p></div>{{ req.statut|badge:"request" }}</div>
 {% if req.statut == "REFUSE" %}
-  <div class="flash flash-error">Cette demande a été refusée par l'association.</div>
+  <div class="flash flash-error">Cette demande a été refusée{% if req.association %} par {{ req.association.nom }}{% endif %}.{% if req.motif_refus %} Motif : {{ req.motif_refus }}{% endif %}</div>
+{% elif req.statut == "ANNULEE" %}
+  <div class="flash">Vous avez annulé cette demande.</div>
 {% else %}
   <div class="card">{% stepper "request" req.statut %}</div>
 {% endif %}
@@ -12,18 +14,36 @@
   <h2>Détails de la demande</h2>
   <p>{{ req.description }}</p>
   <dl class="dl">
-    <dt>Bénéficiaire</dt><dd>{{ req.beneficiaire }}</dd>
-    <dt>Catégorie</dt><dd>{{ req.cat_nom }}</dd>
+    <dt>Bénéficiaire</dt><dd>{{ req.beneficiaire.nom }}</dd>
+    <dt>Catégorie</dt><dd>{{ req.categorie.nom }}</dd>
     <dt>Quantité</dt><dd>{{ req.quantite }}</dd>
     <dt>Motif</dt><dd>{{ req.motif }}</dd>
     <dt>Urgence</dt><dd>{{ req.priorite|badge:"priority" }}</dd>
     <dt>Localisation</dt><dd>{{ req.localisation }}</dd>
+    {% if req.association %}<dt>Association</dt><dd>{{ req.association.nom }}</dd>{% endif %}
+    {% if reservation %}<dt>Don</dt><dd>{{ reservation.don.titre }}{% if role != "beneficiaire" %} (<a href="{% url 'don_detail' reservation.don.id %}">{{ reservation.don.ref }}</a>, réservation {{ reservation.get_statut_display|lower }}){% endif %}</dd>{% endif %}
   </dl>
   <div class="actions">
     {% if role == "beneficiaire" and req.statut == "EN_LIVRAISON" %}
       {% include "core/partials/status_button.html" with kind="request" pk=req.id code="RECU" label="Confirmer la réception de l'aide" %}
     {% endif %}
     {% if role == "beneficiaire" and req.statut == "RECU" %}<span class="badge badge-purple">Aide reçue — merci !</span>{% endif %}
+    {% if role == "beneficiaire" and req.statut == "EN_ATTENTE" %}
+      <a class="btn btn-ghost" href="{% url 'demande_modifier' req.id %}">Modifier</a>
+      {% include "core/partials/status_button.html" with kind="request" pk=req.id code="ANNULEE" label="Annuler la demande" cls="btn-danger" %}
+    {% endif %}
+    {% if role == "association" or role == "admin" %}{% if req.statut == "VALIDE" and not reservation %}
+      <a class="btn btn-primary" href="{% url 'asso_demande_dons' req.id %}">Trouver un don</a>
+    {% endif %}{% endif %}
+    <a class="btn btn-ghost btn-sm" href="{% url 'signalement_nouveau' %}?demande={{ req.id }}">Signaler un problème</a>
   </div>
+</div>
+
+<div class="card">
+  <h2>Historique</h2>
+  <ul class="timeline">
+    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"request" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · {{ h.acteur.nom }}{% endif %}{% if h.commentaire %} · {{ h.commentaire }}{% endif %}</small></div></li>
+    {% empty %}<li><div class="muted">Aucun historique.</div></li>{% endfor %}
+  </ul>
 </div>
 {% endblock %}

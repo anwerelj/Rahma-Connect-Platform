@@ -1,6 +1,7 @@
 from getpass import getpass
 
-from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import Utilisateur
@@ -15,19 +16,19 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         email = options["email"].strip()
         try:
-            admin = Utilisateur.objects.get(email__iexact=email, role="admin")
+            admin = Utilisateur.objects.get(email__iexact=email, role=Utilisateur.Role.ADMIN)
         except Utilisateur.DoesNotExist:
-            raise CommandError(f"Aucun compte administrateur trouvé pour {email}.")
-        except Utilisateur.MultipleObjectsReturned:
-            raise CommandError(f"Plusieurs comptes administrateur correspondent à {email}.")
+            raise CommandError(f"Aucun compte administrateur trouvé pour {email}. Utilisez « manage.py seed --admin-email {email} ».")
 
-        password = getpass("Nouveau mot de passe (8 caractères minimum) : ")
+        password = getpass("Nouveau mot de passe : ")
         confirmation = getpass("Confirmer le mot de passe : ")
-        if len(password) < 8:
-            raise CommandError("Le mot de passe doit contenir au moins 8 caractères.")
         if password != confirmation:
             raise CommandError("Les deux mots de passe ne correspondent pas.")
+        try:
+            validate_password(password, admin)
+        except ValidationError as e:
+            raise CommandError(" ".join(e.messages))
 
-        admin.password_hash = make_password(password)
-        admin.save(update_fields=["password_hash"])
+        admin.set_password(password)
+        admin.save(update_fields=["password"])
         self.stdout.write(self.style.SUCCESS(f"Mot de passe défini pour {admin.email}."))

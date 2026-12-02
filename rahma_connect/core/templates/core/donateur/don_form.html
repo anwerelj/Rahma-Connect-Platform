@@ -1,12 +1,19 @@
-﻿{% extends "core/common/base.html" %}
-{% block title %}Publier un don{% endblock %}
+{% extends "core/common/base.html" %}
+{% block title %}{% if don %}Modifier le don{% else %}Publier un don{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Publier un don</h1><p class="muted">Indiquez la catégorie, la quantité, l'état et la localisation.</p></div></div>
+<div class="page-head"><div><h1>{% if don %}Modifier « {{ don.titre }} »{% else %}Publier un don{% endif %}</h1><p class="muted">Indiquez la catégorie, la quantité, l'état et la localisation.</p></div></div>
 <form class="card form-card" method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
+  {% if don.photo %}<img class="don-photo-preview" src="{{ don.photo.url }}" alt="Photo actuelle du don">{% endif %}
   <div class="grid-2">
     {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
   </div>
-  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'mes_dons' %}">Annuler</a><button class="btn btn-primary" type="submit">Publier le don</button></div>
+  {% if form.non_field_errors %}
+    <div class="flash flash-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+  {% endif %}
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="{% if don %}{% url 'don_detail' don.pk %}{% else %}{% url 'mes_dons' %}{% endif %}">Annuler</a>
+    <button class="btn btn-primary" type="submit">{% if don %}Enregistrer les modifications{% else %}Publier le don{% endif %}</button>
+  </div>
 </form>
 {% endblock %}

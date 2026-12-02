@@ -50,24 +50,115 @@ if (notifBtn && notifDropdown) {
   if (notifClear) {
     notifClear.addEventListener("click", function (e) {
       e.stopPropagation();
-      document.querySelectorAll(".notif-item.unread").forEach(function (el) {
-        el.classList.remove("unread");
+      var csrfInput = document.querySelector("#notif-csrf input[name='csrfmiddlewaretoken']");
+      fetch("/notifications/lire-toutes/", {
+        method: "POST",
+        headers: csrfInput ? {"X-CSRFToken": csrfInput.value} : {}
+      }).then(function (response) {
+        if (!response.ok) throw new Error("Lecture impossible");
+        document.querySelectorAll(".notif-item.unread").forEach(function (el) {
+          el.classList.remove("unread");
+        });
+        document.querySelectorAll(".notif-dot").forEach(function (dot) {
+          dot.remove();
+        });
+        if (notifBadge) {
+          notifBadge.textContent = "0";
+          notifBadge.classList.add("hidden");
+        }
+        currentUnread = 0;
+      }).catch(function (error) {
+        console.error("Impossible de marquer les notifications comme lues.", error);
       });
-      document.querySelectorAll(".notif-dot").forEach(function (dot) {
-        dot.remove();
-      });
-      if (notifBadge) {
-        notifBadge.textContent = "0";
-        notifBadge.classList.add("hidden");
-      }
     });
   }
+
 }
 
-// Cacher le badge si le compteur est 0 dès le départ
+// Cacher le badge si le compteur est 0 dès le départ et rafraîchir en direct
+var notifList = document.getElementById("notif-list");
+
+function renderNotifications(items) {
+  if (!notifList) return;
+  notifList.innerHTML = "";
+  if (!items || items.length === 0) {
+    var empty = document.createElement("p");
+    empty.className = "notif-empty";
+    empty.textContent = "Aucune notification";
+    notifList.appendChild(empty);
+    return;
+  }
+  items.forEach(function (n) {
+    var link = document.createElement("a");
+    link.className = "notif-item" + (n.lue ? "" : " unread");
+    link.href = n.open_url || ("/notifications/" + n.id + "/ouvrir/");
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", "Ouvrir la notification : " + n.titre);
+
+    if (!n.lue) {
+      var dot = document.createElement("span");
+      dot.className = "notif-dot";
+      link.appendChild(dot);
+    }
+
+    var body = document.createElement("div");
+    var p = document.createElement("p");
+    p.className = "notif-text";
+    var strong = document.createElement("strong");
+    strong.textContent = n.titre;
+    p.appendChild(strong);
+    if (n.message) {
+      p.appendChild(document.createElement("br"));
+      p.appendChild(document.createTextNode(n.message));
+    }
+    body.appendChild(p);
+
+    var time = document.createElement("small");
+    time.className = "notif-time";
+    time.textContent = n.date_label || n.date;
+    body.appendChild(time);
+
+    link.appendChild(body);
+    notifList.appendChild(link);
+  });
+}
+
 if (notifBadge) {
   var count = parseInt(notifBadge.textContent, 10) || 0;
   if (count === 0) notifBadge.classList.add("hidden");
+
+  var currentUnread = count;
+  var currentLatestId = notifBadge.dataset.latestId || "";
+  var pendingCount = document.getElementById("pending-count");
+  var currentPendingCount = pendingCount ? pendingCount.dataset.pendingCount : null;
+  setInterval(function () {
+    fetch("/notifications/statut/", {
+      headers: {"Accept": "application/json"},
+      credentials: "same-origin"
+    }).then(function (response) {
+      if (!response.ok) throw new Error("Statut indisponible");
+      return response.json();
+    }).then(function (status) {
+      var latestId = status.latest_id === null ? "" : String(status.latest_id);
+      if (status.unread !== currentUnread || latestId !== currentLatestId) {
+        currentUnread = status.unread;
+        currentLatestId = latestId;
+        notifBadge.textContent = String(status.unread);
+        notifBadge.dataset.latestId = latestId;
+        notifBadge.classList.toggle("hidden", status.unread === 0);
+        renderNotifications(status.notifications);
+      }
+      if (pendingCount && status.pending_requests !== undefined &&
+          String(status.pending_requests) !== currentPendingCount) {
+        currentPendingCount = String(status.pending_requests);
+        pendingCount.dataset.pendingCount = currentPendingCount;
+        pendingCount.textContent = currentPendingCount;
+      }
+    }).catch(function (error) {
+      console.error("Impossible de vérifier les notifications.", error);
+    });
+  }, 15000);
 }
 
 // ---- Bouton mode sombre / clair ----
