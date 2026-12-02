@@ -31,7 +31,22 @@
           {% include "core/partials/status_button.html" with kind="donation" pk=don.id code="ANNULE" label="Annuler le don" cls="btn-danger" %}
         {% endif %}
       {% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'signalement_nouveau' %}?don={{ don.pk }}">Signaler un problème</a>
     </div>
+</div>
+
+<div class="card">
+  <h2>Traçabilité & QR Code</h2>
+  <div class="qr-wrap">
+    <div class="qr-box">
+      <img src="{% url 'don_qr' don.pk %}" alt="QR Code du don {{ don.ref }}">
+    </div>
+    <div>
+      <p><strong>Référence :</strong> <code>{{ don.ref }}</code></p>
+      <p class="muted small">Présentez ou scannez ce QR code lors de la collecte et de la livraison pour confirmer la traçabilité du don.</p>
+      <a class="btn btn-soft btn-sm" href="{% url 'don_qr' don.pk %}?download=1">Télécharger le QR Code</a>
+    </div>
+  </div>
 </div>
 
 <div class="card">

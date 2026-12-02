@@ -19,6 +19,7 @@ from ..forms import (
     ProfilForm,
     RegisterForm,
     ReinitialisationMotDePasseForm,
+    SignalementForm,
 )
 from ..models import DemandeAide, Don, Mission, Notification, Stock, Utilisateur
 
@@ -329,6 +330,42 @@ def profil(request):
             return redirect("profil")
 
     return render(request, "core/common/profil.html", {"form": form, "profil_asso": profil_asso})
+
+
+@login_required
+def signalement_nouveau(request):
+    """Permet à un utilisateur connecté de signaler un problème (don, demande ou général)."""
+    don_id = request.GET.get("don") or request.POST.get("don")
+    demande_id = request.GET.get("demande") or request.POST.get("demande")
+    don = services.dons_visibles(request.user).filter(pk=don_id).first() if don_id and str(don_id).isdigit() else None
+    demande = (
+        services.demandes_visibles(request.user).filter(pk=demande_id).first()
+        if demande_id and str(demande_id).isdigit() else None
+    )
+
+    form = SignalementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.creer_signalement(
+                request.user,
+                motif=form.cleaned_data["motif"],
+                description=form.cleaned_data["description"],
+                don=don,
+                demande=demande,
+            )
+        except services.ActionRefusee as exc:
+            form.add_error(None, exc.message)
+        else:
+            messages.success(request, "Votre signalement a été transmis à l'administration.")
+            if don is not None:
+                return redirect("don_detail", pk=don.pk)
+            if demande is not None:
+                return redirect("demande_detail", pk=demande.pk)
+            return redirect("dashboard")
+
+    return render(request, "core/common/signalement_form.html", {
+        "form": form, "don": don, "demande": demande,
+    })
 
 
 # ---------------------------------------------------------------------------

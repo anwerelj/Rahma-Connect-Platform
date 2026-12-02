@@ -6,12 +6,13 @@ Gestion des demandes, besoins, dons disponibles, stock et distribution.
 from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .. import data as db
 from .. import services
 from ..decorators import role_required
-from ..forms import NeedForm
-from ..models import Besoin, DemandeAide, Don, Reservation, Stock
+from ..forms import NeedForm, StockForm
+from ..models import Besoin, DemandeAide, Don, MouvementStock, Reservation, Stock
 from .common import _avec_distance
 
 
@@ -118,11 +119,76 @@ def asso_besoin_nouveau(request):
 
 @role_required("association")
 def asso_stock(request):
-    """Gestion du stock de l'association."""
+    """Gestion du stock de l'association et historique des mouvements (BF5)."""
+    form = StockForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if request.user.is_admin:
+            messages.error(request, "Un article de stock doit être créé depuis un compte association.")
+        else:
+            data = form.cleaned_data
+            try:
+                services.creer_stock(
+                    request.user,
+                    nom=data["nom"],
+                    categorie=data["categorie"],
+                    quantite_actuelle=data["quantite_actuelle"],
+                    stock_min=data["stock_min"],
+                    stock_max=data["stock_max"],
+                )
+            except services.ActionRefusee as exc:
+                form.add_error(None, exc.message)
+            else:
+                messages.success(request, "Article ajouté au stock.")
+                return redirect("asso_stock")
+
     items = list(_scope(Stock.objects.select_related("categorie"), request.user))
     for s in items:
         s.pourcent = min(100, round(100 * s.quantite_actuelle / s.stock_max)) if s.stock_max else 0
-    return render(request, "core/association/stock.html", {"items": items})
+    mouvements = _scope(
+        MouvementStock.objects.select_related("stock", "don", "auteur"),
+        request.user,
+        field="stock__association",
+    )[:15]
+    return render(request, "core/association/stock.html", {
+        "items": items,
+        "form": form,
+        "mouvements": mouvements,
+        "mouvement_types": MouvementStock.Type.choices,
+    })
+
+
+@role_required("association")
+@require_POST
+def asso_stock_mouvement(request, pk):
+    """Enregistre une entrée, sortie ou ajustement sur un article de stock."""
+    type_mvt = request.POST.get("type", "")
+    try:
+        quantite = int(request.POST.get("quantite", ""))
+        services.enregistrer_mouvement_stock(pk, type_mvt, quantite, request.user)
+    except ValueError:
+        messages.error(request, "Quantité invalide.")
+    except (services.Introuvable, services.ActionRefusee) as exc:
+        messages.error(request, getattr(exc, "message", "Article introuvable."))
+    else:
+        messages.success(request, "Mouvement de stock enregistré.")
+    return redirect("asso_stock")
+
+
+@role_required("association")
+@require_POST
+def asso_stock_seuils(request, pk):
+    """Met à jour les seuils minimum et maximum d'un article de stock."""
+    try:
+        stock_min = int(request.POST.get("stock_min", ""))
+        stock_max = int(request.POST.get("stock_max", ""))
+        services.modifier_seuils_stock(pk, request.user, stock_min=stock_min, stock_max=stock_max)
+    except ValueError:
+        messages.error(request, "Seuils invalides.")
+    except (services.Introuvable, services.ActionRefusee) as exc:
+        messages.error(request, getattr(exc, "message", "Article introuvable."))
+    else:
+        messages.success(request, "Seuils de stock mis à jour.")
+    return redirect("asso_stock")
 
 
 @role_required("association")

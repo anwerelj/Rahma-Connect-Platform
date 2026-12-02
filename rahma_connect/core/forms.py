@@ -225,3 +225,27 @@ class ReinitialisationMotDePasseForm(StyledForm):
         elif data.get("nouveau_mot_de_passe"):
             _valider_mot_de_passe(self, "nouveau_mot_de_passe", data["nouveau_mot_de_passe"], self._user)
         return data
+
+
+class StockForm(StyledForm):
+    """Formulaire pour créer un article dans le stock associatif."""
+    nom = forms.CharField(label="Ressource / article", max_length=80)
+    categorie = category_field("Catégorie")
+    quantite_actuelle = forms.IntegerField(label="Quantité initiale", min_value=0, initial=0)
+    stock_min = forms.IntegerField(label="Seuil minimum (alerte)", min_value=0, initial=5)
+    stock_max = forms.IntegerField(label="Capacité maximale (0 = illimité)", min_value=0, initial=100)
+
+
+class CategoryForm(StyledForm):
+    """Formulaire pour ajouter une catégorie de ressources."""
+    nom = forms.CharField(label="Nom de la catégorie", max_length=80)
+    description = forms.CharField(label="Description (facultatif)", max_length=200, required=False)
+
+
+class SignalementForm(StyledForm):
+    """Formulaire de signalement d'un problème."""
+    motif = forms.CharField(label="Motif du signalement", max_length=120)
+    description = forms.CharField(
+        label="Détails (facultatif)", required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

@@ -128,6 +128,17 @@ def changer_statut_don(don_id, code, acteur):
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
         raise PermissionRefusee("Ce don ne vous appartient pas.")
     changer_statut(don, code, acteur)
+    if code in (Don.Statut.RECU, Don.Statut.DISTRIBUE):
+        from ..models import MouvementStock, Reservation
+        from .associations import synchroniser_stock_don
+
+        res = (
+            Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
+            .select_related("association").first()
+        )
+        association = res.association if res else (acteur if acteur.role == R.ASSOCIATION else None)
+        mvt_type = MouvementStock.Type.ENTREE if code == Don.Statut.RECU else MouvementStock.Type.SORTIE
+        synchroniser_stock_don(don, mvt_type, association, acteur)
     if code == Don.Statut.DISTRIBUE:
         # Remise directe au bénéficiaire : la demande liée passe en livraison.
         demande = demande_liee_au_don(don)

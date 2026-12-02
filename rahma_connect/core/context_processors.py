@@ -33,6 +33,7 @@ MENUS = {
         ("Utilisateurs", "admin_utilisateurs"),
         ("Associations", "admin_associations"),
         ("Catégories", "admin_categories"),
+        ("Signalements", "admin_signalements"),
         ("Mon profil", "profil"),
     ],
 }

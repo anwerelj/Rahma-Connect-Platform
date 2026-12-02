@@ -35,6 +35,7 @@
     {% if role == "association" or role == "admin" %}{% if req.statut == "VALIDE" and not reservation %}
       <a class="btn btn-primary" href="{% url 'asso_demande_dons' req.id %}">Trouver un don</a>
     {% endif %}{% endif %}
+    <a class="btn btn-ghost btn-sm" href="{% url 'signalement_nouveau' %}?demande={{ req.id }}">Signaler un problème</a>
   </div>
 </div>
 

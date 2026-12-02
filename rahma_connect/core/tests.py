@@ -10,8 +10,9 @@ from rest_framework.test import APIClient
 
 from . import services
 from .models import (
-    Besoin, Categorie, DemandeAide, Don, HistoriqueStatut, Mission, Notification,
-    ProfilAssociation, ProfilBeneficiaire, Reservation, Utilisateur,
+    Besoin, Categorie, DemandeAide, Don, HistoriqueStatut, Mission, MouvementStock,
+    Notification, ProfilAssociation, ProfilBeneficiaire, Reservation, Signalement,
+    Stock, Utilisateur,
 )
 
 PASSWORD = "Test-Pass-2026"
@@ -1304,4 +1305,142 @@ class ApiHelpRequestTests(BaseTestCase):
         self.set_pending(self.association)
         self.as_user(self.association)
         self.assertEqual(self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"}).data["count"], 0)
+
+
+class StockQrAndAdminTests(BaseTestCase):
+    def test_stock_crud_movements_and_low_stock_priority_escalation(self):
+        self.client.force_login(self.association)
+        besoin = services.creer_besoin(
+            self.association, categorie=self.category, description="Pâtes et riz",
+            quantite=20, priorite="MOYENNE", localisation="Tunis",
+        )
+
+        # Création d'un article de stock
+        response = self.client.post(reverse("asso_stock"), {
+            "nom": "Packs alimentaires",
+            "categorie": self.category.pk,
+            "quantite_actuelle": 10,
+            "stock_min": 5,
+            "stock_max": 50,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock = Stock.objects.get(association=self.association, nom="Packs alimentaires")
+        self.assertEqual(MouvementStock.objects.filter(stock=stock, type="ENTREE", quantite=10).count(), 1)
+
+        # Sortie passant sous le seuil -> alerte + hausse priorité du besoin
+        response = self.client.post(reverse("asso_stock_mouvement", args=[stock.pk]), {
+            "type": "SORTIE",
+            "quantite": 7,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock.refresh_from_db()
+        besoin.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 3)
+        self.assertTrue(stock.est_faible)
+        self.assertEqual(besoin.priorite, "ELEVEE")
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.association, titre__startswith="Stock faible",
+        ).exists())
+
+        # Sortie supérieure au stock -> refusée
+        response = self.client.post(reverse("asso_stock_mouvement", args=[stock.pk]), {
+            "type": "SORTIE",
+            "quantite": 10,
+        })
+        self.assertRedirects(response, reverse("asso_stock"))
+        stock.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 3)
+
+        # Mise à jour des seuils
+        self.client.post(reverse("asso_stock_seuils", args=[stock.pk]), {
+            "stock_min": 2,
+            "stock_max": 40,
+        })
+        stock.refresh_from_db()
+        self.assertFalse(stock.est_faible)
+
+    def test_donation_receipt_and_distribution_sync_stock(self):
+        don = self.create_donation(status="DISPONIBLE")
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+        stock = Stock.objects.get(association=self.association, categorie=self.category)
+        self.assertEqual(stock.quantite_actuelle, don.quantite)
+        self.assertTrue(MouvementStock.objects.filter(stock=stock, don=don, type="ENTREE").exists())
+
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+        stock.refresh_from_db()
+        self.assertEqual(stock.quantite_actuelle, 0)
+        self.assertTrue(MouvementStock.objects.filter(stock=stock, don=don, type="SORTIE").exists())
+
+    def test_donation_qr_code_and_permissions(self):
+        don = self.create_donation()
+        self.client.force_login(self.donor)
+        res = self.client.get(reverse("don_qr", args=[don.pk]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Content-Type"], "image/svg+xml")
+        self.assertIn(b"<svg", res.content)
+
+        # Un autre donateur ne peut pas voir le QR d'un don qui ne lui appartient pas
+        other_donor = self.create_user("donateur", "other.donor@example.com")
+        self.client.force_login(other_donor)
+        self.assertEqual(self.client.get(reverse("don_qr", args=[don.pk])).status_code, 404)
+
+    def test_admin_user_block_categories_and_signalements(self):
+        admin = Utilisateur.objects.create_superuser("superadmin@example.com", PASSWORD, nom="Super Admin")
+        self.client.force_login(admin)
+
+        # Bloquer et débloquer le donateur
+        self.client.post(reverse("admin_toggle_utilisateur", args=[self.donor.pk]))
+        self.donor.refresh_from_db()
+        self.assertFalse(self.donor.is_active)
+
+        # Un utilisateur bloqué ne peut plus se connecter
+        self.client.logout()
+        login_res = self.client.post(reverse("login"), {
+            "email": self.donor.email,
+            "mot_de_passe": PASSWORD,
+        })
+        self.assertEqual(login_res.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Débloquer
+        self.client.force_login(admin)
+        self.client.post(reverse("admin_toggle_utilisateur", args=[self.donor.pk]))
+        self.donor.refresh_from_db()
+        self.assertTrue(self.donor.is_active)
+
+        # Création et désactivation d'une catégorie
+        self.client.post(reverse("admin_categories"), {
+            "nom": "Informatique",
+            "description": "Ordinateurs et écrans",
+        })
+        cat = Categorie.objects.get(nom="Informatique")
+        self.client.post(reverse("admin_toggle_categorie", args=[cat.pk]))
+        cat.refresh_from_db()
+        self.assertFalse(cat.active)
+
+        # Signalement créé par un bénéficiaire et traité par l'admin
+        req = self.create_request("EN_ATTENTE")
+        self.client.force_login(self.beneficiary)
+        sig_res = self.client.post(reverse("signalement_nouveau"), {
+            "demande": req.pk,
+            "motif": "Retard de contact",
+            "description": "Aucun retour depuis 3 jours.",
+        })
+        self.assertRedirects(sig_res, reverse("demande_detail", args=[req.pk]))
+        sig = Signalement.objects.get(auteur=self.beneficiary, demande=req)
+        self.assertTrue(Notification.objects.filter(destinataire=admin, titre="Nouveau signalement").exists())
+
+        self.client.force_login(admin)
+        self.client.post(reverse("admin_traiter_signalement", args=[sig.pk]), {"statut": "TRAITE"})
+        sig.refresh_from_db()
+        self.assertEqual(sig.statut, "TRAITE")
+        self.assertEqual(sig.traite_par, admin)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.beneficiary, titre="Signalement traité",
+        ).exists())
+
 

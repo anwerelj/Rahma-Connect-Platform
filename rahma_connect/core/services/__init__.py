@@ -17,7 +17,21 @@ from .accounts import (
     reinitialiser_mot_de_passe,
     utilisateur_du_lien,
 )
-from .associations import creer_besoin, verifier_association
+from .admin import (
+    basculer_categorie,
+    basculer_statut_utilisateur,
+    creer_categorie,
+    creer_signalement,
+    traiter_signalement,
+)
+from .associations import (
+    creer_besoin,
+    creer_stock,
+    enregistrer_mouvement_stock,
+    modifier_seuils_stock,
+    synchroniser_stock_don,
+    verifier_association,
+)
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
     changer_statut_don,
@@ -53,7 +67,10 @@ __all__ = [
     "ROLES_INSCRIPTION", "assurer_profil", "changer_mot_de_passe", "demander_reinitialisation",
     "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
     "reinitialiser_mot_de_passe", "utilisateur_du_lien",
-    "creer_besoin", "verifier_association",
+    "creer_besoin", "creer_stock", "enregistrer_mouvement_stock",
+    "modifier_seuils_stock", "synchroniser_stock_don", "verifier_association",
+    "basculer_categorie", "basculer_statut_utilisateur", "creer_categorie",
+    "creer_signalement", "traiter_signalement",
     "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
     "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
     "association_verifiee",

@@ -1,6 +1,6 @@
 """
 Vues pour le rôle ADMINISTRATEUR.
-Gestion des utilisateurs, associations et catégories.
+Gestion des utilisateurs, associations, catégories et signalements.
 """
 
 from django.contrib import messages
@@ -10,7 +10,8 @@ from django.views.decorators.http import require_POST
 
 from .. import services
 from ..decorators import role_required
-from ..models import Categorie, Utilisateur
+from ..forms import CategoryForm
+from ..models import Categorie, Signalement, Utilisateur
 
 
 @role_required("admin")
@@ -18,6 +19,22 @@ def admin_utilisateurs(request):
     """Liste de tous les utilisateurs."""
     users = Utilisateur.objects.order_by("nom")
     return render(request, "core/admin/utilisateurs.html", {"users": users})
+
+
+@role_required("admin")
+@require_POST
+def admin_toggle_utilisateur(request, pk):
+    """Bloque ou débloque un compte utilisateur."""
+    try:
+        cible = services.basculer_statut_utilisateur(pk, request.user)
+    except services.Introuvable:
+        raise Http404("Utilisateur introuvable")
+    except services.ActionRefusee as exc:
+        messages.error(request, exc.message)
+    else:
+        etat = "réactivé" if cible.is_active else "bloqué"
+        messages.success(request, f"Le compte de {cible.nom} a été {etat}.")
+    return redirect("admin_utilisateurs")
 
 
 @role_required("admin")
@@ -44,5 +61,64 @@ def admin_verifier_association(request, pk):
 
 @role_required("admin")
 def admin_categories(request):
-    """Liste de toutes les catégories de dons."""
-    return render(request, "core/admin/categories.html", {"categories": Categorie.objects.all()})
+    """Liste et création de catégories de dons."""
+    form = CategoryForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.creer_categorie(
+                request.user,
+                nom=form.cleaned_data["nom"],
+                description=form.cleaned_data["description"],
+            )
+        except services.ActionRefusee as exc:
+            form.add_error("nom", exc.message)
+        else:
+            messages.success(request, "Catégorie ajoutée.")
+            return redirect("admin_categories")
+    return render(request, "core/admin/categories.html", {
+        "categories": Categorie.objects.all(),
+        "form": form,
+    })
+
+
+@role_required("admin")
+@require_POST
+def admin_toggle_categorie(request, pk):
+    """Active ou désactive une catégorie."""
+    try:
+        cat = services.basculer_categorie(pk, request.user)
+    except services.Introuvable:
+        raise Http404("Catégorie introuvable")
+    else:
+        etat = "activée" if cat.active else "désactivée"
+        messages.success(request, f"La catégorie « {cat.nom} » a été {etat}.")
+    return redirect("admin_categories")
+
+
+@role_required("admin")
+def admin_signalements(request):
+    """Liste des signalements à traiter par l'administrateur."""
+    statut = request.GET.get("statut", "")
+    items = Signalement.objects.select_related("auteur", "don", "demande", "traite_par")
+    if statut in Signalement.Statut.values:
+        items = items.filter(statut=statut)
+    return render(request, "core/admin/signalements.html", {
+        "items": items,
+        "status_filter": statut,
+        "statuses": Signalement.Statut.choices,
+    })
+
+
+@role_required("admin")
+@require_POST
+def admin_traiter_signalement(request, pk):
+    """Fait avancer le statut d'un signalement."""
+    try:
+        services.traiter_signalement(pk, request.user, request.POST.get("statut", ""))
+    except services.Introuvable:
+        raise Http404("Signalement introuvable")
+    except services.ActionRefusee as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(request, "Signalement mis à jour.")
+    return redirect("admin_signalements")

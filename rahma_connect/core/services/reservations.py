@@ -153,7 +153,11 @@ def avancer_mission(mission_id, code, acteur):
     if code == Mission.Statut.RECUPERE and don.statut == Don.Statut.RESERVE:
         changer_statut(don, Don.Statut.COLLECTE, acteur, f"Mission #{mission.pk}")
     elif code == Mission.Statut.LIVRE and don.statut == Don.Statut.COLLECTE:
+        from ..models import MouvementStock
+        from .associations import synchroniser_stock_don
+
         changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
+        synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
         notifier(mission.association, "Don livré",
                  f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
     elif code == Mission.Statut.EN_LIVRAISON and mission.reservation_id:

@@ -58,6 +58,12 @@ NEED_STATUS = {
     "ANNULE": ("Annulé", "gray"),
 }
 
+REPORT_STATUS = {
+    "OUVERT": ("Ouvert", "red"),
+    "EN_COURS": ("En cours", "amber"),
+    "TRAITE": ("Traité", "green"),
+}
+
 # Table de correspondance pour les badges dans les templates
 STATUS_TABLES = {
     "donation": DONATION_STATUS,
@@ -65,6 +71,7 @@ STATUS_TABLES = {
     "delivery": DELIVERY_STATUS,
     "priority": PRIORITY,
     "need": NEED_STATUS,
+    "report": REPORT_STATUS,
 }
 
 # Étapes de progression pour chaque type
