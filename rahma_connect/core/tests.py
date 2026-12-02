@@ -1443,4 +1443,42 @@ class StockQrAndAdminTests(BaseTestCase):
             destinataire=self.beneficiary, titre="Signalement traité",
         ).exists())
 
+    def test_notifications_center_details_and_donation_lifecycle_notifications(self):
+        don = self.create_donation(status="DISPONIBLE")
+        res = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(res.pk, Reservation.Statut.CONFIRMEE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.COLLECTE, self.donor)
+        services.changer_statut_don(don.pk, Don.Statut.RECU, self.association)
+        services.changer_statut_don(don.pk, Don.Statut.DISTRIBUE, self.association)
+
+        donor_titles = set(Notification.objects.filter(destinataire=self.donor).values_list("titre", flat=True))
+        self.assertIn(f"Don reçu : {don.titre}", donor_titles)
+        self.assertIn(f"Don distribué : {don.titre}", donor_titles)
+        asso_titles = set(Notification.objects.filter(destinataire=self.association).values_list("titre", flat=True))
+        self.assertIn(f"Don remis : {don.titre}", asso_titles)
+
+        notif = Notification.objects.filter(destinataire=self.donor, titre=f"Don distribué : {don.titre}").first()
+        self.client.force_login(self.donor)
+
+        # Page complète des notifications + filtre non lues
+        list_res = self.client.get(reverse("notifications_list"))
+        self.assertContains(list_res, notif.titre)
+        unread_res = self.client.get(reverse("notifications_list") + "?filtre=non-lues")
+        self.assertContains(unread_res, notif.titre)
+
+        # Page détail enrichie avec les infos du don lié
+        detail_res = self.client.get(reverse("notification_detail", args=[notif.pk]))
+        self.assertContains(detail_res, "Don concerné")
+        self.assertContains(detail_res, don.ref)
+        self.assertContains(detail_res, "Voir les détails")
+
+        # Le endpoint JSON de statut expose detail_url, open_url et date_label
+        status_res = self.client.get(reverse("notifications_status"))
+        self.assertEqual(status_res.status_code, 200)
+        first = status_res.json()["notifications"][0]
+        self.assertIn("detail_url", first)
+        self.assertIn("open_url", first)
+        self.assertIn("date_label", first)
+
+
 

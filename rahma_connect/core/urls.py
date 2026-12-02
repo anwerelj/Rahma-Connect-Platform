@@ -4,7 +4,7 @@ from .views import (
     # Pages communes
     home, login_view, register_view, logout_view, dashboard, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
-    notifications_mark_all_read, notification_mark_read,
+    notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
     signalement_nouveau,
     # Donateur
@@ -37,6 +37,7 @@ urlpatterns = [
     path("tableau-de-bord/", dashboard, name="dashboard"),
     path("profil/", profil, name="profil"),
     path("action/", change_status, name="change_status"),
+    path("notifications/", notifications_list, name="notifications_list"),
     path("notifications/lire-toutes/", notifications_mark_all_read, name="notifications_mark_all_read"),
     path("notifications/<int:pk>/lue/", notification_mark_read, name="notification_mark_read"),
     path("notifications/<int:pk>/ouvrir/", notification_open, name="notification_open"),

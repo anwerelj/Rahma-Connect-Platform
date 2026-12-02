@@ -11,6 +11,7 @@ Toutes les fonctions qui modifient un statut :
 
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from ..models import Don, Utilisateur
@@ -18,7 +19,7 @@ from ._commun import _exiger_role, _verrouiller  # noqa: F401 (réexportés pour
 from .demandes import avancer_demande_liee, demande_liee_au_don
 from .errors import ActionRefusee, PermissionRefusee
 from .photos import preparer_photo
-from .tracking import changer_statut, enregistrer_historique
+from .tracking import changer_statut, enregistrer_historique, notifier
 
 R = Utilisateur.Role
 
@@ -128,17 +129,39 @@ def changer_statut_don(don_id, code, acteur):
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
         raise PermissionRefusee("Ce don ne vous appartient pas.")
     changer_statut(don, code, acteur)
-    if code in (Don.Statut.RECU, Don.Statut.DISTRIBUE):
-        from ..models import MouvementStock, Reservation
-        from .associations import synchroniser_stock_don
+    from ..models import MouvementStock, Reservation
+    from .associations import synchroniser_stock_don
 
-        res = (
-            Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
-            .select_related("association").first()
+    res = (
+        Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
+        .select_related("association").first()
+    )
+    association = res.association if res else (acteur if acteur.role == R.ASSOCIATION else None)
+    don_lien = reverse("don_detail", args=[don.pk])
+
+    if code == Don.Statut.COLLECTE and association is not None:
+        notifier(
+            association,
+            f"Don remis : {don.titre}",
+            f"Le donateur {don.donateur.nom} a confirmé la remise du don « {don.titre} » ({don.ref}).",
+            don_lien,
         )
-        association = res.association if res else (acteur if acteur.role == R.ASSOCIATION else None)
-        mvt_type = MouvementStock.Type.ENTREE if code == Don.Statut.RECU else MouvementStock.Type.SORTIE
-        synchroniser_stock_don(don, mvt_type, association, acteur)
+    elif code == Don.Statut.RECU:
+        synchroniser_stock_don(don, MouvementStock.Type.ENTREE, association, acteur)
+        notifier(
+            don.donateur,
+            f"Don reçu : {don.titre}",
+            f"L'association a confirmé la réception de votre don « {don.titre} » ({don.ref}).",
+            don_lien,
+        )
+    elif code == Don.Statut.DISTRIBUE:
+        synchroniser_stock_don(don, MouvementStock.Type.SORTIE, association, acteur)
+        notifier(
+            don.donateur,
+            f"Don distribué : {don.titre}",
+            f"Votre don « {don.titre} » ({don.quantite} unité(s), {don.ref}) a été distribué aux bénéficiaires.",
+            don_lien,
+        )
     if code == Don.Statut.DISTRIBUE:
         # Remise directe au bénéficiaire : la demande liée passe en livraison.
         demande = demande_liee_au_don(don)

@@ -152,6 +152,12 @@ def avancer_mission(mission_id, code, acteur):
     don = _verrouiller(Don, mission.don_id)
     if code == Mission.Statut.RECUPERE and don.statut == Don.Statut.RESERVE:
         changer_statut(don, Don.Statut.COLLECTE, acteur, f"Mission #{mission.pk}")
+        notifier(
+            don.donateur,
+            f"Don collecté : {don.titre}",
+            f"Le partenaire logistique a récupéré votre don « {don.titre} » ({don.ref}).",
+            reverse("don_detail", args=[don.pk]),
+        )
     elif code == Mission.Statut.LIVRE and don.statut == Don.Statut.COLLECTE:
         from ..models import MouvementStock
         from .associations import synchroniser_stock_don
@@ -160,6 +166,12 @@ def avancer_mission(mission_id, code, acteur):
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
         notifier(mission.association, "Don livré",
                  f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
+        notifier(
+            don.donateur,
+            f"Don livré : {don.titre}",
+            f"Votre don « {don.titre} » ({don.ref}) a bien été livré à l'association.",
+            reverse("don_detail", args=[don.pk]),
+        )
     elif code == Mission.Statut.EN_LIVRAISON and mission.reservation_id:
         demande_id = Reservation.objects.filter(pk=mission.reservation_id).values_list("demande_id", flat=True).first()
         avancer_demande_liee(demande_id, DemandeAide.Statut.EN_LIVRAISON, acteur, f"Mission #{mission.pk}")

@@ -3,11 +3,13 @@ Vues communes à tous les rôles.
 Pages publiques et actions partagées.
 """
 
+import re
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -148,10 +150,28 @@ def logout_view(request):
     return redirect("home")
 
 
+@login_required
+def notifications_list(request):
+    """Centre complet de notifications de l'utilisateur."""
+    only_unread = request.GET.get("filtre") == "non-lues"
+    items = request.user.notifications.all()
+    if only_unread:
+        items = items.filter(lue=False)
+    return render(request, "core/common/notifications.html", {
+        "items": items,
+        "only_unread": only_unread,
+        "unread_count": request.user.notifications.filter(lue=False).count(),
+    })
+
+
 @require_POST
 @login_required
 def notifications_mark_all_read(request):
     updated = request.user.notifications.filter(lue=False).update(lue=True)
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+        messages.success(request, "Toutes les notifications ont été marquées comme lues.")
+        return redirect(target)
     return JsonResponse({"updated": updated})
 
 
@@ -166,6 +186,25 @@ def notification_mark_read(request, pk):
     return JsonResponse({"ok": True})
 
 
+def _notification_context(user, lien):
+    """Extrait les détails de l'objet lié (don, demande ou mission) si accessible."""
+    if not lien:
+        return {}
+    m_don = re.match(r"^/dons/(\d+)/$", lien)
+    if m_don:
+        don = services.dons_visibles(user).filter(pk=int(m_don.group(1))).select_related("categorie", "donateur").first()
+        return {"linked_don": don} if don else {}
+    m_demande = re.match(r"^/demandes/(\d+)/$", lien)
+    if m_demande:
+        demande = services.demandes_visibles(user).filter(pk=int(m_demande.group(1))).select_related("categorie", "beneficiaire").first()
+        return {"linked_demande": demande} if demande else {}
+    m_mission = re.match(r"^/livraisons/(\d+)/$", lien)
+    if m_mission and user.role in (Utilisateur.Role.LOGISTIQUE, Utilisateur.Role.ADMIN):
+        mission = Mission.objects.filter(pk=int(m_mission.group(1))).select_related("don").first()
+        return {"linked_mission": mission} if mission else {}
+    return {}
+
+
 @login_required
 def notification_detail(request, pk):
     notification = Notification.objects.filter(pk=pk, destinataire=request.user).first()
@@ -174,9 +213,9 @@ def notification_detail(request, pk):
     if not notification.lue:
         notification.lue = True
         notification.save(update_fields=["lue"])
-    return render(request, "core/common/notification_detail.html", {
-        "notification": notification,
-    })
+    ctx = {"notification": notification}
+    ctx.update(_notification_context(request.user, notification.lien))
+    return render(request, "core/common/notification_detail.html", ctx)
 
 
 @login_required
@@ -207,8 +246,11 @@ def notifications_status(request):
                 "titre": notification.titre,
                 "message": notification.message,
                 "lien": notification.lien,
+                "open_url": reverse("notification_open", args=[notification.pk]),
+                "detail_url": reverse("notification_detail", args=[notification.pk]),
                 "lue": notification.lue,
                 "date": notification.date.isoformat(),
+                "date_label": timezone.localtime(notification.date).strftime("%d/%m/%Y %H:%M"),
             }
             for notification in notifications
         ],
