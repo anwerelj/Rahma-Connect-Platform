@@ -37,7 +37,7 @@ def _avec_historique(serializer_class, obj):
 
 def _reservations_visibles(user):
     """Donateur : réservations faites sur ses dons ; association : les siennes ; admin : toutes."""
-    qs = Reservation.objects.select_related("don", "don__donateur", "association", "demande")
+    qs = Reservation.objects.select_related("don", "don__donateur", "association", "demande", "besoin")
     if user.is_admin:
         return qs
     if user.role == R.DONATEUR:

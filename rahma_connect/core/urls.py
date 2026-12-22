@@ -13,6 +13,7 @@ from .views import (
     mes_demandes, demande_nouvelle, demande_modifier, demande_detail,
     # Association
     donations_list, asso_demandes, asso_demande_dons, asso_besoins, asso_besoin_nouveau,
+    asso_besoin_detail, asso_besoin_modifier, asso_besoin_dons,
     asso_stock, asso_stock_mouvement, asso_stock_seuils, asso_distribution,
     # Logistique
     missions, mission_detail,
@@ -68,6 +69,9 @@ urlpatterns = [
     path("association/demandes/<int:pk>/trouver-un-don/", asso_demande_dons, name="asso_demande_dons"),
     path("association/besoins/", asso_besoins, name="asso_besoins"),
     path("association/besoins/nouveau/", asso_besoin_nouveau, name="asso_besoin_nouveau"),
+    path("association/besoins/<int:pk>/", asso_besoin_detail, name="asso_besoin_detail"),
+    path("association/besoins/<int:pk>/modifier/", asso_besoin_modifier, name="asso_besoin_modifier"),
+    path("association/besoins/<int:pk>/trouver-un-don/", asso_besoin_dons, name="asso_besoin_dons"),
     path("association/stock/", asso_stock, name="asso_stock"),
     path("association/stock/<int:pk>/mouvement/", asso_stock_mouvement, name="asso_stock_mouvement"),
     path("association/stock/<int:pk>/seuils/", asso_stock_seuils, name="asso_stock_seuils"),

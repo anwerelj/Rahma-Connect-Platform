@@ -11,6 +11,11 @@
   --purple-100: #ebe1f6; --purple-700: #6a3fa0;
   --red-100: #fbdcd9;   --red-700: #b3261e;
   --gray-100: #ececea;  --gray-700: #5c635f;
+  --amber-700: #8a5a06;
+  /* Fonds pleins sous un texte blanc, et texte sur fond ambre : identiques dans les deux thèmes. */
+  --green-solid: #0f5b4a; --red-solid: #b3261e; --on-amber: #0b3d32;
+  /* Survol des boutons */
+  --primary-hover: #0b3d32; --soft-hover: #cbe8dd; --danger-hover: #f6c7c3;
   --bg: #f6f3ec;
   --surface: #ffffff;
   --ink: #1c2b27;
@@ -43,6 +48,13 @@
 
   /* Les textes foncés sur fonds pastel deviennent clairs en dark mode. */
   --green-900: #9fd8c0;
+  --green-700: #6fcbaa;
+  --amber-700: #f0bd6a;
+  --blue-700: #8fbcf2;
+  --purple-700: #c6a6ee;
+  --red-700: #f59b94;
+  --gray-700: #b3bfba;
+  --primary-hover: #17755f; --soft-hover: #21513e; --danger-hover: #46201d;
 }
 
 body, .topbar, .pubbar, .sidebar, .card, .stat, .input {
@@ -101,7 +113,7 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 .who { display: flex; gap: .7rem; align-items: center; background: rgba(255,255,255,.07); padding: .7rem; border-radius: 12px; }
 .who small { display: block; color: #a9cfc2; }
 .avatar {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--amber-500); color: var(--green-900);
+  width: 40px; height: 40px; border-radius: 50%; background: var(--amber-500); color: var(--on-amber);
   display: grid; place-items: center; font-weight: 700; flex-shrink: 0;
 }
 .avatar.big { width: 84px; height: 84px; font-size: 2rem; }
@@ -110,7 +122,7 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
   display: flex; align-items: center; gap: .7rem; color: #cfe6dd; padding: .6rem .7rem; border-radius: 10px;
 }
 .sidebar nav a:hover { background: rgba(255,255,255,.08); text-decoration: none; }
-.sidebar nav a.active { background: var(--green-500); color: #fff; font-weight: 600; }
+.sidebar nav a.active { background: #1b7d65; color: #fff; font-weight: 600; }
 .nav-title { margin: .9rem .7rem .3rem; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #8fbcad; }
 .logout { color: #cfe6dd; padding: .6rem .7rem; border-radius: 10px; }
 .logout:hover { background: rgba(255,255,255,.08); text-decoration: none; }
@@ -144,14 +156,14 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 }
 .btn:hover { text-decoration: none; }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background: var(--green-700); color: #fff; }
-.btn-primary:hover { background: var(--green-900); }
+.btn-primary { background: var(--green-solid); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
 .btn-soft { background: var(--green-100); color: var(--green-900); }
-.btn-soft:hover { background: #cbe8dd; }
+.btn-soft:hover { background: var(--soft-hover); }
 .btn-ghost { background: transparent; border-color: var(--line); color: var(--ink); }
 .btn-ghost:hover { background: var(--gray-100); }
 .btn-danger { background: var(--red-100); color: var(--red-700); }
-.btn-danger:hover { background: #f6c7c3; }
+.btn-danger:hover { background: var(--danger-hover); }
 .btn-sm { padding: .35rem .75rem; font-size: .85rem; }
 .btn-block { width: 100%; margin-top: .4rem; }
 .inline-form { display: inline; margin: 0; }
@@ -178,7 +190,7 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 /* badges / tags / chips */
 .badge { display: inline-block; font-size: .78rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; white-space: nowrap; }
 .badge-green { background: var(--green-100); color: var(--green-700); }
-.badge-amber { background: var(--amber-100); color: #8a5a06; }
+.badge-amber { background: var(--amber-100); color: var(--amber-700); }
 .badge-blue { background: var(--blue-100); color: var(--blue-700); }
 .badge-purple { background: var(--purple-100); color: var(--purple-700); }
 .badge-red { background: var(--red-100); color: var(--red-700); }
@@ -186,7 +198,7 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 .tag { display: inline-block; font-size: .78rem; background: var(--gray-100); color: var(--gray-700); padding: .15rem .6rem; border-radius: 8px; white-space: nowrap; }
 .chips { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .chip { padding: .3rem .85rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: .85rem; }
-.chip.on { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+.chip.on { background: var(--green-solid); border-color: var(--green-solid); color: #fff; }
 .chip:hover { text-decoration: none; }
 .weights { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
 
@@ -244,7 +256,7 @@ textarea.input { resize: vertical; }
 .hero { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: center; padding: 1.5rem 0 2rem; }
 .hero h1 { font-size: clamp(1.9rem, 4vw, 2.9rem); color: var(--green-900); margin-bottom: .6em; }
 .hero p { font-size: 1.05rem; color: var(--muted); }
-.eyebrow { display: inline-block; background: var(--amber-100); color: #8a5a06; font-weight: 600; font-size: .8rem; padding: .25rem .8rem; border-radius: 999px; margin-bottom: 1rem; }
+.eyebrow { display: inline-block; background: var(--amber-100); color: var(--amber-700); font-weight: 600; font-size: .8rem; padding: .25rem .8rem; border-radius: 999px; margin-bottom: 1rem; }
 .hero-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.2rem; }
 .hero-card { margin: 0; background: linear-gradient(160deg, var(--surface), var(--green-100)); }
 .section { margin-top: 2.2rem; }
@@ -265,7 +277,7 @@ textarea.input { resize: vertical; }
 .step .lbl { display: block; font-size: .78rem; margin-top: .35rem; color: var(--muted); }
 .step.done .dot { background: var(--green-500); color: #fff; }
 .step.done::before, .step.current::before { background: var(--green-500); }
-.step.current .dot { background: var(--amber-500); color: var(--green-900); box-shadow: 0 0 0 5px var(--amber-100); }
+.step.current .dot { background: var(--amber-500); color: var(--on-amber); box-shadow: 0 0 0 5px var(--amber-100); }
 .step.current .lbl { color: var(--ink); font-weight: 700; }
 
 /* timeline */
@@ -333,7 +345,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 /* Le badge rouge avec le compteur */
 .notif-badge {
   position: absolute; top: -6px; inset-inline-end: -6px;
-  background: var(--red-700); color: #fff;
+  background: var(--red-solid); color: #fff;
   font-size: .65rem; font-weight: 700; line-height: 1;
   min-width: 16px; height: 16px; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -502,7 +514,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: var(--green-700);
+  background: var(--green-solid);
   color: #fff;
   font-size: 1.05rem;
   font-weight: 800;
@@ -609,6 +621,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .home-section { padding: 3.5rem 0 3rem; scroll-margin-top: 90px; }
 .section-intro { max-width: 650px; margin: 0 auto 1.8rem; text-align: center; }
 .section-kicker { display: inline-block; margin-bottom: .55rem; color: var(--green-500); font-size: .72rem; font-weight: 800; letter-spacing: .14em; }
+[data-theme="dark"] .section-kicker { color: var(--green-700); }
 .section-intro h2, .home-contact h2 { font-size: clamp(1.7rem, 3vw, 2.35rem); letter-spacing: -.025em; }
 .section-intro p { max-width: 600px; margin: .65rem auto 0; color: var(--muted); line-height: 1.7; }
 .home-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -633,7 +646,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .home-contact h2 { max-width: 600px; margin-bottom: .5rem; }
 .home-contact p { max-width: 590px; margin: 0; color: rgba(255,255,255,.78); }
 .home-contact .hero-actions { flex: 0 0 auto; align-items: center; }
-.btn-light { background: #fff; color: var(--green-900); }
+.btn-light { background: #fff; color: var(--on-amber); }
 .btn-light:hover { background: #eaf5ef; text-decoration: none; }
 .contact-login { color: #fff; font-size: .86rem; white-space: nowrap; }
 .contact-login:hover { color: #f3c574; }

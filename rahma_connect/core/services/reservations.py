@@ -4,8 +4,9 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import DemandeAide, Don, Mission, Reservation, Utilisateur
+from ..models import Besoin, DemandeAide, Don, Mission, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
+from .besoins import actualiser_besoin_du_don, verifier_besoin_pour_reservation
 from .demandes import avancer_demande_liee, verifier_demande_pour_reservation
 from .errors import ActionRefusee, PermissionRefusee
 from .geo import distance_entre
@@ -23,12 +24,17 @@ def reserver_don(don_id, association, demande=None, besoin=None):
     """L'association réserve un don disponible ; le donateur doit confirmer.
 
     `demande` (objet ou id) : demande d'aide validée que ce don doit couvrir (BF3).
+    `besoin` (objet ou id) : besoin actif de l'association auquel ce don répond (BF4).
     """
     _exiger_association_verifiee(association, "réserver des dons")
     if demande is not None:
         demande = _verrouiller(DemandeAide, getattr(demande, "pk", demande))
         verifier_demande_pour_reservation(demande, association)
+    if besoin is not None:
+        besoin = _verrouiller(Besoin, getattr(besoin, "pk", besoin))
     don = _verrouiller(Don, don_id)
+    if besoin is not None:
+        verifier_besoin_pour_reservation(besoin, don, association)
     if don.statut != Don.Statut.DISPONIBLE:
         raise ActionRefusee("Ce don n'est plus disponible.")
     if don.est_expire:
@@ -164,6 +170,7 @@ def avancer_mission(mission_id, code, acteur):
 
         changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
+        actualiser_besoin_du_don(don)
         notifier(mission.association, "Don livré",
                  f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
         notifier(

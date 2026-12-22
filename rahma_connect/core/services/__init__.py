@@ -25,12 +25,19 @@ from .admin import (
     traiter_signalement,
 )
 from .associations import (
-    creer_besoin,
     creer_stock,
     enregistrer_mouvement_stock,
     modifier_seuils_stock,
     synchroniser_stock_don,
     verifier_association,
+)
+from .besoins import (
+    CHAMPS_BESOIN_MODIFIABLES,
+    besoins_visibles,
+    changer_statut_besoin,
+    creer_besoin,
+    dons_pour_besoin,
+    modifier_besoin,
 )
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
@@ -77,7 +84,8 @@ __all__ = [
     "ROLES_INSCRIPTION", "assurer_profil", "changer_mot_de_passe", "demander_reinitialisation",
     "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
     "reinitialiser_mot_de_passe", "utilisateur_du_lien",
-    "creer_besoin", "creer_stock", "enregistrer_mouvement_stock",
+    "CHAMPS_BESOIN_MODIFIABLES", "besoins_visibles", "changer_statut_besoin", "creer_besoin",
+    "dons_pour_besoin", "modifier_besoin", "creer_stock", "enregistrer_mouvement_stock",
     "modifier_seuils_stock", "synchroniser_stock_don", "verifier_association",
     "basculer_categorie", "basculer_statut_utilisateur", "creer_categorie",
     "creer_signalement", "traiter_signalement",

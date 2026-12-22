@@ -1,4 +1,4 @@
-"""Besoins et stock des associations (BF4, BF5)."""
+"""Stock et vérification des associations (BF5, BF8). Les besoins (BF4) sont dans services/besoins.py."""
 
 from django.db import IntegrityError, transaction
 from django.urls import reverse
@@ -8,14 +8,6 @@ from ..models import Besoin, MouvementStock, Priorite, ProfilAssociation, Stock,
 from ._commun import _exiger_role, _verrouiller
 from .errors import ActionRefusee, PermissionRefusee
 from .tracking import notifier
-
-
-def creer_besoin(association, *, categorie, description, quantite, priorite, localisation, demande=None):
-    _exiger_role(association, Utilisateur.Role.ASSOCIATION)
-    return Besoin.objects.create(
-        association=association, categorie=categorie, description=description,
-        quantite=quantite, priorite=priorite, localisation=localisation, demande=demande,
-    )
 
 
 def _verifier_seuil_stock(stock):
