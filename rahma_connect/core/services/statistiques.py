@@ -10,6 +10,8 @@ Format commun :
     graphique  : {"cle", "titre", "type": "barres" | "colonnes", "items": [{"label", "value", "pct", "alerte"}]}
 """
 
+from datetime import datetime
+
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
@@ -77,7 +79,7 @@ def _par_mois(dates, nombre=6):
 
 def _depuis(nombre=6):
     annee, mois = _derniers_mois(nombre)[0]
-    return timezone.make_aware(timezone.datetime(annee, mois, 1))
+    return timezone.make_aware(datetime(annee, mois, 1))
 
 
 # ---------------------------------------------------------------------------
