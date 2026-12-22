@@ -21,6 +21,7 @@ from django.conf import settings
 from django.db.models import Count, Min, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ..models import DemandeAide
 from .statistiques import MOIS_COURTS, _depuis, _derniers_mois, _graphique
@@ -145,12 +146,12 @@ def prevoir_besoins():
         {"label": MOIS_COURTS[m - 1], "value": sum(comptes[i] for comptes, _ in donnees.values())}
         for i, (_, m) in enumerate(mois)
     ]
-    items[-1]["label"] += " (en cours)"
-    items.append({"label": f"{MOIS_COURTS[mois_p - 1]} (prévu)", "prevision": True,
+    items[-1]["label"] = _("%(mois)s (en cours)") % {"mois": items[-1]["label"]}
+    items.append({"label": _("%(mois)s (prévu)") % {"mois": MOIS_COURTS[mois_p - 1]}, "prevision": True,
                   "value": sum(c["prevu"] for c in resultat["categories"])})
     resultat.update(
         disponible=True,
         erreur_moyenne=round(fmean(toutes_erreurs), 1) if toutes_erreurs else None,
-        graphique=_graphique("previsions", "Demandes d'aide par mois", items, type_="colonnes"),
+        graphique=_graphique("previsions", _("Demandes d'aide par mois"), items, type_="colonnes"),
     )
     return resultat

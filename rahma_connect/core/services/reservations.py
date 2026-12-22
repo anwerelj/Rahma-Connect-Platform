@@ -3,6 +3,8 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Besoin, DemandeAide, Don, Mission, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
@@ -26,7 +28,7 @@ def reserver_don(don_id, association, demande=None, besoin=None):
     `demande` (objet ou id) : demande d'aide validée que ce don doit couvrir (BF3).
     `besoin` (objet ou id) : besoin actif de l'association auquel ce don répond (BF4).
     """
-    _exiger_association_verifiee(association, "réserver des dons")
+    _exiger_association_verifiee(association, _("réserver des dons"))
     if demande is not None:
         demande = _verrouiller(DemandeAide, getattr(demande, "pk", demande))
         verifier_demande_pour_reservation(demande, association)
@@ -36,23 +38,24 @@ def reserver_don(don_id, association, demande=None, besoin=None):
     if besoin is not None:
         verifier_besoin_pour_reservation(besoin, don, association)
     if don.statut != Don.Statut.DISPONIBLE:
-        raise ActionRefusee("Ce don n'est plus disponible.")
+        raise ActionRefusee(_("Ce don n'est plus disponible."))
     if don.est_expire:
-        raise ActionRefusee("La date limite de ce don est dépassée.")
+        raise ActionRefusee(_("La date limite de ce don est dépassée."))
     try:
         with transaction.atomic():
             reservation = Reservation.objects.create(
                 don=don, association=association, demande=demande, besoin=besoin, quantite=don.quantite,
             )
     except IntegrityError:
-        raise ActionRefusee("Ce don est déjà réservé par une autre association.")
+        raise ActionRefusee(_("Ce don est déjà réservé par une autre association."))
     enregistrer_historique(reservation, "", reservation.statut, association)
     changer_statut(don, Don.Statut.RESERVE, association, f"Réservation #{reservation.pk}")
     notifier(
-        don.donateur, f"Don réservé : {don.titre}",
-        f"L'association « {association.nom} » a réservé votre don « {don.titre} » "
-        f"({reservation.quantite} unité(s)). Connectez-vous pour accepter ou refuser la réservation.",
+        don.donateur, gettext_lazy("Don réservé : %(don)s"),
+        gettext_lazy("L'association « %(nom)s » a réservé votre don « %(don)s » (%(quantite)s unité(s)). "
+                     "Connectez-vous pour accepter ou refuser la réservation."),
         reverse("reservations"), email=True,
+        nom=association.nom, don=don.titre, quantite=reservation.quantite,
     )
     return reservation
 
@@ -66,9 +69,9 @@ def repondre_reservation(reservation_id, code, acteur):
     reservation = _verrouiller(Reservation, reservation_id)
     don = _verrouiller(Don, reservation.don_id)
     if reservation.statut != Reservation.Statut.EN_ATTENTE or don.statut != Don.Statut.RESERVE:
-        raise ActionRefusee("Cette réservation a déjà reçu une réponse.")
+        raise ActionRefusee(_("Cette réservation a déjà reçu une réponse."))
     if not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
 
     reservation.date_reponse = timezone.now()
     changer_statut(reservation, code, acteur, champs=("date_reponse",))
@@ -79,11 +82,15 @@ def repondre_reservation(reservation_id, code, acteur):
         avancer_demande_liee(reservation.demande_id, DemandeAide.Statut.DON_TROUVE, acteur,
                              f"Réservation #{reservation.pk} acceptée")
 
-    verbe = "acceptée" if code == Reservation.Statut.CONFIRMEE else "refusée"
+    if code == Reservation.Statut.CONFIRMEE:
+        titre = gettext_lazy("Réservation acceptée")
+        message = gettext_lazy("Le donateur a accepté votre réservation pour le don « %(don)s ».")
+    else:
+        titre = gettext_lazy("Réservation refusée")
+        message = gettext_lazy("Le donateur a refusé votre réservation pour le don « %(don)s ».")
     notifier(
-        reservation.association, f"Réservation {verbe}",
-        f"Le donateur a {verbe} votre réservation pour le don « {don.titre} ».",
-        reverse("asso_distribution"), email=True,
+        reservation.association, titre, message,
+        reverse("asso_distribution"), email=True, don=don.titre,
     )
     return reservation
 
@@ -102,11 +109,11 @@ def creer_mission(don_id, acteur):
         .select_related("association").first()
     )
     if don.statut != Don.Statut.RESERVE or reservation is None:
-        raise ActionRefusee("La réservation de ce don n'est pas encore confirmée.")
+        raise ActionRefusee(_("La réservation de ce don n'est pas encore confirmée."))
     if not acteur.is_admin and reservation.association_id != acteur.id:
-        raise PermissionRefusee("Ce don est réservé par une autre association.")
+        raise PermissionRefusee(_("Ce don est réservé par une autre association."))
     if don.missions.exists():
-        raise ActionRefusee("Une mission existe déjà pour ce don.")
+        raise ActionRefusee(_("Une mission existe déjà pour ce don."))
 
     association = reservation.association
     mission = Mission.objects.create(
@@ -119,19 +126,20 @@ def creer_mission(don_id, acteur):
     )
     enregistrer_historique(mission, "", mission.statut, acteur)
     for livreur in Utilisateur.objects.filter(role=R.LOGISTIQUE, is_active=True):
-        notifier(livreur, "Nouvelle mission disponible",
-                 f"Collecte : {mission.point_collecte} → Livraison : {mission.point_livraison}.",
-                 reverse("mission_detail", args=[mission.pk]))
+        notifier(livreur, gettext_lazy("Nouvelle mission disponible"),
+                 gettext_lazy("Collecte : %(collecte)s → Livraison : %(livraison)s."),
+                 reverse("mission_detail", args=[mission.pk]),
+                 collecte=mission.point_collecte, livraison=mission.point_livraison)
     return mission
 
 
 # Étape suivante d'une mission : (code, libellé du bouton)
 ETAPE_SUIVANTE = {
-    "CREE": ("ACCEPTE", "Accepter la mission"),
-    "ACCEPTE": ("EN_ROUTE", "Je pars vers le point de collecte"),
-    "EN_ROUTE": ("RECUPERE", "Confirmer la récupération du don"),
-    "RECUPERE": ("EN_LIVRAISON", "Démarrer la livraison"),
-    "EN_LIVRAISON": ("LIVRE", "Confirmer la livraison"),
+    "CREE": ("ACCEPTE", gettext_lazy("Accepter la mission")),
+    "ACCEPTE": ("EN_ROUTE", gettext_lazy("Je pars vers le point de collecte")),
+    "EN_ROUTE": ("RECUPERE", gettext_lazy("Confirmer la récupération du don")),
+    "RECUPERE": ("EN_LIVRAISON", gettext_lazy("Démarrer la livraison")),
+    "EN_LIVRAISON": ("LIVRE", gettext_lazy("Confirmer la livraison")),
 }
 
 
@@ -144,7 +152,7 @@ def avancer_mission(mission_id, code, acteur):
     if etape is None or code != etape[0]:
         raise ActionRefusee()
     if not acteur.is_admin and mission.livreur_id not in (None, acteur.id):
-        raise PermissionRefusee("Cette mission est assignée à un autre livreur.")
+        raise PermissionRefusee(_("Cette mission est assignée à un autre livreur."))
 
     champs = []
     if mission.livreur_id is None and acteur.role == R.LOGISTIQUE:
@@ -160,9 +168,10 @@ def avancer_mission(mission_id, code, acteur):
         changer_statut(don, Don.Statut.COLLECTE, acteur, f"Mission #{mission.pk}")
         notifier(
             don.donateur,
-            f"Don collecté : {don.titre}",
-            f"Le partenaire logistique a récupéré votre don « {don.titre} » ({don.ref}).",
+            gettext_lazy("Don collecté : %(don)s"),
+            gettext_lazy("Le partenaire logistique a récupéré votre don « %(don)s » (%(ref)s)."),
             reverse("don_detail", args=[don.pk]),
+            don=don.titre, ref=don.ref,
         )
     elif code == Mission.Statut.LIVRE and don.statut == Don.Statut.COLLECTE:
         from ..models import MouvementStock
@@ -171,18 +180,20 @@ def avancer_mission(mission_id, code, acteur):
         changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
         actualiser_besoin_du_don(don)
-        notifier(mission.association, "Don livré",
-                 f"Le don « {don.titre} » a été livré.", reverse("asso_distribution"))
+        notifier(mission.association, gettext_lazy("Don livré"),
+                 gettext_lazy("Le don « %(don)s » a été livré."), reverse("asso_distribution"), don=don.titre)
         notifier(
             don.donateur,
-            f"Don livré : {don.titre}",
-            f"Votre don « {don.titre} » ({don.ref}) a bien été livré à l'association.",
+            gettext_lazy("Don livré : %(don)s"),
+            gettext_lazy("Votre don « %(don)s » (%(ref)s) a bien été livré à l'association."),
             reverse("don_detail", args=[don.pk]),
+            don=don.titre, ref=don.ref,
         )
     elif code == Mission.Statut.EN_LIVRAISON and mission.reservation_id:
         demande_id = Reservation.objects.filter(pk=mission.reservation_id).values_list("demande_id", flat=True).first()
         avancer_demande_liee(demande_id, DemandeAide.Statut.EN_LIVRAISON, acteur, f"Mission #{mission.pk}")
     elif code == Mission.Statut.ACCEPTE:
-        notifier(mission.association, "Mission acceptée",
-                 f"Un livreur a accepté la mission pour « {don.titre} ».", reverse("asso_distribution"))
+        notifier(mission.association, gettext_lazy("Mission acceptée"),
+                 gettext_lazy("Un livreur a accepté la mission pour « %(don)s »."), reverse("asso_distribution"),
+                 don=don.titre)
     return mission

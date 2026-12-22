@@ -29,6 +29,26 @@ Tests : `python manage.py test core`
 
 Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
 
+## Langues : français et arabe (BF12)
+
+Le bouton « العربية / Français » change la langue (cookie d'un an) ; sans choix, celle du navigateur est utilisée,
+et le français par défaut. En arabe, la page passe de droite à gauche (`dir="rtl"`).
+
+Toutes les pages sont traduites. Les notifications et les e-mails sont écrits dans la langue du destinataire
+(`Utilisateur.langue`, enregistrée à l'inscription, à la connexion et par le bouton de langue ; français si elle est vide).
+L'app mobile peut la changer : `PATCH /api/auth/me/` avec `{"langue": "ar"}` (ou `"fr"`).
+
+Ajouter un texte traduit (le texte français sert d'identifiant) :
+
+1. Le marquer : `{% translate "Texte" %}` dans un template (avec `{% load i18n %}`), `_("Texte")` en Python ;
+   pour `app.js`, `t("Texte")` et l'ajouter à `TEXTES_JS` (`core/context_processors.py`).
+2. Ajouter `msgid` / `msgstr` dans `core/locale/ar/LC_MESSAGES/django.po`.
+3. Lancer `python manage.py traductions` (liste les textes manquants et compile le `.mo`, sans GNU gettext),
+   redémarrer le serveur, puis versionner le `.po` **et** le `.mo`.
+
+Un test échoue si un texte marqué n'est pas traduit ou si le `.mo` n'est pas à jour.
+En CSS, utiliser `margin-inline-start`, `inset-inline-end`, etc. plutôt que `left` / `right`.
+
 ## API REST (application mobile)
 
 Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
@@ -40,7 +60,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
 | POST | `/api/auth/verify/` | `{token}` | 200 si valide |
 | POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
-| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, profil?}` | 201 `{access, refresh, user}` |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, langue?, profil?}` | 201 `{access, refresh, user}` |
 | GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
 | POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |

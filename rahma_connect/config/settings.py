@@ -48,6 +48,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",  # langue : cookie du sélecteur, sinon celle du navigateur
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -157,6 +158,10 @@ SIMPLE_JWT = {
 
 # Paramètres régionaux du projet.
 LANGUAGE_CODE = "fr"
+# Interface multilingue (BF12). Traductions : core/locale/, voir README.
+LANGUAGES = [("fr", "Français"), ("ar", "العربية")]
+LANGUAGE_COOKIE_AGE = 365 * 24 * 60 * 60
+LANGUAGE_COOKIE_SAMESITE = "Lax"
 TIME_ZONE = "Africa/Tunis"
 USE_I18N = True
 USE_TZ = True

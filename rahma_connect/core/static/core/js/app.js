@@ -1,3 +1,10 @@
+// ---- Traduction (BF12) ----
+// Les textes sont écrits en français ; base.html fournit leur traduction dans #textes-js.
+// Tout nouveau texte doit aussi être ajouté à TEXTES_JS (core/context_processors.py).
+var textesJs = document.getElementById("textes-js");
+var traductions = textesJs ? JSON.parse(textesJs.textContent) : {};
+function t(texte) { return traductions[texte] || texte; }
+
 // ---- Menu mobile (bouton hamburger) ----
 // Sur mobile la sidebar est cachée, ce bouton l'ouvre/ferme.
 var menuBtn = document.getElementById("menu-btn");
@@ -84,7 +91,7 @@ function renderNotifications(items) {
   if (!items || items.length === 0) {
     var empty = document.createElement("p");
     empty.className = "notif-empty";
-    empty.textContent = "Aucune notification";
+    empty.textContent = t("Aucune notification");
     notifList.appendChild(empty);
     return;
   }
@@ -94,7 +101,7 @@ function renderNotifications(items) {
     link.href = n.open_url || ("/notifications/" + n.id + "/ouvrir/");
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.setAttribute("aria-label", "Ouvrir la notification : " + n.titre);
+    link.setAttribute("aria-label", t("Ouvrir la notification :") + " " + n.titre);
 
     if (!n.lue) {
       var dot = document.createElement("span");
@@ -168,8 +175,8 @@ function updateThemeButtons() {
 
   document.querySelectorAll(".theme-btn").forEach(function (btn) {
     btn.innerHTML = isDark ? "☀️" : "🌙";
-    btn.setAttribute("aria-label", isDark ? "Passer en mode clair" : "Passer en mode sombre");
-    btn.title = isDark ? "Passer en mode clair" : "Passer en mode sombre";
+    btn.setAttribute("aria-label", isDark ? t("Passer en mode clair") : t("Passer en mode sombre"));
+    btn.title = isDark ? t("Passer en mode clair") : t("Passer en mode sombre");
   });
 }
 
@@ -205,14 +212,14 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
   var btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn btn-ghost btn-sm";
-  btn.textContent = "📍 Utiliser ma position";
+  btn.textContent = "📍 " + t("Utiliser ma position");
   var status = document.createElement("span");
   status.className = "muted small";
   row.appendChild(btn);
   row.appendChild(status);
   input.insertAdjacentElement("afterend", row);
 
-  function ok() { status.textContent = "✓ Position enregistrée"; }
+  function ok() { status.textContent = "✓ " + t("Position enregistrée"); }
   if (lat.value && lon.value) ok();
 
   // Nouveau lieu saisi à la main : l'ancienne position ne vaut plus,
@@ -225,11 +232,11 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
 
   btn.addEventListener("click", function () {
     if (!navigator.geolocation) {
-      status.textContent = "La géolocalisation n'est pas disponible : indiquez votre ville.";
+      status.textContent = t("La géolocalisation n'est pas disponible : indiquez votre ville.");
       return;
     }
     btn.disabled = true;
-    status.textContent = "Recherche de votre position…";
+    status.textContent = t("Recherche de votre position…");
     navigator.geolocation.getCurrentPosition(function (pos) {
       lat.value = pos.coords.latitude.toFixed(6);
       lon.value = pos.coords.longitude.toFixed(6);
@@ -238,8 +245,8 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
     }, function (err) {
       btn.disabled = false;
       status.textContent = err.code === 1
-        ? "Accès refusé : indiquez simplement votre ville."
-        : "Position introuvable : indiquez simplement votre ville.";
+        ? t("Accès refusé : indiquez simplement votre ville.")
+        : t("Position introuvable : indiquez simplement votre ville.");
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
   });
 });

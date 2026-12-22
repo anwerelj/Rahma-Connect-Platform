@@ -4,6 +4,8 @@ Pages publiques et actions partagées.
 """
 
 import re
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.http import Http404, JsonResponse
@@ -11,7 +13,10 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
+from django.views.i18n import set_language
 
 from .. import ratelimit, services
 from ..decorators import login_required
@@ -31,6 +36,31 @@ def home(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     return render(request, "core/common/home.html")
+
+
+def changer_langue(request):
+    """Sélecteur de langue : cookie (vue de Django) et langue des notifications du compte."""
+    reponse = set_language(request)
+    if request.method == "POST" and request.user.is_authenticated:
+        services.definir_langue(request.user, request.POST.get("language"))
+    return reponse
+
+
+def _accorder_langue(request, user, reponse):
+    """
+    À la connexion, le site et les notifications suivent la même langue : celle choisie sur ce
+    navigateur, sinon celle du compte, sinon (jamais choisie) celle affichée.
+    """
+    if user.langue and settings.LANGUAGE_COOKIE_NAME not in request.COOKIES:
+        reponse.set_cookie(
+            settings.LANGUAGE_COOKIE_NAME, user.langue, max_age=settings.LANGUAGE_COOKIE_AGE,
+            path=settings.LANGUAGE_COOKIE_PATH, domain=settings.LANGUAGE_COOKIE_DOMAIN,
+            secure=settings.LANGUAGE_COOKIE_SECURE, httponly=settings.LANGUAGE_COOKIE_HTTPONLY,
+            samesite=settings.LANGUAGE_COOKIE_SAMESITE,
+        )
+    else:
+        services.definir_langue(user, get_language())
+    return reponse
 
 
 def login_view(request):
@@ -54,9 +84,9 @@ def login_view(request):
             target = request.GET.get("next", "")
             if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
                 target = reverse("dashboard")
-            return redirect(target)
+            return _accorder_langue(request, user, redirect(target))
         ratelimit.enregistrer_tentative(request, "login")  # seuls les échecs comptent
-        form.add_error(None, "Adresse e-mail ou mot de passe incorrect.")
+        form.add_error(None, _("Adresse e-mail ou mot de passe incorrect."))
     return render(request, "core/common/login.html", {"form": form})
 
 
@@ -86,6 +116,7 @@ def register_view(request):
                 role=data["role"],
                 password=data["mot_de_passe"],
                 profil=profil,
+                langue=get_language(),
                 **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
@@ -93,7 +124,7 @@ def register_view(request):
         else:
             ratelimit.enregistrer_tentative(request, "register")
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            messages.success(request, f"Bienvenue {data['nom']} !")
+            messages.success(request, _("Bienvenue %(nom)s !") % {"nom": data["nom"]})
             return redirect("dashboard")
     return render(request, "core/common/register.html", {"form": form})
 
@@ -118,7 +149,7 @@ def mot_de_passe_oublie(request):
         # Même message que l'adresse existe ou non (pas d'énumération des comptes).
         messages.success(
             request,
-            "Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé.",
+            _("Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé."),
         )
         return redirect("login")
     return render(request, "core/common/mot_de_passe_oublie.html", {"form": form})
@@ -130,7 +161,7 @@ def reinitialiser_mot_de_passe(request, uidb64, token):
         return redirect("dashboard")
     user = services.utilisateur_du_lien(uidb64, token)
     if user is None:
-        messages.error(request, "Ce lien de réinitialisation est invalide ou a expiré.")
+        messages.error(request, _("Ce lien de réinitialisation est invalide ou a expiré."))
         return redirect("mot_de_passe_oublie")
 
     form = ReinitialisationMotDePasseForm(request.POST or None, user=user)
@@ -140,7 +171,7 @@ def reinitialiser_mot_de_passe(request, uidb64, token):
         except services.ActionRefusee as exc:
             messages.error(request, exc.message)
             return redirect("mot_de_passe_oublie")
-        messages.success(request, "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter.")
+        messages.success(request, _("Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter."))
         return redirect("login")
 
     return render(request, "core/common/mot_de_passe_reinit.html", {"form": form})
@@ -172,7 +203,7 @@ def notifications_mark_all_read(request):
     updated = request.user.notifications.filter(lue=False).update(lue=True)
     target = request.POST.get("next", "")
     if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
-        messages.success(request, "Toutes les notifications ont été marquées comme lues.")
+        messages.success(request, _("Toutes les notifications ont été marquées comme lues."))
         return redirect(target)
     return JsonResponse({"updated": updated})
 
@@ -362,7 +393,7 @@ def profil(request):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Profil mis à jour avec succès.")
+            messages.success(request, _("Profil mis à jour avec succès."))
             return redirect("profil")
 
     return render(request, "core/common/profil.html", {"form": form, "profil_asso": profil_asso})
@@ -392,7 +423,7 @@ def signalement_nouveau(request):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Votre signalement a été transmis à l'administration.")
+            messages.success(request, _("Votre signalement a été transmis à l'administration."))
             if don is not None:
                 return redirect("don_detail", pk=don.pk)
             if demande is not None:
@@ -449,7 +480,7 @@ def change_status(request):
     except services.ActionRefusee as e:
         messages.error(request, e.message)
     else:
-        messages.success(request, "Statut mis à jour.")
+        messages.success(request, _("Statut mis à jour."))
 
     target = request.POST.get("next", "/")
     if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):

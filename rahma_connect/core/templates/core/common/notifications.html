@@ -1,23 +1,24 @@
 {% extends "core/common/base.html" %}
-{% block title %}Mes notifications{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Mes notifications" %}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Mes notifications</h1>
-    <p class="muted">Historique de vos alertes et mises à jour en temps réel.</p>
+    <h1>{% translate "Mes notifications" %}</h1>
+    <p class="muted">{% translate "Historique de vos alertes et mises à jour en temps réel." %}</p>
   </div>
   {% if unread_count > 0 %}
     <form method="post" action="{% url 'notifications_mark_all_read' %}" class="inline-form">
       {% csrf_token %}
       <input type="hidden" name="next" value="{% url 'notifications_list' %}">
-      <button class="btn btn-soft btn-sm" type="submit">Tout marquer comme lu ({{ unread_count }})</button>
+      <button class="btn btn-soft btn-sm" type="submit">{% translate "Tout marquer comme lu" %} ({{ unread_count }})</button>
     </form>
   {% endif %}
 </div>
 
 <div class="actions" style="margin-top:0; margin-bottom:1rem;">
-  <a class="chip {% if not only_unread %}on{% endif %}" href="{% url 'notifications_list' %}">Toutes</a>
-  <a class="chip {% if only_unread %}on{% endif %}" href="?filtre=non-lues">Non lues ({{ unread_count }})</a>
+  <a class="chip {% if not only_unread %}on{% endif %}" href="{% url 'notifications_list' %}">{% translate "Toutes" %}</a>
+  <a class="chip {% if only_unread %}on{% endif %}" href="?filtre=non-lues">{% translate "Non lues" %} ({{ unread_count }})</a>
 </div>
 
 <div class="card list">
@@ -25,20 +26,20 @@
     <div class="list-item{% if not n.lue %} unread{% endif %}">
       {% if not n.lue %}<span class="dot-new"></span>{% endif %}
       <div class="grow">
-        <strong>{{ n.titre }}</strong>
-        {% if not n.lue %}<span class="badge badge-amber">Nouvelle</span>{% endif %}
-        {% if n.message %}<p class="small" style="margin:.25rem 0">{{ n.message }}</p>{% endif %}
-        <small class="muted block">{{ n.date|date:"d/m/Y à H:i" }} ({{ n.date|timesince }} auparavant)</small>
+        <strong><bdi>{{ n.titre }}</bdi></strong>
+        {% if not n.lue %}<span class="badge badge-amber">{% translate "Nouvelle" %}</span>{% endif %}
+        {% if n.message %}<p class="small saisi" style="margin:.25rem 0">{{ n.message }}</p>{% endif %}
+        <small class="muted block">{{ n.date|date:"d/m/Y H:i" }} ({% blocktranslate with duree=n.date|timesince %}{{ duree }} auparavant{% endblocktranslate %})</small>
       </div>
       <div class="actions" style="margin-top:0">
-        <a class="btn btn-ghost btn-sm" href="{% url 'notification_detail' n.pk %}">Détails</a>
+        <a class="btn btn-ghost btn-sm" href="{% url 'notification_detail' n.pk %}">{% translate "Détails" %}</a>
         {% if n.lien %}
-          <a class="btn btn-primary btn-sm" href="{% url 'notification_open' n.pk %}">Ouvrir</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'notification_open' n.pk %}">{% translate "Ouvrir" %}</a>
         {% endif %}
       </div>
     </div>
   {% empty %}
-    <p class="empty">Aucune notification{% if only_unread %} non lue{% endif %}.</p>
+    <p class="empty">{% if only_unread %}{% translate "Aucune notification non lue." %}{% else %}{% translate "Aucune notification." %}{% endif %}</p>
   {% endfor %}
 </div>
 {% endblock %}

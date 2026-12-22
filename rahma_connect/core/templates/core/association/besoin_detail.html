@@ -1,52 +1,52 @@
 {% extends "core/common/base.html" %}
-{% load ui %}
+{% load i18n ui %}
 {% block title %}{{ besoin.description }}{% endblock %}
 {% block content %}
 <div class="page-head"><div>
-  <p class="crumb"><a href="{% url 'asso_besoins' %}">Besoins</a></p>
+  <p class="crumb"><a href="{% url 'asso_besoins' %}">{% translate "Besoins" %}</a></p>
   <h1>{{ besoin.description }}</h1>
-  <p class="muted">Besoin #{{ besoin.id }} · {{ besoin.date_creation|date:"d/m/Y" }}</p>
+  <p class="muted">{% blocktranslate with numero=besoin.id %}Besoin #{{ numero }}{% endblocktranslate %} · {{ besoin.date_creation|date:"d/m/Y" }}</p>
 </div>{{ besoin.statut|badge:"need" }}</div>
 
 <div class="stats">
-  <div class="stat"><div><strong>{{ besoin.quantite }}</strong><small>Quantité demandée</small></div></div>
-  <div class="stat"><div><strong>{{ besoin.quantite_reservee }}</strong><small>Réservée (reçue comprise)</small></div></div>
-  <div class="stat"><div><strong>{{ besoin.quantite_recue }}</strong><small>Reçue</small></div></div>
-  <div class="stat"><div><strong>{{ besoin.quantite_restante }}</strong><small>Reste à trouver</small></div></div>
+  <div class="stat"><div><strong>{{ besoin.quantite }}</strong><small>{% translate "Quantité demandée" %}</small></div></div>
+  <div class="stat"><div><strong>{{ besoin.quantite_reservee }}</strong><small>{% translate "Réservée (reçue comprise)" %}</small></div></div>
+  <div class="stat"><div><strong>{{ besoin.quantite_recue }}</strong><small>{% translate "Reçue" %}</small></div></div>
+  <div class="stat"><div><strong>{{ besoin.quantite_restante }}</strong><small>{% translate "Reste à trouver" %}</small></div></div>
 </div>
 
 <div class="card">
-  <h2>Détails du besoin</h2>
+  <h2>{% translate "Détails du besoin" %}</h2>
   <dl class="dl">
-    <dt>Catégorie</dt><dd>{{ besoin.categorie.nom }}</dd>
-    <dt>Priorité</dt><dd>{{ besoin.priorite|badge:"priority" }}</dd>
-    <dt>Lieu de livraison</dt><dd>{{ besoin.localisation }}</dd>
-    {% if request.user.is_admin and besoin.association %}<dt>Association</dt><dd>{{ besoin.association.nom }}</dd>{% endif %}
+    <dt>{% translate "Catégorie" %}</dt><dd>{{ besoin.categorie.nom|traduit }}</dd>
+    <dt>{% translate "Priorité" %}</dt><dd>{{ besoin.priorite|badge:"priority" }}</dd>
+    <dt>{% translate "Lieu de livraison" %}</dt><dd>{{ besoin.localisation }}</dd>
+    {% if request.user.is_admin and besoin.association %}<dt>{% translate "Association" %}</dt><dd>{{ besoin.association.nom }}</dd>{% endif %}
   </dl>
   <div class="actions">
     {% if besoin.statut == "ACTIF" %}
-      {% if besoin.quantite_restante and besoin.association_id == request.user.id %}<a class="btn btn-primary btn-sm" href="{% url 'asso_besoin_dons' besoin.id %}">Trouver un don</a>{% endif %}
-      <a class="btn btn-ghost btn-sm" href="{% url 'asso_besoin_modifier' besoin.id %}">Modifier</a>
-      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="SATISFAIT" label="Marquer comme satisfait" cls="btn-soft" %}
-      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="ANNULE" label="Annuler le besoin" cls="btn-danger" %}
+      {% if besoin.quantite_restante and besoin.association_id == request.user.id %}<a class="btn btn-primary btn-sm" href="{% url 'asso_besoin_dons' besoin.id %}">{% translate "Trouver un don" %}</a>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'asso_besoin_modifier' besoin.id %}">{% translate "Modifier" %}</a>
+      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="SATISFAIT" label=_("Marquer comme satisfait") cls="btn-soft" %}
+      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="ANNULE" label=_("Annuler le besoin") cls="btn-danger" %}
     {% else %}
-      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="ACTIF" label="Rouvrir le besoin" cls="btn-soft" %}
+      {% include "core/partials/status_button.html" with kind="need" pk=besoin.id code="ACTIF" label=_("Rouvrir le besoin") cls="btn-soft" %}
     {% endif %}
   </div>
 </div>
 
 <div class="card">
-  <h2>Dons réservés pour ce besoin</h2>
+  <h2>{% translate "Dons réservés pour ce besoin" %}</h2>
   <div class="list">
   {% for r in reservations %}
     <div class="list-item">
       <div class="grow"><strong><a href="{% url 'don_detail' r.don.id %}">{{ r.don.titre }}</a></strong>
-        <small class="muted block">{{ r.don.donateur.nom }} · {{ r.quantite }} unité(s) · {{ r.date_creation|date:"d/m/Y" }}</small></div>
+        <small class="muted block"><bdi>{{ r.don.donateur.nom }}</bdi> · {% blocktranslate with n=r.quantite %}{{ n }} unité(s){% endblocktranslate %} · {{ r.date_creation|date:"d/m/Y" }}</small></div>
       {% if r.statut == "CONFIRMEE" %}{{ r.don.statut|badge:"donation" }}
-      {% elif r.statut == "EN_ATTENTE" %}<span class="badge badge-amber">En attente du donateur</span>
+      {% elif r.statut == "EN_ATTENTE" %}<span class="badge badge-amber">{% translate "En attente du donateur" %}</span>
       {% else %}<span class="badge badge-red">{{ r.get_statut_display }}</span>{% endif %}
     </div>
-  {% empty %}<p class="empty">Aucun don réservé pour le moment.</p>{% endfor %}
+  {% empty %}<p class="empty">{% translate "Aucun don réservé pour le moment." %}</p>{% endfor %}
   </div>
 </div>
 {% endblock %}

@@ -65,7 +65,7 @@ class UtilisateurSerializer(serializers.ModelSerializer):
         model = Utilisateur
         fields = [
             "id", "email", "nom", "telephone", "role", "role_label",
-            "ville", "adresse", "latitude", "longitude", "date_joined", "profil",
+            "ville", "adresse", "latitude", "longitude", "langue", "date_joined", "profil",
         ]
         read_only_fields = ["id", "role", "role_label", "date_joined"]
 
@@ -90,6 +90,7 @@ class InscriptionSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=ROLES_INSCRIPTION)
     telephone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     ville = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    langue = serializers.ChoiceField(choices=Utilisateur.Langue.choices, required=False)
     profil = serializers.DictField(required=False)
 
     def validate_email(self, value):

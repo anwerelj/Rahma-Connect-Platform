@@ -16,6 +16,8 @@ from django.db import transaction
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import DemandeAide, Priorite, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller, association_verifiee
@@ -87,9 +89,9 @@ def dons_compatibles(demande):
     dons = dons_disponibles().filter(categorie=demande.categorie).select_related("categorie", "donateur")
     association = demande.association
     if association is not None and association.latitude is not None and association.longitude is not None:
-        origine, repere = association, "l'association"
+        origine, repere = association, _("l'association")
     else:
-        origine, repere = demande, "la demande"
+        origine, repere = demande, _("la demande")
     return classer_dons(dons, demande, origine, repere)
 
 
@@ -118,9 +120,9 @@ def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, 
         statut=S.EN_ATTENTE,
     )
     enregistrer_historique(demande, S.CREE, demande.statut, beneficiaire, "Demande soumise")
-    notifier(beneficiaire, "Demande envoyée",
-             f"Votre demande « {demande.titre} » a été envoyée et attend l'examen d'une association.",
-             _lien(demande))
+    notifier(beneficiaire, gettext_lazy("Demande envoyée"),
+             gettext_lazy("Votre demande « %(demande)s » a été envoyée et attend l'examen d'une association."),
+             _lien(demande), demande=demande.titre)
 
     associations = Utilisateur.objects.filter(
         role=R.ASSOCIATION,
@@ -129,26 +131,23 @@ def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, 
     ).distinct()
     compatible = dons_compatibles(demande)
     titres = ", ".join(don.titre for don in compatible[:3])
+    message = gettext_lazy("« %(demande)s » (%(quantite)s unité(s), priorité : %(priorite)s).")
+    if titres:
+        message = gettext_lazy("« %(demande)s » (%(quantite)s unité(s), priorité : %(priorite)s). "
+                               "Dons recommandés : %(dons)s.")
     for association in associations:
-        if titres:
-            message = (
-                f"Nouvelle demande {demande.priorite.lower()} : « {demande.titre} » "
-                f"({demande.quantite} unité(s)). Dons recommandés : {titres}."
-            )
-        else:
-            message = (
-                f"Nouvelle demande {demande.priorite.lower()} : « {demande.titre} » "
-                f"({demande.quantite} unité(s))."
-            )
-        notifier(association, "Nouvelle demande à examiner", message, _lien(demande))
+        notifier(association, gettext_lazy("Nouvelle demande à examiner"), message, _lien(demande),
+                 demande=demande.titre, quantite=demande.quantite, dons=titres,
+                 priorite=Priorite(demande.priorite).label)
 
     if priorite == Priorite.URGENTE:
         for admin in Utilisateur.objects.filter(role=R.ADMIN, is_active=True):
             notifier(
                 admin,
-                "Demande urgente sans réponse",
-                f"La demande urgente « {demande.titre} » attend une prise en charge.",
+                gettext_lazy("Demande urgente sans réponse"),
+                gettext_lazy("La demande urgente « %(demande)s » attend une prise en charge."),
                 _lien(demande),
+                demande=demande.titre,
             )
     return demande
 
@@ -157,7 +156,7 @@ def _demande_du_beneficiaire(demande_id, acteur):
     _exiger_role(acteur, R.BENEFICIAIRE)
     demande = _verrouiller(DemandeAide, demande_id)
     if not acteur.is_admin and demande.beneficiaire_id != acteur.id:
-        raise PermissionRefusee("Cette demande ne vous appartient pas.")
+        raise PermissionRefusee(_("Cette demande ne vous appartient pas."))
     return demande
 
 
@@ -166,7 +165,7 @@ def modifier_demande(demande_id, acteur, **champs):
     """Le bénéficiaire modifie sa demande tant qu'elle n'a pas été examinée."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Une demande déjà examinée ne peut plus être modifiée.")
+        raise ActionRefusee(_("Une demande déjà examinée ne peut plus être modifiée."))
     inconnus = set(champs) - set(CHAMPS_DEMANDE_MODIFIABLES)
     if inconnus:
         raise ActionRefusee(f"Champ(s) non modifiable(s) : {', '.join(sorted(inconnus))}")
@@ -182,7 +181,7 @@ def annuler_demande(demande_id, acteur):
     """Le bénéficiaire retire sa demande tant qu'elle n'a pas été examinée."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Seule une demande en attente de validation peut être annulée.")
+        raise ActionRefusee(_("Seule une demande en attente de validation peut être annulée."))
     return changer_statut(demande, S.ANNULEE, acteur, "Annulée par le bénéficiaire")
 
 
@@ -191,12 +190,12 @@ def confirmer_reception_demande(demande_id, acteur):
     """Le bénéficiaire confirme avoir reçu l'aide."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_LIVRAISON:
-        raise ActionRefusee("La réception ne peut être confirmée qu'une fois la livraison en cours.")
+        raise ActionRefusee(_("La réception ne peut être confirmée qu'une fois la livraison en cours."))
     changer_statut(demande, S.RECU, acteur)
     if demande.association_id:
-        notifier(demande.association, "Aide reçue",
-                 f"{demande.beneficiaire.nom} a confirmé la réception pour « {demande.titre} ».",
-                 _lien(demande))
+        notifier(demande.association, gettext_lazy("Aide reçue"),
+                 gettext_lazy("%(nom)s a confirmé la réception pour « %(demande)s »."),
+                 _lien(demande), nom=demande.beneficiaire.nom, demande=demande.titre)
     return demande
 
 
@@ -209,13 +208,13 @@ def traiter_demande(demande_id, code, acteur, motif_refus=""):
     """Validation ou refus (avec motif obligatoire) par une association vérifiée."""
     if code not in (S.VALIDE, S.REFUSE):
         raise ActionRefusee()
-    _exiger_association_verifiee(acteur, "examiner des demandes")
+    _exiger_association_verifiee(acteur, _("examiner des demandes"))
     motif_refus = (motif_refus or "").strip()
     if code == S.REFUSE and not motif_refus:
-        raise ActionRefusee("Indiquez le motif du refus : il sera communiqué au bénéficiaire.")
+        raise ActionRefusee(_("Indiquez le motif du refus : il sera communiqué au bénéficiaire."))
     demande = _verrouiller(DemandeAide, demande_id)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Cette demande a déjà été traitée.")
+        raise ActionRefusee(_("Cette demande a déjà été traitée."))
 
     demande.association = acteur if acteur.role == R.ASSOCIATION else None
     demande.date_traitement = timezone.now()
@@ -223,25 +222,25 @@ def traiter_demande(demande_id, code, acteur, motif_refus=""):
     changer_statut(demande, code, acteur, demande.motif_refus,
                    champs=("association", "date_traitement", "motif_refus"))
     if code == S.VALIDE:
-        notifier(demande.beneficiaire, "Demande validée",
-                 f"Votre demande « {demande.titre} » a été validée par {acteur.nom}. "
-                 f"L'association recherche maintenant un don.",
-                 _lien(demande), email=True)
+        notifier(demande.beneficiaire, gettext_lazy("Demande validée"),
+                 gettext_lazy("Votre demande « %(demande)s » a été validée par %(nom)s. "
+                              "L'association recherche maintenant un don."),
+                 _lien(demande), email=True, demande=demande.titre, nom=acteur.nom)
     else:
-        notifier(demande.beneficiaire, "Demande refusée",
-                 f"Votre demande « {demande.titre} » a été refusée. Motif : {demande.motif_refus}",
-                 _lien(demande), email=True)
+        notifier(demande.beneficiaire, gettext_lazy("Demande refusée"),
+                 gettext_lazy("Votre demande « %(demande)s » a été refusée. Motif : %(motif)s"),
+                 _lien(demande), email=True, demande=demande.titre, motif=demande.motif_refus)
     return demande
 
 
 def verifier_demande_pour_reservation(demande, association):
     """Contrôles avant de réserver un don pour une demande (appelé par reserver_don)."""
     if demande.statut != S.VALIDE:
-        raise ActionRefusee("Un don ne peut être réservé que pour une demande validée et sans don trouvé.")
+        raise ActionRefusee(_("Un don ne peut être réservé que pour une demande validée et sans don trouvé."))
     if not association.is_admin and demande.association_id != association.id:
-        raise PermissionRefusee("Cette demande est suivie par une autre association.")
+        raise PermissionRefusee(_("Cette demande est suivie par une autre association."))
     if Reservation.objects.filter(demande=demande, statut__in=Reservation.ACTIVES).exists():
-        raise ActionRefusee("Un don est déjà réservé pour cette demande (en attente de réponse du donateur).")
+        raise ActionRefusee(_("Un don est déjà réservé pour cette demande (en attente de réponse du donateur)."))
 
 
 # ---------------------------------------------------------------------------
@@ -249,12 +248,16 @@ def verifier_demande_pour_reservation(demande, association):
 # ---------------------------------------------------------------------------
 
 _MESSAGES = {
-    S.DON_TROUVE: ("Un don a été trouvé",
-                   "Un don correspondant à votre demande « {titre} » a été trouvé. "
-                   "L'association organise maintenant la remise."),
-    S.EN_LIVRAISON: ("Livraison en cours",
-                     "L'aide pour votre demande « {titre} » est en route. "
+    S.DON_TROUVE: (
+        gettext_lazy("Un don a été trouvé"),
+        gettext_lazy("Un don correspondant à votre demande « %(demande)s » a été trouvé. "
+                     "L'association organise maintenant la remise."),
+    ),
+    S.EN_LIVRAISON: (
+        gettext_lazy("Livraison en cours"),
+        gettext_lazy("L'aide pour votre demande « %(demande)s » est en route. "
                      "Pensez à confirmer la réception dans l'application."),
+    ),
 }
 
 _DEPUIS = {S.DON_TROUVE: (S.VALIDE,), S.EN_LIVRAISON: (S.VALIDE, S.DON_TROUVE)}
@@ -273,5 +276,5 @@ def avancer_demande_liee(demande_id, nouveau, acteur, commentaire=""):
         return None
     changer_statut(demande, nouveau, acteur, commentaire)
     titre, message = _MESSAGES[nouveau]
-    notifier(demande.beneficiaire, titre, message.format(titre=demande.titre), _lien(demande), email=True)
+    notifier(demande.beneficiaire, titre, message, _lien(demande), email=True, demande=demande.titre)
     return demande

@@ -1,16 +1,16 @@
-{# Score de matching d'un don (§8.2) et détail des critères. `d` vient de services.dons_compatibles. #}
+{% load i18n %}{# Score de matching d'un don (§8.2) et détail des critères. `d` vient de services.dons_compatibles. #}
 <div class="match-score">
   <div class="match-head">
-    <span class="match-val"><strong>{{ d.score }}</strong> / 100</span>
-    {% if meilleur %}<span class="badge badge-green">Meilleur score</span>{% endif %}
+    <span class="match-val" dir="ltr"><strong>{{ d.score }}</strong> / 100</span>
+    {% if meilleur %}<span class="badge badge-green">{% translate "Meilleur score" %}</span>{% endif %}
   </div>
   <div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width: {{ d.score }}%"></div></div>
   <details>
-    <summary>Pourquoi ce score ?</summary>
+    <summary>{% translate "Pourquoi ce score ?" %}</summary>
     <ul class="match-list">
       {% for c in d.criteres %}
       <li>
-        <div class="match-line"><span>{{ c.label }}</span><strong>{{ c.points }} / {{ c.poids }}</strong></div>
+        <div class="match-line"><span>{{ c.label }}</span><strong dir="ltr">{{ c.points }} / {{ c.poids }}</strong></div>
         <small class="muted">{{ c.explication }}</small>
       </li>
       {% endfor %}
