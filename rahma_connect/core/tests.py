@@ -520,7 +520,7 @@ class ForecastTests(BaseTestCase):
 
     def test_follows_a_straight_trend(self):
         self.historique([2, 3, 4, 5, 6, 7])
-        p = services.previsions()
+        p = services.prevoir_besoins()
         self.assertTrue(p["disponible"])
         self.assertFalse(p["demo"])
         alimentation, = p["categories"]
@@ -532,20 +532,20 @@ class ForecastTests(BaseTestCase):
     def test_current_month_is_shown_but_not_used(self):
         self.historique([4, 4, 4, 4, 4, 4])
         self.demandes(0, 1)
-        p = services.previsions()
+        p = services.prevoir_besoins()
         self.assertEqual((p["categories"][0]["prevu"], p["categories"][0]["tendance"]), (4, "stable"))
         self.assertEqual([i["value"] for i in p["graphique"]["items"]], [4, 4, 4, 4, 4, 4, 1, 4])
         self.assertEqual([bool(i.get("prevision")) for i in p["graphique"]["items"]], [False] * 7 + [True])
 
     def test_never_negative(self):
         self.historique([6, 5, 4, 3, 1, 0])
-        c = services.previsions()["categories"][0]
+        c = services.prevoir_besoins()["categories"][0]
         self.assertEqual((c["prevu"], c["unites_prevues"], c["tendance"]), (0, 0, "baisse"))
 
     def test_error_compares_with_real_months(self):
         # [1,2,3] annonce 5 (réel : 9) ; [1,2,3,4] annonce 6 (réel : 6) : écart moyen 2.
         self.historique([1, 2, 3, 4, 9, 6])
-        self.assertEqual(services.previsions()["erreur_moyenne"], 2)
+        self.assertEqual(services.prevoir_besoins()["erreur_moyenne"], 2)
 
     def test_categories_are_separate_and_cancelled_requests_ignored(self):
         autre = Categorie.objects.create(nom="Vêtements")
@@ -553,33 +553,33 @@ class ForecastTests(BaseTestCase):
         self.demandes(1, 5, statut="ANNULEE")
         for i in (1, 2, 3):
             self.demandes(i, 1, categorie=autre)
-        prevu = {c["nom"]: c["prevu"] for c in services.previsions()["categories"]}
+        prevu = {c["nom"]: c["prevu"] for c in services.prevoir_besoins()["categories"]}
         self.assertEqual(prevu["Vêtements"], 2)  # 0,0,0,1,1,1 : la tendance monte
         self.assertEqual(list(prevu), ["Alimentation", "Vêtements"])
 
     def test_first_partial_month_is_ignored(self):
         for i, n in ((4, 1), (3, 5), (2, 5), (1, 5)):
             self.demandes(i, n)
-        p = services.previsions()
+        p = services.prevoir_besoins()
         self.assertEqual((p["nb_mois"], p["categories"][0]["prevu"]), (3, 5))
 
     def test_not_enough_history(self):
-        self.assertFalse(services.previsions()["disponible"])
+        self.assertFalse(services.prevoir_besoins()["disponible"])
         for i in (3, 2, 1):  # le premier mois ne compte pas : 2 mois complets seulement
             self.demandes(i, 2)
-        self.assertFalse(services.previsions()["disponible"])
+        self.assertFalse(services.prevoir_besoins()["disponible"])
         self.client.force_login(self.association)
-        self.assertContains(self.client.get(reverse("dashboard")), "Pas encore assez d'historique", html=False)
+        self.assertContains(self.client.get(reverse("dashboard")), "Pas encore assez de demandes récentes")
 
     def test_demo_data_is_labelled_and_gives_way_to_real_data(self):
         with override_settings(PREVISIONS_DEMO=True):
-            p = services.previsions()
+            p = services.prevoir_besoins()
             self.assertTrue(p["demo"] and p["disponible"])
             self.assertEqual(len(p["categories"]), 5)
             self.client.force_login(self.association)
             self.assertContains(self.client.get(reverse("dashboard")), "Données de démonstration")
             self.historique([2, 2, 2])
-            self.assertFalse(services.previsions()["demo"])
+            self.assertFalse(services.prevoir_besoins()["demo"])
 
     def test_only_associations_and_admins_get_it(self):
         admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")

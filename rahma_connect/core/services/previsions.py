@@ -105,7 +105,7 @@ def _mois_prochain():
     return (annee + 1, 1) if mois == 12 else (annee, mois + 1)
 
 
-def previsions():
+def prevoir_besoins():
     """
     Demandes attendues le mois prochain, par catégorie, sur toute la plateforme
     (chiffres agrégés, aucune donnée personnelle).

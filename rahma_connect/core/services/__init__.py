@@ -54,7 +54,7 @@ from .demandes import (
 )
 from .errors import ActionRefusee, Introuvable, PermissionRefusee
 from .photos import preparer_photo
-from .previsions import previsions
+from .previsions import prevoir_besoins
 from .qrcodes import qr_code_don_svg
 from .reservations import (
     ETAPE_SUIVANTE,
@@ -91,5 +91,5 @@ __all__ = [
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
     "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
     "indicateurs_impact", "tableau_de_bord",
-    "historique", "notifier", "previsions",
+    "historique", "notifier", "prevoir_besoins",
 ]

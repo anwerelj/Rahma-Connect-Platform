@@ -1,4 +1,4 @@
-{# Prévision des demandes du mois prochain (§8.3). `p` vient de services.previsions. #}
+{# Prévision des demandes du mois prochain (§8.3). `p` vient de services.prevoir_besoins. #}
 <div class="card previsions">
   <div class="row-between">
     <h2>Prévision des besoins : {{ p.mois }}</h2>
@@ -22,6 +22,6 @@
     </div>
     <p class="muted small">Estimation pour toute la plateforme, d'après la tendance des {{ p.nb_mois }} derniers mois complets.{% if p.erreur_moyenne is not None %} Sur les mois passés, l'écart moyen entre prévision et réalité est de {{ p.erreur_moyenne }} demande(s) par catégorie.{% endif %}</p>
   {% else %}
-    <p class="empty">Pas encore assez d'historique : la prévision s'affichera après 3 mois complets d'activité.</p>
+    <p class="empty">Pas encore assez de demandes récentes : la prévision demande au moins 3 mois complets d'activité.</p>
   {% endif %}
 </div>
