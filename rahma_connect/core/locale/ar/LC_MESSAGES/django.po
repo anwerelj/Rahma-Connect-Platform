@@ -2164,3 +2164,70 @@ msgstr "تم قبول المهمة"
 
 msgid "Un livreur a accepté la mission pour « %(don)s »."
 msgstr "قبل موصّل مهمة توصيل «%(don)s»."
+
+# Scan des QR codes (BF11)
+msgid "Scanner un QR code"
+msgstr "مسح رمز QR"
+
+msgid "Au point de collecte, scannez le QR code du don pour confirmer sa récupération."
+msgstr "في نقطة الجمع، امسح رمز QR الخاص بالتبرع لتأكيد استلامه."
+
+msgid "À la livraison, scannez le QR code du don pour confirmer sa réception."
+msgstr "عند التوصيل، امسح رمز QR الخاص بالتبرع لتأكيد استلامه."
+
+msgid "Ouvrir la caméra"
+msgstr "فتح الكاميرا"
+
+msgid "Référence du don"
+msgstr "مرجع التبرع"
+
+msgid "Si le scan n'est pas possible, saisissez la référence inscrite sous le QR code."
+msgstr "إذا تعذّر المسح، أدخل المرجع المكتوب أسفل رمز QR."
+
+msgid "Confirmer"
+msgstr "تأكيد"
+
+msgid "Placez le QR code devant la caméra…"
+msgstr "ضع رمز QR أمام الكاميرا…"
+
+msgid "Caméra indisponible : saisissez la référence du don."
+msgstr "الكاميرا غير متاحة: أدخل مرجع التبرع."
+
+msgid "Confirmé par QR code"
+msgstr "تم التأكيد برمز QR"
+
+msgid "Confirmé par saisie du code"
+msgstr "تم التأكيد بإدخال الرمز"
+
+msgid "Scannez le QR code du don ou saisissez sa référence."
+msgstr "امسح رمز QR الخاص بالتبرع أو أدخل مرجعه."
+
+msgid "Aucun don à confirmer ne correspond à ce code."
+msgstr "لا يوجد تبرع في انتظار التأكيد يطابق هذا الرمز."
+
+msgid "Indiquez d'abord votre départ vers le point de collecte."
+msgstr "أشر أولًا إلى انطلاقك نحو نقطة الجمع."
+
+msgid "La collecte de ce don est déjà confirmée."
+msgstr "تم تأكيد جمع هذا التبرع مسبقًا."
+
+msgid "La livraison de ce don est déjà confirmée."
+msgstr "تم تأكيد توصيل هذا التبرع مسبقًا."
+
+msgid "Ce don n'est pas en cours de livraison."
+msgstr "هذا التبرع ليس قيد التوصيل."
+
+msgid "Collecte confirmée."
+msgstr "تم تأكيد الجمع."
+
+msgid "Livraison confirmée."
+msgstr "تم تأكيد التوصيل."
+
+msgid "Livraison confirmée"
+msgstr "تم تأكيد التوصيل"
+
+msgid "%(nom)s a confirmé la livraison du don « %(don)s »."
+msgstr "أكّد %(nom)s توصيل التبرع «%(don)s»."
+
+msgid "Votre don « %(don)s » (%(ref)s) a bien été livré au bénéficiaire."
+msgstr "تم توصيل تبرعك «%(don)s» (%(ref)s) إلى المستفيد."

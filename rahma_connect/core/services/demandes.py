@@ -186,12 +186,12 @@ def annuler_demande(demande_id, acteur):
 
 
 @transaction.atomic
-def confirmer_reception_demande(demande_id, acteur):
+def confirmer_reception_demande(demande_id, acteur, commentaire=""):
     """Le bénéficiaire confirme avoir reçu l'aide."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_LIVRAISON:
         raise ActionRefusee(_("La réception ne peut être confirmée qu'une fois la livraison en cours."))
-    changer_statut(demande, S.RECU, acteur)
+    changer_statut(demande, S.RECU, acteur, commentaire)
     if demande.association_id:
         notifier(demande.association, gettext_lazy("Aide reçue"),
                  gettext_lazy("%(nom)s a confirmé la réception pour « %(demande)s »."),

@@ -19,7 +19,7 @@ from django.views.decorators.http import require_POST
 from django.views.i18n import set_language
 
 from .. import ratelimit, services
-from ..decorators import login_required
+from ..decorators import login_required, role_required
 from ..forms import (
     LoginForm,
     MotDePasseOublieForm,
@@ -461,6 +461,26 @@ def _action(kind, code, pk, user, motif=""):
     if kind == "delivery":
         return services.avancer_mission(pk, code, user)
     raise services.ActionRefusee()
+
+
+@role_required("logistique", "association", "beneficiaire")
+def scanner(request):
+    """Confirme la collecte ou la livraison d'un don : QR code scanné ou référence saisie (BF11)."""
+    code = request.POST.get("code", "").strip()
+    erreur = ""
+    if request.method == "POST":
+        try:
+            resultat = services.confirmer_par_code(code, request.user)
+        except services.ActionRefusee as exc:
+            erreur = exc.message
+        else:
+            messages.success(request, f"{resultat['message']} {resultat['don'].titre} ({resultat['don'].ref})")
+            if request.user.role == "logistique":
+                return redirect("mission_detail", pk=resultat["mission"].pk)
+            if request.user.role == "beneficiaire":
+                return redirect("demande_detail", pk=resultat["demande"].pk)
+            return redirect("don_detail", pk=resultat["don"].pk)
+    return render(request, "core/common/scanner.html", {"code": code, "erreur": erreur})
 
 
 @require_POST

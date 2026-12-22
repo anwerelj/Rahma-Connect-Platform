@@ -91,5 +91,9 @@ class CreationMissionSerializer(serializers.Serializer):
     don = serializers.IntegerField()
 
 
+class ScanSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=500)
+
+
 class AvancementMissionSerializer(serializers.Serializer):
     statut = serializers.ChoiceField(choices=[code for code, _ in ETAPE_SUIVANTE.values()])

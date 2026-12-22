@@ -8,7 +8,7 @@ from .common import (
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
-    signalement_nouveau,
+    signalement_nouveau, scanner,
 )
 from .donateur import mes_dons, don_nouveau, don_modifier, reservations, donation_detail, don_qr
 from .beneficiaire import mes_demandes, demande_nouvelle, demande_modifier, demande_detail
@@ -31,7 +31,7 @@ __all__ = [
     'mot_de_passe_oublie', 'reinitialiser_mot_de_passe',
     'notifications_list', 'notifications_mark_all_read', 'notification_mark_read',
     'notification_detail', 'notification_open', 'notifications_status',
-    'signalement_nouveau',
+    'signalement_nouveau', 'scanner',
     # donateur
     'mes_dons', 'don_nouveau', 'don_modifier', 'reservations', 'donation_detail', 'don_qr',
     # beneficiaire

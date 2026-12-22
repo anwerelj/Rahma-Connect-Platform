@@ -690,7 +690,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   background: #fff; padding: .65rem; border-radius: 12px;
   border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center;
 }
-.qr-box img { width: 132px; height: 132px; display: block; }
+.qr-box img { width: 132px; height: auto; display: block; }
 .stock-inline { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
 .stock-inline .input { width: auto; min-width: 72px; padding: .35rem .55rem; font-size: .85rem; }
 .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.1rem; }
@@ -739,3 +739,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
   .topbar .lang-btn { font-size: .8rem; padding: .3rem .5rem; }
   .topbar .theme-btn, .topbar .notif-btn { padding-inline: .45rem; }
 }
+
+/* Page « Scanner un QR code » (BF11) */
+.scan-camera { margin-bottom: 1.1rem; }
+.scan-camera video { width: 100%; max-width: 420px; border-radius: 12px; margin-bottom: .7rem; background: #000; }
+.scan-camera video[hidden] { display: none; }

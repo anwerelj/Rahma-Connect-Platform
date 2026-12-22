@@ -41,6 +41,8 @@ def _commentaire_fixe(texte):
         "Annulée par le bénéficiaire": _("Annulée par le bénéficiaire"),
         "Publication du don": _("Publication du don"),
         "Don modifié": _("Don modifié"),
+        "Confirmé par QR code": _("Confirmé par QR code"),
+        "Confirmé par saisie du code": _("Confirmé par saisie du code"),
         "Réservation refusée par le donateur": _("Réservation refusée par le donateur"),
     }.get(texte)
 

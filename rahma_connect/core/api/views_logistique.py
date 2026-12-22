@@ -1,5 +1,5 @@
 """
-API mobile — réservations (BF4) et missions de livraison (BF6).
+API mobile — réservations (BF4), missions de livraison (BF6) et scan des QR codes (BF11).
 
 Mêmes règles que le web : toutes les écritures passent par core.services.
 """
@@ -19,6 +19,8 @@ from .serializers_logistique import (
     MissionSerializer,
     ReponseReservationSerializer,
     ReservationSerializer,
+    ScanSerializer,
+    _don_resume,
 )
 from .views import _refus
 
@@ -165,3 +167,34 @@ class MissionAvancerView(APIView):
             return _refus(exc)
         mission = Mission.objects.select_related("don", "association", "livreur").get(pk=pk)
         return Response(MissionSerializer(mission).data)
+
+
+# ---------------------------------------------------------------------------
+# Confirmation par QR code (BF11)
+# ---------------------------------------------------------------------------
+
+class ScanView(APIView):
+    """
+    POST {code} : confirme l'étape en cours du don. `code` = contenu du QR code scanné,
+    ou référence saisie à la main (RAHMA-DON-2026-0052).
+      Livreur                   : collecte  (mission EN_ROUTE → RECUPERE)
+      Association, bénéficiaire : livraison (mission EN_LIVRAISON → LIVRE, demande → RECU)
+    """
+
+    def post(self, request):
+        serializer = ScanSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            resultat = services.confirmer_par_code(serializer.validated_data["code"], request.user)
+        except services.Introuvable as exc:
+            return Response({"detail": exc.message}, status=status.HTTP_404_NOT_FOUND)
+        except services.ActionRefusee as exc:
+            return _refus(exc)
+        mission, demande = resultat["mission"], resultat["demande"]
+        return Response({
+            "operation": resultat["operation"],
+            "message": resultat["message"],
+            "don": _don_resume(resultat["don"]),
+            "mission": None if mission is None else {"id": mission.pk, "statut": mission.statut},
+            "demande": None if demande is None else {"id": demande.pk, "statut": demande.statut},
+        })

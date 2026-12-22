@@ -99,6 +99,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/notifications/<id>/lue/` | — | notification marquée comme lue |
 | POST | `/api/notifications/lire-toutes/` | — | `{updated}` |
 | GET | `/api/dons/<id>/qr/` | — | QR code SVG du don (référence + lien) ; mêmes droits que la fiche du don |
+| POST | `/api/scan/` | `{code}` : contenu du QR code scanné, ou référence saisie à la main | `{operation, message, don, mission, demande}` ; confirme la collecte (livreur) ou la livraison (association, bénéficiaire) |
 | GET | `/api/stock/` | — | articles du stock de l'association connectée |
 | POST | `/api/stock/` | `{nom, categorie, quantite_actuelle?, stock_min?, stock_max?}` | 201, article créé (associations) |
 | GET / PATCH | `/api/stock/<id>/` | `{stock_min?, stock_max?}` | article (seuils d'alerte modifiés) |
@@ -124,6 +125,12 @@ le surplus reste dans le stock de l'association.
 
 Mission (BF6) : `CREE` → `ACCEPTE` → `EN_ROUTE` → `RECUPERE` (don `COLLECTE`) → `EN_LIVRAISON` → `LIVRE` (don `RECU`).
 Un livreur voit les missions libres et les siennes, jamais celles assignées à un autre livreur.
+
+Scan (BF11) : l'app envoie tel quel le texte du QR code (`référence | lien`), ou la référence saisie. Le livreur scanne à la
+collecte (mission `EN_ROUTE` → `RECUPERE`) ; l'association ou le bénéficiaire scanne à la livraison (mission `EN_LIVRAISON` →
+`LIVRE`, don `RECU` ; pour le bénéficiaire, demande `RECU`). `operation` = `COLLECTE` ou `LIVRAISON`. Erreurs : 400 mauvaise
+étape ou déjà confirmé, 403 rôle non concerné, 404 code inconnu ou don d'un autre. Sur le web : page `/scanner/` (la caméra
+demande HTTPS et un navigateur avec lecteur de QR codes intégré ; sinon, saisie de la référence).
 
 Tableaux de bord (BF10) : `indicateurs` = `[{cle, label, value}]` ; `graphiques` = `[{cle, titre, type, items, total, vide}]`
 avec `type` = `barres` ou `colonnes` et `items` = `[{label, value, pct, alerte}]` (`pct` : longueur de la barre en %,

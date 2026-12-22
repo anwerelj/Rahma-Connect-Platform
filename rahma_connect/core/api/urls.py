@@ -58,6 +58,9 @@ urlpatterns = [
     path("missions/<int:pk>/", views_logistique.MissionDetailView.as_view(), name="mission_detail"),
     path("missions/<int:pk>/avancer/", views_logistique.MissionAvancerView.as_view(), name="mission_avancer"),
 
+    # Confirmation par QR code ou référence (BF11)
+    path("scan/", views_logistique.ScanView.as_view(), name="scan"),
+
     # Notifications mobiles (consultation, suivi non lu, lecture)
     path("notifications/", views.NotificationListView.as_view(), name="notifications"),
     path("notifications/<int:pk>/lue/", views.NotificationReadView.as_view(), name="notification_read"),

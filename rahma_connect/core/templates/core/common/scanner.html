@@ -1,0 +1,30 @@
+{% extends "core/common/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Scanner un QR code" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "Scanner un QR code" %}</h1>
+    <p class="muted">{% if role == "logistique" %}{% translate "Au point de collecte, scannez le QR code du don pour confirmer sa récupération." %}{% else %}{% translate "À la livraison, scannez le QR code du don pour confirmer sa réception." %}{% endif %}</p>
+  </div>
+</div>
+
+<div class="card form-card">
+  {% if erreur %}<div class="flash flash-error" role="alert">{{ erreur }}</div>{% endif %}
+  <form method="post" id="scan-form">
+    {% csrf_token %}
+    <div class="scan-camera" id="scan-camera" hidden>
+      <video id="scan-video" muted playsinline hidden></video>
+      <button type="button" class="btn btn-soft" id="scan-btn">{% translate "Ouvrir la caméra" %}</button>
+      <p class="muted small" id="scan-status" role="status"></p>
+    </div>
+    <div class="field{% if erreur %} has-error{% endif %}">
+      <label for="scan-code">{% translate "Référence du don" %}</label>
+      <input class="input" type="text" id="scan-code" name="code" value="{{ code }}" dir="ltr" required maxlength="500"
+             placeholder="RAHMA-DON-2026-0052" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <p class="muted small">{% translate "Si le scan n'est pas possible, saisissez la référence inscrite sous le QR code." %}</p>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{% translate "Confirmer" %}</button></div>
+  </form>
+</div>
+{% endblock %}
