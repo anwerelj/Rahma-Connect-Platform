@@ -45,6 +45,7 @@ def don_nouveau(request):
                 localisation=data["localisation"],
                 date_limite=data["date_limite"],
                 photo=data.get("photo"),
+                **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
@@ -62,7 +63,8 @@ def don_modifier(request, pk):
         messages.error(request, "Un don réservé, collecté ou annulé ne peut plus être modifié.")
         return redirect("don_detail", pk=don.pk)
     initial = {champ: getattr(don, champ) for champ in
-               ("titre", "categorie", "description", "quantite", "etat", "localisation", "date_limite")}
+               ("titre", "categorie", "description", "quantite", "etat", "localisation", "date_limite",
+                "latitude", "longitude")}
     form = DonationForm(request.POST or None, request.FILES or None, initial=initial, edition=True)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -73,6 +75,7 @@ def don_modifier(request, pk):
                 quantite=data["quantite"], etat=data["etat"], localisation=data["localisation"],
                 date_limite=data["date_limite"],
                 photo=data.get("photo"), supprimer_photo=data.get("supprimer_photo", False),
+                **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)

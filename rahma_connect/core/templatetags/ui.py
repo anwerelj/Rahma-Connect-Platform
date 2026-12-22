@@ -42,3 +42,10 @@ def stepper(kind, current):
             "number": i + 1,
         })
     return {"items": items}
+
+
+@register.simple_tag
+def villes_tn():
+    """Noms des villes connues (BF9), proposés dans les champs « ville / localisation »."""
+    from ..services.geo import VILLES_TN
+    return sorted(VILLES_TN)

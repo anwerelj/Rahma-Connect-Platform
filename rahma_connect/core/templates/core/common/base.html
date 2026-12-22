@@ -1,10 +1,10 @@
-{% load static %}<!DOCTYPE html>
+{% load static ui %}<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Rahma Connect{% endblock %} · Rahma Connect</title>
-  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.9">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.10">
   <!--
     Ce script s'exécute avant le premier rendu de la page.
     Il applique le thème sauvegardé (ou la préférence système) pour éviter
@@ -119,6 +119,7 @@
     <footer class="footer">Rahma Connect © {% now "Y" %}</footer>
   </div>
 </div>
-<script src="{% static 'core/js/app.js' %}?v=1.6"></script>
+{% villes_tn as villes %}<datalist id="villes-tn">{% for v in villes %}<option value="{{ v }}">{% endfor %}</datalist>
+<script src="{% static 'core/js/app.js' %}?v=1.8"></script>
 </body>
 </html>

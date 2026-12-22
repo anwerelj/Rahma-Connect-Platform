@@ -189,3 +189,57 @@ document.querySelectorAll(".theme-btn").forEach(function (btn) {
 
 // Mettre à jour l'icône immédiatement
 updateThemeButtons();
+
+// ---- Géolocalisation des formulaires (BF9) ----
+// Ajoute un bouton « Utiliser ma position » sous chaque champ ville / localisation
+// (attribut data-geo). La position GPS remplit les champs cachés latitude / longitude.
+// Sans GPS, le serveur déduit les coordonnées du nom de ville saisi.
+document.querySelectorAll("input[data-geo]").forEach(function (input) {
+  var form = input.form;
+  var lat = form && form.querySelector('input[name="latitude"]');
+  var lon = form && form.querySelector('input[name="longitude"]');
+  if (!lat || !lon) return;
+
+  var row = document.createElement("div");
+  row.className = "geo-row";
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-ghost btn-sm";
+  btn.textContent = "📍 Utiliser ma position";
+  var status = document.createElement("span");
+  status.className = "muted small";
+  row.appendChild(btn);
+  row.appendChild(status);
+  input.insertAdjacentElement("afterend", row);
+
+  function ok() { status.textContent = "✓ Position enregistrée"; }
+  if (lat.value && lon.value) ok();
+
+  // Nouveau lieu saisi à la main : l'ancienne position ne vaut plus,
+  // le serveur la recalculera à partir du nom de ville.
+  input.addEventListener("input", function () {
+    lat.value = "";
+    lon.value = "";
+    status.textContent = "";
+  });
+
+  btn.addEventListener("click", function () {
+    if (!navigator.geolocation) {
+      status.textContent = "La géolocalisation n'est pas disponible : indiquez votre ville.";
+      return;
+    }
+    btn.disabled = true;
+    status.textContent = "Recherche de votre position…";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      lat.value = pos.coords.latitude.toFixed(6);
+      lon.value = pos.coords.longitude.toFixed(6);
+      btn.disabled = false;
+      ok();
+    }, function (err) {
+      btn.disabled = false;
+      status.textContent = err.code === 1
+        ? "Accès refusé : indiquez simplement votre ville."
+        : "Position introuvable : indiquez simplement votre ville.";
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  });
+});
