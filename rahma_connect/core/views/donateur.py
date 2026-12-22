@@ -63,7 +63,8 @@ def don_modifier(request, pk):
         messages.error(request, "Un don réservé, collecté ou annulé ne peut plus être modifié.")
         return redirect("don_detail", pk=don.pk)
     initial = {champ: getattr(don, champ) for champ in
-               ("titre", "categorie", "description", "quantite", "etat", "localisation", "date_limite")}
+               ("titre", "categorie", "description", "quantite", "etat", "localisation", "date_limite",
+                "latitude", "longitude")}
     form = DonationForm(request.POST or None, request.FILES or None, initial=initial, edition=True)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data

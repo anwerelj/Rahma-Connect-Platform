@@ -346,6 +346,9 @@ def profil(request):
         "email": actor.email,
         "telephone": actor.telephone,
         "ville": actor.ville,
+        # Renvoyées telles quelles si l'utilisateur ne change pas de lieu (BF9).
+        "latitude": actor.latitude,
+        "longitude": actor.longitude,
     }
     profil_asso = None
     if actor.role == Utilisateur.Role.ASSOCIATION:

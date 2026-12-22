@@ -215,6 +215,14 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
   function ok() { status.textContent = "✓ Position enregistrée"; }
   if (lat.value && lon.value) ok();
 
+  // Nouveau lieu saisi à la main : l'ancienne position ne vaut plus,
+  // le serveur la recalculera à partir du nom de ville.
+  input.addEventListener("input", function () {
+    lat.value = "";
+    lon.value = "";
+    status.textContent = "";
+  });
+
   btn.addEventListener("click", function () {
     if (!navigator.geolocation) {
       status.textContent = "La géolocalisation n'est pas disponible : indiquez votre ville.";

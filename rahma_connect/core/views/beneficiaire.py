@@ -47,7 +47,7 @@ def demande_modifier(request, pk):
     if demande.statut != DemandeAide.Statut.EN_ATTENTE:
         messages.error(request, "Une demande déjà examinée ne peut plus être modifiée.")
         return redirect("demande_detail", pk=demande.pk)
-    form = HelpRequestForm(request.POST or None, initial={c: getattr(demande, c) for c in CHAMPS_FORMULAIRE})
+    form = HelpRequestForm(request.POST or None, initial={c: getattr(demande, c) for c in CHAMPS_FORMULAIRE + ("latitude", "longitude")})
     if request.method == "POST" and form.is_valid():
         try:
             services.modifier_demande(demande.pk, request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE},

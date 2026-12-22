@@ -337,6 +337,27 @@ class GeolocationFormTests(BaseTestCase):
         self.client.post(reverse("don_modifier", args=[don.pk]), self.donation_data(localisation="Sfax"))
         self.assertEqual(self.coords(don), self.SFAX)
 
+    def test_resaving_without_changes_keeps_precise_gps_position(self):
+        # Les formulaires d'édition renvoient la position enregistrée : elle ne doit pas
+        # être remplacée par le centre-ville correspondant au texte.
+        Utilisateur.objects.filter(pk=self.donor.pk).update(ville="Tunis", latitude=36.8123, longitude=10.1987)
+        self.client.force_login(self.donor)
+        html = self.client.get(reverse("profil")).content.decode()
+        self.assertIn('value="36.812300"', html)
+        self.client.post(reverse("profil"), {
+            "nom": "Donor", "email": self.donor.email, "telephone": "", "ville": "Tunis",
+            "latitude": "36.812300", "longitude": "10.198700",
+        })
+        self.assertEqual(self.coords(self.donor), (Decimal("36.8123"), Decimal("10.1987")))
+
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(latitude=36.8123, longitude=10.1987)
+        html = self.client.get(reverse("don_modifier", args=[don.pk])).content.decode()
+        self.assertIn('value="10.198700"', html)
+        self.client.post(reverse("don_modifier", args=[don.pk]),
+                         self.donation_data(latitude="36.812300", longitude="10.198700"))
+        self.assertEqual(self.coords(don), (Decimal("36.8123"), Decimal("10.1987")))
+
     def test_help_request_and_profile_get_coordinates(self):
         self.client.force_login(self.beneficiary)
         self.client.post(reverse("demande_nouvelle"), {
