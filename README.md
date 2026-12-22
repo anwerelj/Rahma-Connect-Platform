@@ -27,6 +27,8 @@ Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la conso
 
 Tests : `python manage.py test core`
 
+Découvrir le projet pas à pas : [DEMO_SCENARIO.md](DEMO_SCENARIO.md) (installation, scénario complet, tests).
+
 Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
 
 ## Langues : français et arabe (BF12)
