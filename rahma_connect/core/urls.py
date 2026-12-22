@@ -2,7 +2,7 @@
 from django.urls import path
 from .views import (
     # Pages communes
-    home, login_view, register_view, logout_view, dashboard, profil, change_status,
+    home, login_view, register_view, logout_view, dashboard, impact, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
@@ -35,6 +35,7 @@ urlpatterns = [
 
     # pages communes à tous les rôles connectés
     path("tableau-de-bord/", dashboard, name="dashboard"),
+    path("impact/", impact, name="impact"),
     path("profil/", profil, name="profil"),
     path("action/", change_status, name="change_status"),
     path("notifications/", notifications_list, name="notifications_list"),

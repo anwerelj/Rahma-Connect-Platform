@@ -203,3 +203,22 @@ class NotificationsReadAllView(APIView):
     def post(self, request):
         updated = request.user.notifications.filter(lue=False).update(lue=True)
         return Response({"updated": updated})
+
+
+class TableauDeBordView(APIView):
+    """GET : indicateurs et graphiques du tableau de bord de l'utilisateur connecté (BF10)."""
+
+    def get(self, request):
+        return Response(services.tableau_de_bord(request.user))
+
+
+class ImpactView(APIView):
+    """GET : impact social de la plateforme (BF13), chiffres agrégés."""
+
+    def get(self, request):
+        chiffres = services.impact()
+        return Response({
+            **chiffres,
+            "indicateurs": services.indicateurs_impact(chiffres),
+            "graphique": services.graphique_impact(chiffres),
+        })

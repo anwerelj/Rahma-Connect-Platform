@@ -4,7 +4,7 @@ Chaque acteur a son propre fichier.
 """
 
 from .common import (
-    home, login_view, register_view, logout_view, dashboard, profil, change_status,
+    home, login_view, register_view, logout_view, dashboard, impact, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
@@ -26,7 +26,7 @@ from .admin import (
 
 __all__ = [
     # common
-    'home', 'login_view', 'register_view', 'logout_view', 'dashboard', 'profil', 'change_status',
+    'home', 'login_view', 'register_view', 'logout_view', 'dashboard', 'impact', 'profil', 'change_status',
     'mot_de_passe_oublie', 'reinitialiser_mot_de_passe',
     'notifications_list', 'notifications_mark_all_read', 'notification_mark_read',
     'notification_detail', 'notification_open', 'notifications_status',

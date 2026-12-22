@@ -383,6 +383,131 @@ class GeolocationFormTests(BaseTestCase):
         self.assertIn('type="hidden" name="longitude"', html)
 
 
+# ---------------------------------------------------------------------------
+# BF10 — tableaux de bord, BF13 — impact social
+# ---------------------------------------------------------------------------
+
+class DashboardImpactTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.clothes = Categorie.objects.create(nom="Vêtements")
+        # 1) Don distribué par l'association (3 articles).
+        self.distribue = self.create_donation(status="DISTRIBUE")
+        # 2) Don livré pour une demande dont le bénéficiaire a confirmé la réception (5 articles).
+        self.pour_demande = self.create_donation(status="RECU")
+        Don.objects.filter(pk=self.pour_demande.pk).update(quantite=5, categorie=self.clothes)
+        self.demande_recue = self.create_request("RECU")
+        DemandeAide.objects.filter(pk=self.demande_recue.pk).update(association=self.association)
+        Reservation.objects.create(don=self.pour_demande, association=self.association,
+                                   demande=self.demande_recue, quantite=5, statut="CONFIRMEE")
+        # 3) Don reçu en stock, pas encore distribué : ne compte pas.
+        self.en_stock = self.create_donation(status="RECU")
+        Reservation.objects.create(don=self.en_stock, association=self.association, quantite=3, statut="CONFIRMEE")
+        # 4) Don encore disponible.
+        self.create_donation()
+        Mission.objects.create(don=self.pour_demande, association=self.association, point_collecte="A",
+                               point_livraison="B", statut="LIVRE", livreur=self.logistician,
+                               date_livraison=timezone.now())
+
+    def test_impact_counts_only_donations_that_reached_beneficiaries(self):
+        chiffres = services.impact()
+        self.assertEqual(chiffres["dons_redistribues"], 2)
+        self.assertEqual(chiffres["unites_distribuees"], 8)
+        self.assertEqual(chiffres["beneficiaires_aides"], 1)
+        self.assertEqual(chiffres["demandes_satisfaites"], 1)
+        self.assertEqual(chiffres["livraisons"], 1)
+        self.assertEqual(chiffres["par_categorie"],
+                         [{"label": "Vêtements", "value": 5}, {"label": "Alimentation", "value": 3}])
+        # Une deuxième aide reçue par la même personne ne la compte pas deux fois.
+        self.create_request("RECU")
+        self.assertEqual(services.impact()["beneficiaires_aides"], 1)
+
+    def values(self, user):
+        return {i["cle"]: i["value"] for i in services.tableau_de_bord(user)["indicateurs"]}
+
+    def test_donor_dashboard(self):
+        self.assertEqual(self.values(self.donor),
+                         {"mes_dons": 4, "en_attente": 1, "en_livraison": 0, "distribues": 2})
+        tableau = services.tableau_de_bord(self.donor)
+        self.assertEqual(tableau["impact"], {"beneficiaires_aides": 1, "dons_redistribues": 2})
+        par_statut = {i["label"]: i["value"] for i in tableau["graphiques"][0]["items"]}
+        self.assertEqual(par_statut, {"Disponible": 1, "Reçu": 2, "Distribué": 1})
+        # Un autre donateur ne voit pas ces chiffres.
+        self.assertEqual(self.values(self.create_user("donateur", "d2@example.com"))["mes_dons"], 0)
+
+    def test_beneficiary_dashboard(self):
+        self.create_request("VALIDE")
+        self.create_request("EN_LIVRAISON")
+        self.assertEqual(self.values(self.beneficiary),
+                         {"mes_demandes": 3, "validees": 1, "en_cours": 1, "aides_recues": 1})
+
+    def test_association_dashboard_and_low_stock_alert(self):
+        Stock.objects.create(association=self.association, nom="Riz", categorie=self.category,
+                             quantite_actuelle=2, stock_min=5)
+        Stock.objects.create(association=self.association, nom="Pâtes", categorie=self.category,
+                             quantite_actuelle=10, stock_min=5)
+        Besoin.objects.create(association=self.association, categorie=self.category, description="Lait",
+                              quantite=4, localisation="Tunis")
+        self.create_request("EN_ATTENTE")
+        values = self.values(self.association)
+        self.assertEqual(values["besoins_actifs"], 1)
+        self.assertEqual(values["dons_recus"], 2)
+        self.assertEqual(values["beneficiaires"], 1)
+        self.assertEqual(values["stock"], 12)
+        self.assertEqual(values["stocks_faibles"], 1)
+        self.assertEqual(values["demandes_en_attente"], 1)
+        stock = services.tableau_de_bord(self.association)["graphiques"][0]
+        self.assertEqual([(i["label"], i["pct"], i["alerte"]) for i in stock["items"]],
+                         [("Pâtes", 100, False), ("Riz", 20, True)])
+        # Une autre association part de zéro ; non vérifiée, elle ne voit pas les demandes en attente.
+        autre = self.create_user("association", "a2@example.com")
+        self.assertEqual(self.values(autre)["dons_recus"], 0)
+        self.assertEqual(self.values(autre)["demandes_en_attente"], 0)
+
+    def test_logistics_dashboard_counts_deliveries_by_month(self):
+        Mission.objects.create(don=self.distribue, point_collecte="A", point_livraison="B")
+        values = self.values(self.logistician)
+        self.assertEqual(values, {"missions": 1, "terminees": 1, "en_cours": 0, "a_venir": 1})
+        mois = services.tableau_de_bord(self.logistician)["graphiques"][0]
+        self.assertEqual(len(mois["items"]), 6)
+        self.assertEqual(mois["items"][-1]["value"], 1)  # mois courant
+        self.assertEqual(mois["total"], 1)
+
+    def test_admin_dashboard(self):
+        values = self.values(self.admin)
+        self.assertEqual(values["utilisateurs"], 5)
+        self.assertEqual(values["associations"], 1)
+        self.assertEqual(values["dons"], 4)
+        self.assertEqual(values["livraisons"], 1)
+        tableau = services.tableau_de_bord(self.admin)
+        self.assertEqual(tableau["graphiques"][0]["items"][-1]["value"], 4)  # dons publiés ce mois-ci
+        self.assertEqual(tableau["impact"]["dons_redistribues"], 2)
+
+    def test_pages_render_for_every_role(self):
+        for user in (self.donor, self.beneficiary, self.association, self.logistician, self.admin):
+            self.client.force_login(user)
+            r = self.client.get(reverse("dashboard"))
+            self.assertEqual(r.status_code, 200, user.role)
+            self.assertContains(r, "chart-card")
+            r = self.client.get(reverse("impact"))
+            self.assertContains(r, "Bénéficiaires aidés")
+            self.assertContains(r, 'href="/impact/"')  # lien dans le menu
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("impact")).status_code, 302)
+
+    def test_api_matches_web(self):
+        api = APIClient()
+        api.force_authenticate(self.donor)
+        r = api.get(reverse("api:tableau_de_bord"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data, services.tableau_de_bord(self.donor))
+        r = api.get(reverse("api:impact"))
+        self.assertEqual((r.data["dons_redistribues"], r.data["livraisons"]), (2, 1))
+        self.assertEqual(len(r.data["indicateurs"]), 4)
+        self.assertEqual(APIClient().get(reverse("api:impact")).status_code, 401)
+
+
 class WorkflowTests(BaseTestCase):
     def test_association_can_accept_or_refuse_requests(self):
         accepted = self.create_request("EN_ATTENTE")
@@ -560,8 +685,37 @@ class SeedTests(TestCase):
         call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
         self.assertEqual(Categorie.objects.count(), 5)
         self.assertEqual(Utilisateur.objects.filter(email__endswith="@demo.tn").count(), 6)
-        self.assertEqual(Don.objects.count(), 5)
+        self.assertEqual(Don.objects.count(), 7)
         self.assertTrue(ProfilAssociation.objects.get(utilisateur__email="association@demo.tn").est_verifiee)
+
+    def test_demo_includes_completed_stories_for_impact(self):
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        chiffres = services.impact()
+        self.assertEqual(chiffres["beneficiaires_aides"], 1)
+        self.assertEqual(chiffres["dons_redistribues"], 2)
+        self.assertEqual(chiffres["unites_distribuees"], 18)
+        self.assertEqual(chiffres["livraisons"], 1)
+        demande = DemandeAide.objects.get(titre="Colis alimentaire pour ma famille")
+        self.assertEqual(demande.statut, "RECU")
+        self.assertEqual(
+            [h.nouveau_statut for h in services.historique(demande)],
+            ["EN_ATTENTE", "VALIDE", "DON_TROUVE", "EN_LIVRAISON", "RECU"],
+        )
+        # Le don distribué est entré puis sorti du stock de l'association.
+        couvertures = Don.objects.get(titre__startswith="Couvertures en laine")
+        self.assertEqual(MouvementStock.objects.filter(don=couvertures).count(), 2)
+
+    def test_completed_stories_are_added_to_an_existing_demo_database(self):
+        # Base déjà remplie avant cette fonctionnalité : seuls les deux dons terminés s'ajoutent.
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        Don.objects.filter(titre__contains="(démo").delete()
+        DemandeAide.objects.filter(titre="Colis alimentaire pour ma famille").delete()
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        self.assertEqual(Don.objects.count(), 7)
+        self.assertEqual(services.impact()["dons_redistribues"], 2)
 
 
 class PageSmokeTests(BaseTestCase):

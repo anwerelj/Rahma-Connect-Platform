@@ -8,6 +8,7 @@
   <div class="flash flash-error">Votre association doit être vérifiée par un administrateur avant de pouvoir consulter ou traiter les demandes.</div>
 {% endif %}
 {% include "core/partials/stat_cards.html" %}
+{% include "core/partials/charts.html" %}
 <div class="card">
   <div class="row-between"><h2>Demandes en attente</h2><a href="{% url 'asso_demandes' %}">Voir les demandes</a></div>
   <div class="list">{% for r in pending %}{% include "core/partials/request_row.html" %}{% empty %}<p class="empty">Aucune demande en attente.</p>{% endfor %}</div>

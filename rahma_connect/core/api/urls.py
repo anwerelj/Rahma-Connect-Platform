@@ -20,6 +20,10 @@ urlpatterns = [
     # Catalogue
     path("categories/", views.CategorieListView.as_view(), name="categories"),
 
+    # Tableaux de bord (BF10) et impact social (BF13)
+    path("tableau-de-bord/", views.TableauDeBordView.as_view(), name="tableau_de_bord"),
+    path("impact/", views.ImpactView.as_view(), name="impact"),
+
     # Dons (BF2)
     path("dons/", views_dons.DonListCreateView.as_view(), name="dons"),
     path("dons/<int:pk>/", views_dons.DonDetailView.as_view(), name="don_detail"),
