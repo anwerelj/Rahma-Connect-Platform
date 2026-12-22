@@ -264,8 +264,13 @@ if (scanZone && "BarcodeDetector" in window && navigator.mediaDevices) {
     var btn = this;
     var video = document.getElementById("scan-video");
     var status = document.getElementById("scan-status");
+    var stream = null;
+    function arreter() {
+      if (stream) stream.getTracks().forEach(function (piste) { piste.stop(); });
+    }
     btn.disabled = true;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (flux) {
+      stream = flux;
       var detector = new BarcodeDetector({ formats: ["qr_code"] });
       video.srcObject = stream;
       video.hidden = false;
@@ -278,13 +283,16 @@ if (scanZone && "BarcodeDetector" in window && navigator.mediaDevices) {
             setTimeout(chercher, 250);
             return;
           }
-          stream.getTracks().forEach(function (piste) { piste.stop(); });
+          arreter();
           document.getElementById("scan-code").value = codes[0].rawValue;
           document.getElementById("scan-form").requestSubmit();
         });
       }
       return video.play().then(chercher);
     }).catch(function () {
+      arreter();
+      video.hidden = true;
+      btn.hidden = false;
       btn.disabled = false;
       status.textContent = t("Caméra indisponible : saisissez la référence du don.");
     });
