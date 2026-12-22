@@ -4,6 +4,7 @@
 <div class="page-head"><div><h1>Bonjour, {{ current_user.nom }}</h1><p class="muted">Suivez vos demandes d'aide.</p></div>
   <a class="btn btn-primary" href="{% url 'demande_nouvelle' %}">Nouvelle demande</a></div>
 {% include "core/partials/stat_cards.html" %}
+{% include "core/partials/charts.html" %}
 <div class="card">
   <div class="row-between"><h2>Mes demandes récentes</h2><a href="{% url 'mes_demandes' %}">Tout voir →</a></div>
   <div class="list">

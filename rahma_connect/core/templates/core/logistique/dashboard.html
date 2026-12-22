@@ -5,6 +5,7 @@
 <div class="page-head"><div><h1>Bonjour, {{ current_user.nom }}</h1><p class="muted">Vos missions de collecte et de livraison.</p></div>
   <a class="btn btn-primary" href="{% url 'missions' %}">Voir les missions</a></div>
 {% include "core/partials/stat_cards.html" %}
+{% include "core/partials/charts.html" %}
 <div class="grid-2">
   <div class="card"><h2>Missions en cours</h2><div class="list">
     {% for m in recent %}

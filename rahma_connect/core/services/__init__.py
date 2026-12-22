@@ -62,6 +62,14 @@ from .reservations import (
     repondre_reservation,
     reserver_don,
 )
+from .statistiques import (
+    categories_plus_demandees,
+    dons_redistribues,
+    graphique_impact,
+    impact,
+    indicateurs_impact,
+    tableau_de_bord,
+)
 from .tracking import historique, notifier
 
 __all__ = [
@@ -80,5 +88,7 @@ __all__ = [
     "soumettre_demande", "traiter_demande",
     "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg",
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
+    "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
+    "indicateurs_impact", "tableau_de_bord",
     "historique", "notifier",
 ]

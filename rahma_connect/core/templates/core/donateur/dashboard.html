@@ -5,6 +5,14 @@
 <div class="page-head"><div><h1>Bienvenue, {{ current_user.nom }}</h1><p class="muted">Voici l'état de vos dons.</p></div>
   <a class="btn btn-primary" href="{% url 'don_nouveau' %}">Publier un don</a></div>
 {% include "core/partials/stat_cards.html" %}
+{% include "core/partials/charts.html" %}
+{% if impact.dons_redistribues %}
+<div class="card impact-card">
+  <h2>Votre impact</h2>
+  <p>{{ impact.dons_redistribues }} de vos dons sont arrivés jusqu'aux bénéficiaires{% if impact.beneficiaires_aides %}, et {{ impact.beneficiaires_aides }} personne{{ impact.beneficiaires_aides|pluralize }} {{ impact.beneficiaires_aides|pluralize:"a,ont" }} confirmé avoir reçu votre aide{% endif %}. Merci !</p>
+  <a href="{% url 'impact' %}">Voir l'impact de toute la plateforme →</a>
+</div>
+{% endif %}
 <div class="card">
   <div class="row-between"><h2>Mes derniers dons</h2><a href="{% url 'mes_dons' %}">Tout voir →</a></div>
   <div class="list">

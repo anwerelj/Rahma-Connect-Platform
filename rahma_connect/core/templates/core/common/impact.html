@@ -1,0 +1,20 @@
+{% extends "core/common/base.html" %}
+{% block title %}Impact social{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Impact social</h1>
+  <p class="muted">Ce que Rahma Connect a permis de redistribuer, pour toute la plateforme.</p></div></div>
+{% include "core/partials/stat_cards.html" %}
+<div class="grid-2 charts">
+  {% include "core/partials/chart.html" with g=chart %}
+  <div class="card">
+    <h2>Comment ces chiffres sont calculés</h2>
+    <ul class="impact-note">
+      <li><strong>Bénéficiaires aidés</strong> : personnes ayant confirmé la réception d'une aide.</li>
+      <li><strong>Dons redistribués</strong> : dons distribués par une association, ou livrés pour une demande dont le bénéficiaire a confirmé la réception.</li>
+      <li><strong>Articles distribués</strong> : quantités de ces dons, détaillées par catégorie (repas et produits alimentaires, vêtements, fournitures, matériel…).</li>
+      <li><strong>Livraisons réalisées</strong> : missions de livraison terminées.</li>
+    </ul>
+    <p class="muted small">{{ chiffres.demandes_satisfaites }} demande{{ chiffres.demandes_satisfaites|pluralize }} d'aide satisfaite{{ chiffres.demandes_satisfaites|pluralize }} au total.</p>
+  </div>
+</div>
+{% endblock %}

@@ -268,64 +268,51 @@ def notifications_status(request):
 
 @login_required
 def dashboard(request):
-    """Tableau de bord adapté au rôle de l'utilisateur."""
+    """Tableau de bord adapté au rôle de l'utilisateur (BF10)."""
     user = request.user
     role = user.role
-    ctx = {}
+    tableau = services.tableau_de_bord(user)
+    ctx = {"stats": tableau["indicateurs"], "charts": tableau["graphiques"], "impact": tableau.get("impact")}
 
     if role == "donateur":
-        mine = Don.objects.filter(donateur=user)
-        ctx["stats"] = [
-            {"label": "Mes dons", "value": mine.count()},
-            {"label": "Dons distribués", "value": mine.filter(statut=Don.Statut.DISTRIBUE).count()},
-        ]
-        ctx["recent"] = mine.select_related("categorie")[:5]
+        ctx["recent"] = Don.objects.filter(donateur=user).select_related("categorie")[:5]
 
     elif role == "beneficiaire":
-        mine = DemandeAide.objects.filter(beneficiaire=user)
-        ctx["stats"] = [
-            {"label": "Mes demandes", "value": mine.count()},
-            {"label": "Aides reçues", "value": mine.filter(statut=DemandeAide.Statut.RECU).count()},
-        ]
-        ctx["recent"] = mine.select_related("categorie", "beneficiaire")[:5]
+        ctx["recent"] = DemandeAide.objects.filter(beneficiaire=user).select_related("categorie", "beneficiaire")[:5]
 
     elif role == "association":
         association_verified = services.association_verifiee(user)
-        pending = (
-            services.demandes_en_attente().select_related("categorie", "beneficiaire")
+        ctx["association_verified"] = association_verified
+        ctx["pending"] = (
+            services.demandes_en_attente().select_related("categorie", "beneficiaire")[:5]
             if association_verified else DemandeAide.objects.none()
         )
-        stocks = Stock.objects.filter(association=user)
-        ctx["stats"] = [
-            {"label": "Demandes en attente", "value": pending.count()},
-            {"label": "Stocks faibles", "value": sum(1 for s in stocks if s.est_faible)},
-        ]
-        ctx["association_verified"] = association_verified
-        ctx["pending"] = pending
         ctx["available"] = _avec_distance(
             services.dons_disponibles().select_related("categorie", "donateur")[:4], user,
         )
 
     elif role == "logistique":
         missions = Mission.objects.select_related("don")
-        mine = missions.filter(livreur=user)
-        ctx["stats"] = [
-            {"label": "Mes missions", "value": mine.count()},
-            {"label": "Terminées", "value": mine.filter(statut=Mission.Statut.LIVRE).count()},
-        ]
-        ctx["recent"] = mine.exclude(statut=Mission.Statut.LIVRE)
+        ctx["recent"] = missions.filter(livreur=user).exclude(statut=Mission.Statut.LIVRE)
         ctx["open_missions"] = missions.filter(livreur__isnull=True)
 
     elif role == "admin":
-        ctx["stats"] = [
-            {"label": "Utilisateurs", "value": Utilisateur.objects.count()},
-            {"label": "Demandes en attente", "value": DemandeAide.objects.filter(statut=DemandeAide.Statut.EN_ATTENTE).count()},
-        ]
         ctx["urgent"] = DemandeAide.objects.filter(
             priorite="URGENTE", statut__in=("EN_ATTENTE", "VALIDE"),
         ).select_related("categorie", "beneficiaire")
 
     return render(request, f"core/{role}/dashboard.html", ctx)
+
+
+@login_required
+def impact(request):
+    """Impact social de la plateforme (BF13) : chiffres agrégés, sans donnée personnelle."""
+    chiffres = services.impact()
+    return render(request, "core/common/impact.html", {
+        "stats": services.indicateurs_impact(chiffres),
+        "chart": services.graphique_impact(chiffres),
+        "chiffres": chiffres,
+    })
 
 
 def _avec_distance(dons, user):

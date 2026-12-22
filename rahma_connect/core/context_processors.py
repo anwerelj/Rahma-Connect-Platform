@@ -6,12 +6,14 @@ MENUS = {
         ("Mes dons", "mes_dons"),
         ("Publier un don", "don_nouveau"),
         ("Réservations", "reservations"),
+        ("Impact", "impact"),
         ("Mon profil", "profil"),
     ],
     "beneficiaire": [
         ("Tableau de bord", "dashboard"),
         ("Nouvelle demande", "demande_nouvelle"),
         ("Mes demandes", "mes_demandes"),
+        ("Impact", "impact"),
         ("Mon profil", "profil"),
     ],
     "association": [
@@ -21,11 +23,13 @@ MENUS = {
         ("Dons disponibles", "dons_liste"),
         ("Stock", "asso_stock"),
         ("Collecte et distribution", "asso_distribution"),
+        ("Impact", "impact"),
         ("Mon profil", "profil"),
     ],
     "logistique": [
         ("Tableau de bord", "dashboard"),
         ("Missions", "missions"),
+        ("Impact", "impact"),
         ("Mon profil", "profil"),
     ],
     "admin": [
@@ -34,6 +38,7 @@ MENUS = {
         ("Associations", "admin_associations"),
         ("Catégories", "admin_categories"),
         ("Signalements", "admin_signalements"),
+        ("Impact", "impact"),
         ("Mon profil", "profil"),
     ],
 }

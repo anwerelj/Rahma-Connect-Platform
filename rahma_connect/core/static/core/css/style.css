@@ -693,3 +693,9 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 
 /* Bouton « Utiliser ma position » sous les champs ville / localisation (BF9) */
 .geo-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .4rem; }
+
+/* Tableaux de bord (BF10) */
+.charts { margin-bottom: 1.1rem; }
+.chart-card h2 { margin-bottom: .8rem; }
+.bar-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.impact-note { margin-top: .4rem; }

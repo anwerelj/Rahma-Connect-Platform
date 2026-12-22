@@ -46,6 +46,8 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
 | POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
+| GET | `/api/tableau-de-bord/` | — | `{indicateurs, graphiques, impact?}` du rôle connecté (mêmes chiffres que le web) |
+| GET | `/api/impact/` | — | impact de la plateforme : `beneficiaires_aides`, `dons_redistribues`, `unites_distribuees`, `livraisons`, `par_categorie`, + `indicateurs`, `graphique` |
 | GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
 | POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
 | GET | `/api/dons/<id>/` | — | détail + `historique` (un donateur ne voit que ses dons) |
@@ -91,6 +93,10 @@ Réservation (BF4) : `EN_ATTENTE` → `CONFIRMEE` ou `REFUSEE` (réponse du dona
 
 Mission (BF6) : `CREE` → `ACCEPTE` → `EN_ROUTE` → `RECUPERE` (don `COLLECTE`) → `EN_LIVRAISON` → `LIVRE` (don `RECU`).
 Un livreur voit les missions libres et les siennes, jamais celles assignées à un autre livreur.
+
+Tableaux de bord (BF10) : `indicateurs` = `[{cle, label, value}]` ; `graphiques` = `[{cle, titre, type, items, total, vide}]`
+avec `type` = `barres` ou `colonnes` et `items` = `[{label, value, pct, alerte}]` (`pct` : longueur de la barre en %,
+`alerte` : stock faible). Si `total` vaut 0, afficher le message `vide`.
 
 Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
 l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais
