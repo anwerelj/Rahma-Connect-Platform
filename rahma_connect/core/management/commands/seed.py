@@ -44,6 +44,15 @@ DEMO_USERS = [
     ("livreur@demo.tn", "Karim Transport", "logistique", "Ben Arous", 36.7531, 10.2189),
 ]
 
+# Histoires complètes de démonstration (cf. Command._histoires_terminees).
+HISTOIRE_DEMANDE = {
+    "titre": "Colis alimentaire pour ma famille",
+    "description": "Famille de quatre personnes, fin de mois difficile.",
+    "motif": "Perte d'emploi",
+    "don": "Colis alimentaire familial (démo livrée)",
+}
+HISTOIRE_DISTRIBUTION = "Couvertures en laine (démo distribuée)"
+
 
 class Command(BaseCommand):
     help = "Crée les catégories, un administrateur et (optionnellement) des données de démonstration."
@@ -106,8 +115,11 @@ class Command(BaseCommand):
 
         if Don.objects.exists():
             self.stdout.write("  (données de démo déjà présentes — dons/demandes non recréés)")
-            return
+        else:
+            self._donnees_demo(users, asso)
+        self._histoires_terminees(users, asso)
 
+    def _donnees_demo(self, users, asso):
         cat = {c.nom: c for c in Categorie.objects.all()}
         donateur, donateur2 = users["donateur@demo.tn"], users["donateur2@demo.tn"]
         today = timezone.localdate()
@@ -139,3 +151,48 @@ class Command(BaseCommand):
         Stock.objects.create(association=asso, nom="Couvertures", categorie=cat["Vêtements"],
                              quantite_actuelle=25, stock_min=10, stock_max=40)
         self.stdout.write("  + dons, demandes, besoin et stock de démonstration")
+
+    def _histoires_terminees(self, users, asso):
+        """
+        Deux dons menés jusqu'au bout, pour que les tableaux de bord et la page Impact
+        (BF10, BF13) affichent de vrais chiffres. Tout passe par les services, comme
+        dans l'application : historique, notifications et stock sont donc réels.
+        Créées une seule fois (repérées par leur titre).
+        """
+        if Don.objects.filter(titre=HISTOIRE_DEMANDE["don"]).exists():
+            return
+        cat = {c.nom: c for c in Categorie.objects.all()}
+        donateur, donateur2 = users["donateur@demo.tn"], users["donateur2@demo.tn"]
+        benef, livreur = users["beneficiaire@demo.tn"], users["livreur@demo.tn"]
+
+        # 1) Une demande d'aide satisfaite de bout en bout, avec livraison.
+        h = HISTOIRE_DEMANDE
+        demande = services.soumettre_demande(
+            benef, titre=h["titre"], categorie=cat["Alimentation"], description=h["description"],
+            quantite=1, motif=h["motif"], priorite="ELEVEE", localisation="La Marsa",
+        )
+        services.traiter_demande(demande.pk, "VALIDE", asso)
+        don = services.publier_don(
+            donateur, titre=h["don"], categorie=cat["Alimentation"],
+            description="Riz, pâtes, huile, conserves et lait pour une semaine.",
+            quantite=12, etat="Emballé", localisation="Tunis — Médina",
+        )
+        reservation = services.reserver_don(don.pk, asso, demande=demande)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", donateur)
+        mission = services.creer_mission(don.pk, asso)
+        for etape in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"):
+            services.avancer_mission(mission.pk, etape, livreur)
+        services.confirmer_reception_demande(demande.pk, benef)
+
+        # 2) Un don reçu par l'association puis distribué (il passe par son stock).
+        don = services.publier_don(
+            donateur2, titre=HISTOIRE_DISTRIBUTION, categorie=cat["Vêtements"],
+            description="Couvertures en laine, lavées.", quantite=6, etat="Bon", localisation="Ariana",
+        )
+        services.reserver_don(don.pk, asso)
+        reservation = don.reservations.get()
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", donateur2)
+        services.changer_statut_don(don.pk, "COLLECTE", donateur2)
+        services.changer_statut_don(don.pk, "RECU", asso)
+        services.changer_statut_don(don.pk, "DISTRIBUE", asso)
+        self.stdout.write("  + 2 dons menés jusqu'au bout (livraison et distribution)")

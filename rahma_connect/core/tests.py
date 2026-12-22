@@ -685,8 +685,37 @@ class SeedTests(TestCase):
         call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
         self.assertEqual(Categorie.objects.count(), 5)
         self.assertEqual(Utilisateur.objects.filter(email__endswith="@demo.tn").count(), 6)
-        self.assertEqual(Don.objects.count(), 5)
+        self.assertEqual(Don.objects.count(), 7)
         self.assertTrue(ProfilAssociation.objects.get(utilisateur__email="association@demo.tn").est_verifiee)
+
+    def test_demo_includes_completed_stories_for_impact(self):
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        chiffres = services.impact()
+        self.assertEqual(chiffres["beneficiaires_aides"], 1)
+        self.assertEqual(chiffres["dons_redistribues"], 2)
+        self.assertEqual(chiffres["unites_distribuees"], 18)
+        self.assertEqual(chiffres["livraisons"], 1)
+        demande = DemandeAide.objects.get(titre="Colis alimentaire pour ma famille")
+        self.assertEqual(demande.statut, "RECU")
+        self.assertEqual(
+            [h.nouveau_statut for h in services.historique(demande)],
+            ["EN_ATTENTE", "VALIDE", "DON_TROUVE", "EN_LIVRAISON", "RECU"],
+        )
+        # Le don distribué est entré puis sorti du stock de l'association.
+        couvertures = Don.objects.get(titre__startswith="Couvertures en laine")
+        self.assertEqual(MouvementStock.objects.filter(don=couvertures).count(), 2)
+
+    def test_completed_stories_are_added_to_an_existing_demo_database(self):
+        # Base déjà remplie avant cette fonctionnalité : seuls les deux dons terminés s'ajoutent.
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        Don.objects.filter(titre__contains="(démo").delete()
+        DemandeAide.objects.filter(titre="Colis alimentaire pour ma famille").delete()
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        self.assertEqual(Don.objects.count(), 7)
+        self.assertEqual(services.impact()["dons_redistribues"], 2)
 
 
 class PageSmokeTests(BaseTestCase):

@@ -9,7 +9,7 @@
 {% if impact.dons_redistribues %}
 <div class="card impact-card">
   <h2>Votre impact</h2>
-  <p>{{ impact.dons_redistribues }} de vos dons sont arrivés jusqu'aux bénéficiaires{% if impact.beneficiaires_aides %}, et {{ impact.beneficiaires_aides }} personne{{ impact.beneficiaires_aides|pluralize }} {{ impact.beneficiaires_aides|pluralize:"a,ont" }} confirmé avoir reçu votre aide{% endif %}. Merci !</p>
+  <p>{% if impact.dons_redistribues == 1 %}Un de vos dons est arrivé{% else %}{{ impact.dons_redistribues }} de vos dons sont arrivés{% endif %} jusqu'aux bénéficiaires{% if impact.beneficiaires_aides %}, et {{ impact.beneficiaires_aides }} personne{{ impact.beneficiaires_aides|pluralize }} {{ impact.beneficiaires_aides|pluralize:"a,ont" }} confirmé avoir reçu votre aide{% endif %}. Merci !</p>
   <a href="{% url 'impact' %}">Voir l'impact de toute la plateforme →</a>
 </div>
 {% endif %}
