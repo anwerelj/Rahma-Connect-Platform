@@ -1666,3 +1666,141 @@ class ApiQrSignalementAdminTests(BaseTestCase):
         profil = ProfilAssociation.objects.get(utilisateur=self.association)
         r = self.api.post(f"/api/admin/associations/{profil.pk}/verification/", {"statut": "VERIFIEE"}, format="json")
         self.assertEqual(r.data["statut_verification"], "VERIFIEE")
+
+
+# ---------------------------------------------------------------------------
+# BF4 + BF6 — réservations et missions via l'API mobile
+# ---------------------------------------------------------------------------
+
+class ApiReservationMissionTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.don = self.create_donation()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def reserve(self):
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[self.don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        return Reservation.objects.get(don=self.don)
+
+    def confirm(self, reservation):
+        self.as_user(self.donor)
+        return self.api.post(reverse("api:reservation_reponse", args=[reservation.pk]),
+                             {"statut": "CONFIRMEE"}, format="json")
+
+    def create_mission(self):
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data
+
+    # --- Réservations (BF4) ---
+
+    def test_donor_lists_and_accepts_reservation(self):
+        reservation = self.reserve()
+        self.as_user(self.donor)
+        r = self.api.get(reverse("api:reservations"), {"statut": "EN_ATTENTE"})
+        self.assertEqual([x["id"] for x in r.data["results"]], [reservation.pk])
+        self.assertEqual(r.data["results"][0]["association"]["id"], self.association.pk)
+        r = self.confirm(reservation)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["statut"], "CONFIRMEE")
+        self.assertIsNotNone(r.data["date_reponse"])
+        # Une seule réponse possible.
+        self.assertEqual(self.confirm(reservation).status_code, 400)
+        detail = self.api.get(reverse("api:reservation_detail", args=[reservation.pk])).data
+        self.assertEqual(detail["historique"][-1]["nouveau_statut"], "CONFIRMEE")
+        # L'association la voit aussi, confirmée.
+        self.as_user(self.association)
+        r = self.api.get(reverse("api:reservations"), {"statut": "CONFIRMEE"})
+        self.assertEqual(r.data["count"], 1)
+
+    def test_donor_refuses_reservation_and_donation_is_available_again(self):
+        reservation = self.reserve()
+        self.as_user(self.donor)
+        r = self.api.post(reverse("api:reservation_reponse", args=[reservation.pk]),
+                          {"statut": "REFUSEE"}, format="json")
+        self.assertEqual(r.data["statut"], "REFUSEE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "DISPONIBLE")
+
+    def test_reservation_privacy_and_rights(self):
+        reservation = self.reserve()
+        url = reverse("api:reservation_reponse", args=[reservation.pk])
+        # L'association ne peut pas répondre à sa propre réservation.
+        self.assertEqual(self.api.post(url, {"statut": "CONFIRMEE"}, format="json").status_code, 403)
+        # Un autre donateur ne la voit pas.
+        self.as_user(self.create_user("donateur", "other-donor@example.com"))
+        self.assertEqual(self.api.get(reverse("api:reservations")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:reservation_detail", args=[reservation.pk])).status_code, 404)
+        self.assertEqual(self.api.post(url, {"statut": "CONFIRMEE"}, format="json").status_code, 404)
+        # Statut invalide.
+        self.as_user(self.donor)
+        self.assertEqual(self.api.post(url, {"statut": "ANNULEE"}, format="json").status_code, 400)
+        # Bénéficiaire et livreur : rien.
+        for user in (self.beneficiary, self.logistician):
+            self.as_user(user)
+            self.assertEqual(self.api.get(reverse("api:reservations")).data["count"], 0)
+
+    # --- Missions (BF6) ---
+
+    def test_mission_requires_confirmed_reservation(self):
+        self.reserve()
+        r = self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": 999999}, format="json").status_code, 404)
+        self.as_user(self.logistician)
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json").status_code, 403)
+
+    def test_full_delivery_through_api(self):
+        self.confirm(self.reserve())
+        mission = self.create_mission()
+        self.assertEqual(mission["statut"], "CREE")
+        self.assertEqual(mission["etape_suivante"]["statut"], "ACCEPTE")
+        # Une seule mission par don.
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json").status_code, 400)
+
+        self.as_user(self.logistician)
+        r = self.api.get(reverse("api:missions"))  # onglet « dispo » par défaut
+        self.assertEqual([m["id"] for m in r.data["results"]], [mission["id"]])
+        url = reverse("api:mission_avancer", args=[mission["id"]])
+        # Étape sautée : refusée.
+        self.assertEqual(self.api.post(url, {"statut": "LIVRE"}, format="json").status_code, 400)
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"):
+            r = self.api.post(url, {"statut": code}, format="json")
+            self.assertEqual(r.status_code, 200, (code, r.data))
+            self.assertEqual(r.data["statut"], code)
+        self.assertEqual(r.data["livreur"]["id"], self.logistician.pk)
+        self.assertIsNone(r.data["etape_suivante"])
+        self.assertIsNotNone(r.data["date_livraison"])
+
+        self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:missions"), {"onglet": "terminees"}).data["count"], 1)
+        detail = self.api.get(reverse("api:mission_detail", args=[mission["id"]])).data
+        self.assertEqual([h["nouveau_statut"] for h in detail["historique"]][-1], "LIVRE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "RECU")
+
+        self.as_user(self.association)
+        self.assertEqual(self.api.get(reverse("api:missions"), {"statut": "LIVRE"}).data["count"], 1)
+
+    def test_mission_assigned_to_another_driver_is_hidden(self):
+        self.confirm(self.reserve())
+        mission = self.create_mission()
+        self.as_user(self.logistician)
+        self.api.post(reverse("api:mission_avancer", args=[mission["id"]]), {"statut": "ACCEPTE"}, format="json")
+        self.assertEqual(self.api.get(reverse("api:missions"), {"onglet": "mes"}).data["count"], 1)
+
+        self.as_user(self.create_user("logistique", "other-driver@example.com"))
+        self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:mission_detail", args=[mission["id"]])).status_code, 404)
+        r = self.api.post(reverse("api:mission_avancer", args=[mission["id"]]), {"statut": "EN_ROUTE"}, format="json")
+        self.assertEqual(r.status_code, 404)
+
+        for user in (self.donor, self.beneficiary):
+            self.as_user(user)
+            self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)

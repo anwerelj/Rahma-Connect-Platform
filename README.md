@@ -59,6 +59,13 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
 | GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
+| GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`) + `historique` |
+| POST | `/api/reservations/<id>/reponse/` | `{statut}` : `CONFIRMEE`, `REFUSEE` | réservation mise à jour (donateur du don, une seule réponse) |
+| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles |
+| POST | `/api/missions/` | `{don}` | 201, mission créée (association, réservation confirmée, une mission par don) |
+| GET | `/api/missions/<id>/` | — | détail + `historique` + `etape_suivante` `{statut, libelle}` (null une fois livrée) |
+| POST | `/api/missions/<id>/avancer/` | `{statut}` : étape suivante uniquement | mission mise à jour ; `ACCEPTE` assigne la mission au livreur connecté |
 | GET | `/api/notifications/` | `?unread=1` | notifications de l'utilisateur connecté |
 | POST | `/api/notifications/<id>/lue/` | — | notification marquée comme lue |
 | POST | `/api/notifications/lire-toutes/` | — | `{updated}` |
@@ -79,6 +86,11 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANNULEE` par le bénéficiaire)
 → `DON_TROUVE` (le donateur accepte la réservation liée) → `EN_LIVRAISON` (livraison démarrée ou don distribué)
 → `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
+
+Réservation (BF4) : `EN_ATTENTE` → `CONFIRMEE` ou `REFUSEE` (réponse du donateur ; un refus remet le don `DISPONIBLE`).
+
+Mission (BF6) : `CREE` → `ACCEPTE` → `EN_ROUTE` → `RECUPERE` (don `COLLECTE`) → `EN_LIVRAISON` → `LIVRE` (don `RECU`).
+Un livreur voit les missions libres et les siennes, jamais celles assignées à un autre livreur.
 
 Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
 l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais
