@@ -13,7 +13,10 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
+from ..data import traduire_nom_lazy
 from ..models import Don, Utilisateur
 from ._commun import _exiger_role, _verrouiller  # noqa: F401 (réexportés pour reservations)
 from .demandes import avancer_demande_liee, demande_liee_au_don
@@ -50,7 +53,7 @@ def dons_visibles(user):
 
 def _verifier_date_limite(date_limite):
     if date_limite and date_limite < timezone.localdate():
-        raise ActionRefusee("La date limite ne peut pas être dans le passé.")
+        raise ActionRefusee(_("La date limite ne peut pas être dans le passé."))
 
 
 @transaction.atomic
@@ -76,10 +79,12 @@ def publier_don(donateur, *, titre, categorie, description, quantite, etat, loca
     for association in associations:
         notifier(
             association,
-            f"Nouveau don disponible : {don.titre}",
-            f"{donateur.nom} vient de publier « {don.titre} » "
-            f"({don.quantite} unité(s) · {don.categorie.nom} · {don.localisation}).",
+            gettext_lazy("Nouveau don disponible : %(don)s"),
+            gettext_lazy("%(nom)s vient de publier « %(don)s » "
+                         "(%(quantite)s unité(s) · %(categorie)s · %(lieu)s)."),
             reverse("don_detail", args=[don.pk]),
+            nom=donateur.nom, don=don.titre, quantite=don.quantite,
+            categorie=traduire_nom_lazy(don.categorie.nom), lieu=don.localisation,
         )
     return don
 
@@ -96,9 +101,9 @@ def modifier_don(don_id, acteur, *, photo=None, supprimer_photo=False, **champs)
     _exiger_role(acteur, R.DONATEUR)
     don = _verrouiller(Don, don_id)
     if not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
     if don.statut != Don.Statut.DISPONIBLE:
-        raise ActionRefusee("Un don réservé, collecté ou annulé ne peut plus être modifié.")
+        raise ActionRefusee(_("Un don réservé, collecté ou annulé ne peut plus être modifié."))
     inconnus = set(champs) - set(CHAMPS_DON_MODIFIABLES)
     if inconnus:
         raise ActionRefusee(f"Champ(s) non modifiable(s) : {', '.join(sorted(inconnus))}")
@@ -133,17 +138,18 @@ TRANSITIONS_DON = {
 
 
 @transaction.atomic
-def changer_statut_don(don_id, code, acteur):
+def changer_statut_don(don_id, code, acteur, commentaire=""):
     don = _verrouiller(Don, don_id)
     role_attendu = TRANSITIONS_DON.get((don.statut, code))
     if role_attendu is None:
         raise ActionRefusee()
     _exiger_role(acteur, role_attendu)
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
-    changer_statut(don, code, acteur)
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
+    changer_statut(don, code, acteur, commentaire)
     from ..models import MouvementStock, Reservation
     from .associations import synchroniser_stock_don
+    from .besoins import actualiser_besoin_du_don
 
     res = (
         Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
@@ -155,25 +161,29 @@ def changer_statut_don(don_id, code, acteur):
     if code == Don.Statut.COLLECTE and association is not None:
         notifier(
             association,
-            f"Don remis : {don.titre}",
-            f"Le donateur {don.donateur.nom} a confirmé la remise du don « {don.titre} » ({don.ref}).",
+            gettext_lazy("Don remis : %(don)s"),
+            gettext_lazy("Le donateur %(nom)s a confirmé la remise du don « %(don)s » (%(ref)s)."),
             don_lien,
+            nom=don.donateur.nom, don=don.titre, ref=don.ref,
         )
     elif code == Don.Statut.RECU:
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, association, acteur)
+        actualiser_besoin_du_don(don)
         notifier(
             don.donateur,
-            f"Don reçu : {don.titre}",
-            f"L'association a confirmé la réception de votre don « {don.titre} » ({don.ref}).",
+            gettext_lazy("Don reçu : %(don)s"),
+            gettext_lazy("L'association a confirmé la réception de votre don « %(don)s » (%(ref)s)."),
             don_lien,
+            don=don.titre, ref=don.ref,
         )
     elif code == Don.Statut.DISTRIBUE:
         synchroniser_stock_don(don, MouvementStock.Type.SORTIE, association, acteur)
         notifier(
             don.donateur,
-            f"Don distribué : {don.titre}",
-            f"Votre don « {don.titre} » ({don.quantite} unité(s), {don.ref}) a été distribué aux bénéficiaires.",
+            gettext_lazy("Don distribué : %(don)s"),
+            gettext_lazy("Votre don « %(don)s » (%(quantite)s unité(s), %(ref)s) a été distribué aux bénéficiaires."),
             don_lien,
+            don=don.titre, quantite=don.quantite, ref=don.ref,
         )
     if code == Don.Statut.DISTRIBUE:
         # Remise directe au bénéficiaire : la demande liée passe en livraison.

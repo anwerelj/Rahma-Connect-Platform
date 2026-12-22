@@ -1,3 +1,4 @@
+{% if field.is_hidden %}{{ field }}{% else %}
 <div class="field{% if field.errors %} has-error{% endif %}">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
@@ -5,3 +6,4 @@
     <p class="err">{{ e }}</p>
   {% endfor %}
 </div>
+{% endif %}

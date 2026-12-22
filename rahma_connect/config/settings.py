@@ -25,6 +25,10 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me-rahma-connect")
 # Mode développement (mettre DEBUG=False dans .env en production)
 DEBUG = env_bool("DEBUG", True)
 
+# Prévision des besoins : tant que l'historique réel est trop court, montrer un jeu de
+# données de démonstration (signalé comme tel). Désactivé par défaut en production.
+PREVISIONS_DEMO = env_bool("PREVISIONS_DEMO", DEBUG)
+
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
 
 
@@ -44,6 +48,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",  # langue : cookie du sélecteur, sinon celle du navigateur
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -153,6 +158,10 @@ SIMPLE_JWT = {
 
 # Paramètres régionaux du projet.
 LANGUAGE_CODE = "fr"
+# Interface multilingue (BF12). Traductions : core/locale/, voir README.
+LANGUAGES = [("fr", "Français"), ("ar", "العربية")]
+LANGUAGE_COOKIE_AGE = 365 * 24 * 60 * 60
+LANGUAGE_COOKIE_SAMESITE = "Lax"
 TIME_ZONE = "Africa/Tunis"
 USE_I18N = True
 USE_TZ = True

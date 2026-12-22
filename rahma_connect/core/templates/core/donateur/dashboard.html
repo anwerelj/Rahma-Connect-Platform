@@ -1,17 +1,25 @@
 ﻿{% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Tableau de bord{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Tableau de bord" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Bienvenue, {{ current_user.nom }}</h1><p class="muted">Voici l'état de vos dons.</p></div>
-  <a class="btn btn-primary" href="{% url 'don_nouveau' %}">Publier un don</a></div>
+<div class="page-head"><div><h1>{% blocktranslate with nom=current_user.nom %}Bienvenue, {{ nom }}{% endblocktranslate %}</h1><p class="muted">{% translate "Voici l'état de vos dons." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'don_nouveau' %}">{% translate "Publier un don" %}</a></div>
 {% include "core/partials/stat_cards.html" %}
+{% include "core/partials/charts.html" %}
+{% if impact.dons_redistribues %}
+<div class="card impact-card">
+  <h2>{% translate "Votre impact" %}</h2>
+  <p>{% if impact.dons_redistribues == 1 %}{% blocktranslate %}Un de vos dons est arrivé jusqu'aux bénéficiaires{% endblocktranslate %}{% else %}{% blocktranslate with n=impact.dons_redistribues %}{{ n }} de vos dons sont arrivés jusqu'aux bénéficiaires{% endblocktranslate %}{% endif %}{% if impact.beneficiaires_aides == 1 %}{% blocktranslate %}, et 1 personne a confirmé avoir reçu votre aide{% endblocktranslate %}{% elif impact.beneficiaires_aides %}{% blocktranslate with n=impact.beneficiaires_aides %}, et {{ n }} personnes ont confirmé avoir reçu votre aide{% endblocktranslate %}{% endif %}. {% translate "Merci !" %}</p>
+  <a href="{% url 'impact' %}">{% translate "Voir l'impact de toute la plateforme" %} <span class="arrow" aria-hidden="true">→</span></a>
+</div>
+{% endif %}
 <div class="card">
-  <div class="row-between"><h2>Mes derniers dons</h2><a href="{% url 'mes_dons' %}">Tout voir →</a></div>
+  <div class="row-between"><h2>{% translate "Mes derniers dons" %}</h2><a href="{% url 'mes_dons' %}">{% translate "Tout voir" %} <span class="arrow" aria-hidden="true">→</span></a></div>
   <div class="list">
     {% for d in recent %}
-      <div class="list-item"><div class="grow"><strong><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></strong><small class="muted block">{{ d.ref }} · {{ d.date_publication|date:"d/m/Y" }}</small></div>
+      <div class="list-item"><div class="grow"><strong><a href="{% url 'don_detail' d.id %}"><bdi>{{ d.titre }}</bdi></a></strong><small class="muted block"><bdi>{{ d.ref }}</bdi> · {{ d.date_publication|date:"d/m/Y" }}</small></div>
         {{ d.statut|badge:"donation" }}</div>
-    {% empty %}<p class="empty">Vous n'avez pas encore publié de don.</p>{% endfor %}
+    {% empty %}<p class="empty">{% translate "Vous n'avez pas encore publié de don." %}</p>{% endfor %}
   </div>
 </div>
 {% endblock %}

@@ -1,24 +1,25 @@
-{% load ui %}
+{% load i18n ui %}
 <article class="card don-card">
   {% if d.photo %}<img class="don-thumb" src="{{ d.photo.url }}" alt="" loading="lazy">{% endif %}
   <div class="don-body">
 
     <div class="row-between">
-      <span class="tag">{{ d.categorie.nom }}</span>
+      <span class="tag">{{ d.categorie.nom|traduit }}</span>
       {{ d.statut|badge:"donation" }}
     </div>
 
     <h3><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></h3>
-    <p class="muted">{{ d.description|truncatechars:80 }}</p>
+    <p class="muted saisi">{{ d.description|truncatechars:80 }}</p>
 
     <ul class="meta">
-      <li>{{ d.localisation }}{% if d.distance_km is not None %} · {{ d.distance_km }} km{% endif %}</li>
-      <li>Quantité : {{ d.quantite }}</li>
-      <li>État : {{ d.etat }}</li>
+      <li><bdi>{{ d.localisation }}</bdi>{% if d.distance_km is not None %} · {% blocktranslate with km=d.distance_km %}{{ km }} km{% endblocktranslate %}{% endif %}</li>
+      <li>{% translate "Quantité :" %} {{ d.quantite }}</li>
+      <li>{% translate "État :" %} {{ d.get_etat_display }}</li>
       {% if d.date_limite %}
-      <li class="warn">{% if d.est_expire %}Expiré le{% else %}Avant le{% endif %} {{ d.date_limite|date:"d/m/Y" }}</li>
+      <li class="warn">{% if d.est_expire %}{% translate "Expiré le" %}{% else %}{% translate "Avant le" %}{% endif %} {{ d.date_limite|date:"d/m/Y" }}</li>
       {% endif %}
     </ul>
 
+    {% if d.criteres %}{% include "core/partials/score.html" %}{% endif %}
   </div>
 </article>

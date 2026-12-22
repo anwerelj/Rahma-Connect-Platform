@@ -11,9 +11,12 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from core.views.common import changer_langue
+
 urlpatterns = [
     path("api/", include("core.api.urls")),
     path("django-admin/", admin.site.urls),
+    path("langue/", changer_langue, name="set_language"),
     path("", include("core.urls")),
 ]
 

@@ -1,13 +1,13 @@
 {% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Signalements{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Signalements" %}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Signalements</h1><p class="muted">Problèmes signalés par les utilisateurs concernant des dons ou des demandes.</p></div>
+  <div><h1>{% translate "Signalements" %}</h1><p class="muted">{% translate "Problèmes signalés par les utilisateurs concernant des dons ou des demandes." %}</p></div>
 </div>
 
 <div class="actions" style="margin-top:0; margin-bottom:1rem;">
-  <a class="chip {% if not status_filter %}on{% endif %}" href="{% url 'admin_signalements' %}">Tous</a>
+  <a class="chip {% if not status_filter %}on{% endif %}" href="{% url 'admin_signalements' %}">{% translate "Tous" %}</a>
   {% for code, label in statuses %}
     <a class="chip {% if status_filter == code %}on{% endif %}" href="?statut={{ code }}">{{ label }}</a>
   {% endfor %}
@@ -18,26 +18,26 @@
     <div class="list-item">
       <div class="grow">
         <strong>{{ s.motif }}</strong> {{ s.statut|badge:"report" }}
-        {% if s.description %}<p class="small" style="margin:.3rem 0">{{ s.description }}</p>{% endif %}
+        {% if s.description %}<p class="small saisi" style="margin:.3rem 0">{{ s.description }}</p>{% endif %}
         <small class="muted block">
-          Par {{ s.auteur.nom }} · {{ s.date|date:"d/m/Y H:i" }}
-          {% if s.don %} · Don <a href="{% url 'don_detail' s.don.pk %}">{{ s.don.ref }}</a>{% endif %}
-          {% if s.demande %} · Demande #{{ s.demande.pk }} ({{ s.demande.titre }}){% endif %}
-          {% if s.traite_par %} · Traité par {{ s.traite_par.nom }}{% endif %}
+          <bdi>{% blocktranslate with nom=s.auteur.nom %}Par {{ nom }}{% endblocktranslate %}</bdi> · {{ s.date|date:"d/m/Y H:i" }}
+          {% if s.don %} · {% translate "Don" %} <a href="{% url 'don_detail' s.don.pk %}"><bdi>{{ s.don.ref }}</bdi></a>{% endif %}
+          {% if s.demande %} · {% blocktranslate with numero=s.demande.pk %}Demande #{{ numero }}{% endblocktranslate %} (<bdi>{{ s.demande.titre }}</bdi>){% endif %}
+          {% if s.traite_par %} · <bdi>{% blocktranslate with nom=s.traite_par.nom %}Traité par {{ nom }}{% endblocktranslate %}</bdi>{% endif %}
         </small>
       </div>
       {% if s.statut != "TRAITE" %}
         <form method="post" action="{% url 'admin_traiter_signalement' s.pk %}" class="inline-form">
           {% csrf_token %}
           {% if s.statut == "OUVERT" %}
-            <button class="btn btn-soft btn-sm" type="submit" name="statut" value="EN_COURS">Prendre en charge</button>
+            <button class="btn btn-soft btn-sm" type="submit" name="statut" value="EN_COURS">{% translate "Prendre en charge" %}</button>
           {% endif %}
-          <button class="btn btn-primary btn-sm" type="submit" name="statut" value="TRAITE">Marquer traité</button>
+          <button class="btn btn-primary btn-sm" type="submit" name="statut" value="TRAITE">{% translate "Marquer traité" %}</button>
         </form>
       {% endif %}
     </div>
   {% empty %}
-    <p class="empty">Aucun signalement trouvé.</p>
+    <p class="empty">{% translate "Aucun signalement trouvé." %}</p>
   {% endfor %}
 </div>
 {% endblock %}

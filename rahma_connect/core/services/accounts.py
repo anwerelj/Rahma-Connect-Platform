@@ -10,10 +10,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.translation import gettext as _
+from django.utils.translation import override
 
 from ..models import ProfilAssociation, ProfilBeneficiaire, ProfilDonateur, Utilisateur
 from .errors import ActionRefusee
-from .tracking import envoyer_email
+from .tracking import ecrire_a, langue_de
 
 _PROFILS = {
     Utilisateur.Role.DONATEUR: ProfilDonateur,
@@ -30,7 +32,7 @@ CHAMPS_PROFIL_MODIFIABLES = {
 }
 
 # Champs du compte modifiables depuis "Mon profil" (jamais le rôle ni is_active).
-CHAMPS_COMPTE_MODIFIABLES = ("nom", "email", "telephone", "ville", "adresse", "latitude", "longitude")
+CHAMPS_COMPTE_MODIFIABLES = ("nom", "email", "telephone", "ville", "adresse", "latitude", "longitude", "langue")
 
 ROLES_INSCRIPTION = [
     (value, label) for value, label in Utilisateur.Role.choices if value != Utilisateur.Role.ADMIN
@@ -68,7 +70,7 @@ def inscrire_utilisateur(*, nom, email, password, role, telephone="", ville="", 
         raise ActionRefusee(f"Rôle d'inscription invalide : {role}")
     email = email.strip().lower()
     if not email_disponible(email):
-        raise ActionRefusee("Cette adresse e-mail est déjà utilisée.")
+        raise ActionRefusee(_("Cette adresse e-mail est déjà utilisée."))
     validate_password(password, Utilisateur(email=email, nom=nom))
 
     user = Utilisateur.objects.create_user(
@@ -90,7 +92,7 @@ def mettre_a_jour_profil(user, *, profil=None, **champs):
     if "email" in champs:
         champs["email"] = champs["email"].strip().lower()
         if not email_disponible(champs["email"], sauf=user):
-            raise ActionRefusee("Cette adresse e-mail est déjà utilisée.")
+            raise ActionRefusee(_("Cette adresse e-mail est déjà utilisée."))
     for nom, valeur in champs.items():
         setattr(user, nom, valeur)
     if champs:
@@ -114,6 +116,13 @@ def _maj_profil_role(user, donnees):
         raise ActionRefusee(" ".join(exc.messages)) from exc
     profil.save()
     return profil
+
+
+def definir_langue(user, langue):
+    """Langue des notifications et des e-mails (BF12). Une langue inconnue est ignorée."""
+    if langue in Utilisateur.Langue.values and langue != user.langue:
+        user.langue = langue
+        user.save(update_fields=["langue"])
 
 
 # ---------------------------------------------------------------------------
@@ -142,7 +151,7 @@ def changer_mot_de_passe(user, actuel, nouveau):
     nouveau est trop faible. Les sessions JWT existantes sont révoquées.
     """
     if not user.check_password(actuel):
-        raise ActionRefusee("Mot de passe actuel incorrect.")
+        raise ActionRefusee(_("Mot de passe actuel incorrect."))
     _definir_mot_de_passe(user, nouveau)
 
 
@@ -159,15 +168,12 @@ def demander_reinitialisation(email, construire_lien):
         return
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    envoyer_email(
-        "[Rahma Connect] Réinitialisation de votre mot de passe",
-        f"Bonjour {user.nom},\n\n"
-        f"Cliquez sur ce lien pour réinitialiser votre mot de passe :\n{construire_lien(uid, token)}\n\n"
-        f"Ce lien ne fonctionne qu'une seule fois. Si vous n'êtes pas à l'origine de cette "
-        f"demande, ignorez cet e-mail.\n\n"
-        f"Cordialement,\nL'équipe Rahma Connect",
-        [user.email],
-    )
+    with override(langue_de(user)):
+        ecrire_a(user, _("Réinitialisation de votre mot de passe"), "\n\n".join((
+            f"{_('Cliquez sur ce lien pour réinitialiser votre mot de passe :')}\n{construire_lien(uid, token)}",
+            _("Ce lien ne fonctionne qu'une seule fois. Si vous n'êtes pas à l'origine de cette demande, "
+              "ignorez cet e-mail."),
+        )))
 
 
 def utilisateur_du_lien(uidb64, token):
@@ -183,6 +189,6 @@ def reinitialiser_mot_de_passe(uidb64, token, nouveau):
     """Définit le nouveau mot de passe à partir d'un lien reçu par e-mail."""
     user = utilisateur_du_lien(uidb64, token)
     if user is None:
-        raise ActionRefusee("Ce lien de réinitialisation est invalide ou a expiré.")
+        raise ActionRefusee(_("Ce lien de réinitialisation est invalide ou a expiré."))
     _definir_mot_de_passe(user, nouveau)
     return user

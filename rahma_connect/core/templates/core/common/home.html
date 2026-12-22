@@ -1,91 +1,92 @@
 ﻿{% extends "core/common/base.html" %}
-{% block title %}Accueil{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Accueil" %}{% endblock %}
 {% block content %}
 <div class="home-page">
   <section class="hero home-hero">
     <div class="hero-text">
-      <span class="eyebrow"><span class="eyebrow-dot"></span> La solidarité, simplement</span>
-      <h1>Chaque geste compte.<br><span>Chaque don trouve sa place.</span></h1>
-      <p>Rahma Connect rapproche les donateurs, les associations et les personnes qui en ont besoin. Une plateforme simple pour transformer la générosité en aide concrète.</p>
+      <span class="eyebrow"><span class="eyebrow-dot"></span> {% translate "La solidarité, simplement" %}</span>
+      <h1>{% translate "Chaque geste compte." %}<br><span>{% translate "Chaque don trouve sa place." %}</span></h1>
+      <p>{% translate "Rahma Connect rapproche les donateurs, les associations et les personnes qui en ont besoin. Une plateforme simple pour transformer la générosité en aide concrète." %}</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="{% url 'register' %}">Rejoindre la communauté <span aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href="#about">Découvrir notre mission</a>
+        <a class="btn btn-primary" href="{% url 'register' %}">{% translate "Rejoindre la communauté" %} <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#about">{% translate "Découvrir notre mission" %}</a>
       </div>
       <div class="home-trust">
         <span class="trust-icon" aria-hidden="true">✓</span>
-        <span>Une démarche locale, humaine et transparente</span>
+        <span>{% translate "Une démarche locale, humaine et transparente" %}</span>
       </div>
     </div>
-    <div class="home-visual" aria-label="Un don passe du donateur à l'association, puis au bénéficiaire">
+    <div class="home-visual" aria-label="{% translate "Un don passe du donateur à l'association, puis au bénéficiaire" %}">
       <div class="visual-orbit orbit-one"></div>
       <div class="visual-orbit orbit-two"></div>
-      <div class="visual-label">La chaîne de solidarité</div>
+      <div class="visual-label">{% translate "La chaîne de solidarité" %}</div>
       <div class="visual-center">
         <span class="visual-heart" aria-hidden="true">♡</span>
-        <strong>Un geste<br>qui rapproche</strong>
-        <small>La solidarité en mouvement</small>
+        <strong>{% translate "Un geste" %}<br>{% translate "qui rapproche" %}</strong>
+        <small>{% translate "La solidarité en mouvement" %}</small>
       </div>
       <div class="visual-node node-donor">
         <span class="node-icon" aria-hidden="true">01</span>
-        <span><strong>Donateur</strong><small>Je partage</small></span>
+        <span><strong>{% translate "Donateur" %}</strong><small>{% translate "Je partage" %}</small></span>
       </div>
       <div class="visual-node node-association">
         <span class="node-icon" aria-hidden="true">02</span>
-        <span><strong>Association</strong><small>Elle accompagne</small></span>
+        <span><strong>{% translate "Association" %}</strong><small>{% translate "Elle accompagne" %}</small></span>
       </div>
       <div class="visual-node node-beneficiary">
         <span class="node-icon" aria-hidden="true">03</span>
-        <span><strong>Bénéficiaire</strong><small>Il reçoit une aide</small></span>
+        <span><strong>{% translate "Bénéficiaire" %}</strong><small>{% translate "Il reçoit une aide" %}</small></span>
       </div>
       <span class="visual-spark spark-one" aria-hidden="true">✦</span>
       <span class="visual-spark spark-two" aria-hidden="true">✦</span>
     </div>
   </section>
 
-  <section class="home-roles" aria-label="Les acteurs de Rahma Connect">
-    <p>Une même plateforme pour faire le lien entre</p>
+  <section class="home-roles" aria-label="{% translate "Les acteurs de Rahma Connect" %}">
+    <p>{% translate "Une même plateforme pour faire le lien entre" %}</p>
     <div>
-      <span><i class="role-dot role-dot-donor" aria-hidden="true"></i> Donateurs</span>
-      <span><i class="role-dot role-dot-association" aria-hidden="true"></i> Associations</span>
-      <span><i class="role-dot role-dot-beneficiary" aria-hidden="true"></i> Bénéficiaires</span>
-      <span><i class="role-dot role-dot-logistics" aria-hidden="true"></i> Partenaires logistiques</span>
+      <span><i class="role-dot role-dot-donor" aria-hidden="true"></i> {% translate "Donateurs" %}</span>
+      <span><i class="role-dot role-dot-association" aria-hidden="true"></i> {% translate "Associations" %}</span>
+      <span><i class="role-dot role-dot-beneficiary" aria-hidden="true"></i> {% translate "Bénéficiaires" %}</span>
+      <span><i class="role-dot role-dot-logistics" aria-hidden="true"></i> {% translate "Partenaires logistiques" %}</span>
     </div>
   </section>
 
   <section class="section home-section" id="about">
     <div class="section-intro">
-      <span class="section-kicker">À PROPOS</span>
-      <h2>La solidarité mérite un lien simple et fiable.</h2>
-      <p>Les besoins sont là. Les dons aussi. Rahma Connect facilite leur rencontre et accompagne chaque étape, du partage à la distribution.</p>
+      <span class="section-kicker">{% translate "À PROPOS" %}</span>
+      <h2>{% translate "La solidarité mérite un lien simple et fiable." %}</h2>
+      <p>{% translate "Les besoins sont là. Les dons aussi. Rahma Connect facilite leur rencontre et accompagne chaque étape, du partage à la distribution." %}</p>
     </div>
     <div class="home-feature-grid">
       <article class="home-feature">
         <span class="feature-number">01</span>
-        <h3>Donner facilement</h3>
-        <p>Publiez un don et rendez-le visible auprès des associations qui peuvent en avoir besoin.</p>
+        <h3>{% translate "Donner facilement" %}</h3>
+        <p>{% translate "Publiez un don et rendez-le visible auprès des associations qui peuvent en avoir besoin." %}</p>
       </article>
       <article class="home-feature">
         <span class="feature-number">02</span>
-        <h3>Agir au bon endroit</h3>
-        <p>Les associations repèrent les dons et les besoins pour organiser une aide adaptée.</p>
+        <h3>{% translate "Agir au bon endroit" %}</h3>
+        <p>{% translate "Les associations repèrent les dons et les besoins pour organiser une aide adaptée." %}</p>
       </article>
       <article class="home-feature">
         <span class="feature-number">03</span>
-        <h3>Suivre chaque étape</h3>
-        <p>Les demandes, réservations et livraisons sont suivies sur une même plateforme.</p>
+        <h3>{% translate "Suivre chaque étape" %}</h3>
+        <p>{% translate "Les demandes, réservations et livraisons sont suivies sur une même plateforme." %}</p>
       </article>
     </div>
   </section>
 
   <section class="home-contact" id="contact">
     <div>
-      <span class="section-kicker">CONTACT</span>
-      <h2>Envie de faire partie du mouvement&nbsp;?</h2>
-      <p>Créez votre compte pour proposer un don, exprimer un besoin ou agir avec votre association.</p>
+      <span class="section-kicker">{% translate "CONTACT" %}</span>
+      <h2>{% translate "Envie de faire partie du mouvement&nbsp;?" %}</h2>
+      <p>{% translate "Créez votre compte pour proposer un don, exprimer un besoin ou agir avec votre association." %}</p>
     </div>
     <div class="hero-actions">
-      <a class="btn btn-light" href="{% url 'register' %}">Créer un compte <span aria-hidden="true">→</span></a>
-      <a class="contact-login" href="{% url 'login' %}">J'ai déjà un compte</a>
+      <a class="btn btn-light" href="{% url 'register' %}">{% translate "Créer un compte" %} <span class="arrow" aria-hidden="true">→</span></a>
+      <a class="contact-login" href="{% url 'login' %}">{% translate "J'ai déjà un compte" %}</a>
     </div>
   </section>
 </div>

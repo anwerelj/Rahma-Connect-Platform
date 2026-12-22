@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import views, views_demandes, views_dons, views_gestion
+from . import views, views_besoins, views_demandes, views_dons, views_gestion, views_logistique
 
 app_name = "api"
 
@@ -20,6 +20,10 @@ urlpatterns = [
     # Catalogue
     path("categories/", views.CategorieListView.as_view(), name="categories"),
 
+    # Tableaux de bord (BF10) et impact social (BF13)
+    path("tableau-de-bord/", views.TableauDeBordView.as_view(), name="tableau_de_bord"),
+    path("impact/", views.ImpactView.as_view(), name="impact"),
+
     # Dons (BF2)
     path("dons/", views_dons.DonListCreateView.as_view(), name="dons"),
     path("dons/<int:pk>/", views_dons.DonDetailView.as_view(), name="don_detail"),
@@ -34,6 +38,28 @@ urlpatterns = [
     path("demandes/<int:pk>/dons-compatibles/", views_demandes.DemandeDonsCompatiblesView.as_view(),
          name="demande_dons_compatibles"),
     path("demandes/<int:pk>/reserver/", views_demandes.DemandeReserverView.as_view(), name="demande_reserver"),
+
+    # Besoins des associations (BF4)
+    path("besoins/", views_besoins.BesoinListCreateView.as_view(), name="besoins"),
+    path("besoins/<int:pk>/", views_besoins.BesoinDetailView.as_view(), name="besoin_detail"),
+    path("besoins/<int:pk>/statut/", views_besoins.BesoinStatutView.as_view(), name="besoin_statut"),
+    path("besoins/<int:pk>/dons-compatibles/", views_besoins.BesoinDonsCompatiblesView.as_view(),
+         name="besoin_dons_compatibles"),
+    path("besoins/<int:pk>/reserver/", views_besoins.BesoinReserverView.as_view(), name="besoin_reserver"),
+
+    # Réservations (BF4)
+    path("reservations/", views_logistique.ReservationListView.as_view(), name="reservations"),
+    path("reservations/<int:pk>/", views_logistique.ReservationDetailView.as_view(), name="reservation_detail"),
+    path("reservations/<int:pk>/reponse/", views_logistique.ReservationReponseView.as_view(),
+         name="reservation_reponse"),
+
+    # Missions de livraison (BF6)
+    path("missions/", views_logistique.MissionListCreateView.as_view(), name="missions"),
+    path("missions/<int:pk>/", views_logistique.MissionDetailView.as_view(), name="mission_detail"),
+    path("missions/<int:pk>/avancer/", views_logistique.MissionAvancerView.as_view(), name="mission_avancer"),
+
+    # Confirmation par QR code ou référence (BF11)
+    path("scan/", views_logistique.ScanView.as_view(), name="scan"),
 
     # Notifications mobiles (consultation, suivi non lu, lecture)
     path("notifications/", views.NotificationListView.as_view(), name="notifications"),

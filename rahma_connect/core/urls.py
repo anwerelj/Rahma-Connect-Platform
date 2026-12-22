@@ -2,17 +2,18 @@
 from django.urls import path
 from .views import (
     # Pages communes
-    home, login_view, register_view, logout_view, dashboard, profil, change_status,
+    home, login_view, register_view, logout_view, dashboard, impact, profil, change_status,
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
-    signalement_nouveau,
+    signalement_nouveau, scanner,
     # Donateur
     mes_dons, don_nouveau, don_modifier, reservations, donation_detail, don_qr,
     # Bénéficiaire
     mes_demandes, demande_nouvelle, demande_modifier, demande_detail,
     # Association
     donations_list, asso_demandes, asso_demande_dons, asso_besoins, asso_besoin_nouveau,
+    asso_besoin_detail, asso_besoin_modifier, asso_besoin_dons,
     asso_stock, asso_stock_mouvement, asso_stock_seuils, asso_distribution,
     # Logistique
     missions, mission_detail,
@@ -35,6 +36,7 @@ urlpatterns = [
 
     # pages communes à tous les rôles connectés
     path("tableau-de-bord/", dashboard, name="dashboard"),
+    path("impact/", impact, name="impact"),
     path("profil/", profil, name="profil"),
     path("action/", change_status, name="change_status"),
     path("notifications/", notifications_list, name="notifications_list"),
@@ -44,6 +46,7 @@ urlpatterns = [
     path("notifications/<int:pk>/", notification_detail, name="notification_detail"),
     path("notifications/statut/", notifications_status, name="notifications_status"),
     path("signalements/nouveau/", signalement_nouveau, name="signalement_nouveau"),
+    path("scanner/", scanner, name="scanner"),
 
     # dons (partagés entre plusieurs rôles)
     path("dons/", donations_list, name="dons_liste"),
@@ -67,6 +70,9 @@ urlpatterns = [
     path("association/demandes/<int:pk>/trouver-un-don/", asso_demande_dons, name="asso_demande_dons"),
     path("association/besoins/", asso_besoins, name="asso_besoins"),
     path("association/besoins/nouveau/", asso_besoin_nouveau, name="asso_besoin_nouveau"),
+    path("association/besoins/<int:pk>/", asso_besoin_detail, name="asso_besoin_detail"),
+    path("association/besoins/<int:pk>/modifier/", asso_besoin_modifier, name="asso_besoin_modifier"),
+    path("association/besoins/<int:pk>/trouver-un-don/", asso_besoin_dons, name="asso_besoin_dons"),
     path("association/stock/", asso_stock, name="asso_stock"),
     path("association/stock/<int:pk>/mouvement/", asso_stock_mouvement, name="asso_stock_mouvement"),
     path("association/stock/<int:pk>/seuils/", asso_stock_seuils, name="asso_stock_seuils"),

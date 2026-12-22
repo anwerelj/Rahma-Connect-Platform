@@ -1,10 +1,12 @@
 ﻿{% extends "core/common/base.html" %}
-{% block title %}Nouveau besoin{% endblock %}
+{% load i18n %}
+{% block title %}{% if besoin %}{% translate "Modifier le besoin" %}{% else %}{% translate "Nouveau besoin" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Nouveau besoin</h1></div></div>
+<div class="page-head"><div><h1>{% if besoin %}{% translate "Modifier le besoin" %}{% else %}{% translate "Nouveau besoin" %}{% endif %}</h1></div></div>
 <form class="card form-card" method="post" novalidate>
   {% csrf_token %}
+  {% for e in form.non_field_errors %}<div class="flash flash-error">{{ e }}</div>{% endfor %}
   <div class="grid-2">{% for field in form %}{% include "core/partials/field.html" %}{% endfor %}</div>
-  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'asso_besoins' %}">Annuler</a><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+  <div class="form-actions"><a class="btn btn-ghost" href="{% if besoin %}{% url 'asso_besoin_detail' besoin.id %}{% else %}{% url 'asso_besoins' %}{% endif %}">{% translate "Annuler" %}</a><button class="btn btn-primary" type="submit">{% translate "Enregistrer" %}</button></div>
 </form>
 {% endblock %}

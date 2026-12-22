@@ -1,0 +1,5 @@
+{% if charts %}
+<div class="grid-2 charts">
+  {% for g in charts %}{% include "core/partials/chart.html" %}{% endfor %}
+</div>
+{% endif %}

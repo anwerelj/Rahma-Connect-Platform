@@ -7,8 +7,10 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
+from django.utils.translation import gettext as _
 
 from .. import services
+from ..data import traduire_nom
 from ..decorators import role_required
 from ..forms import CategoryForm
 from ..models import Categorie, Signalement, Utilisateur
@@ -32,8 +34,8 @@ def admin_toggle_utilisateur(request, pk):
     except services.ActionRefusee as exc:
         messages.error(request, exc.message)
     else:
-        etat = "réactivé" if cible.is_active else "bloqué"
-        messages.success(request, f"Le compte de {cible.nom} a été {etat}.")
+        texte = _("Le compte de %(nom)s a été réactivé.") if cible.is_active else _("Le compte de %(nom)s a été bloqué.")
+        messages.success(request, texte % {"nom": cible.nom})
     return redirect("admin_utilisateurs")
 
 
@@ -55,7 +57,7 @@ def admin_verifier_association(request, pk):
     except services.ActionRefusee as exc:
         messages.error(request, exc.message)
     else:
-        messages.success(request, "Le statut de vérification de l'association a été mis à jour.")
+        messages.success(request, _("Le statut de vérification de l'association a été mis à jour."))
     return redirect("admin_associations")
 
 
@@ -73,7 +75,7 @@ def admin_categories(request):
         except services.ActionRefusee as exc:
             form.add_error("nom", exc.message)
         else:
-            messages.success(request, "Catégorie ajoutée.")
+            messages.success(request, _("Catégorie ajoutée."))
             return redirect("admin_categories")
     return render(request, "core/admin/categories.html", {
         "categories": Categorie.objects.all(),
@@ -90,8 +92,8 @@ def admin_toggle_categorie(request, pk):
     except services.Introuvable:
         raise Http404("Catégorie introuvable")
     else:
-        etat = "activée" if cat.active else "désactivée"
-        messages.success(request, f"La catégorie « {cat.nom} » a été {etat}.")
+        texte = _("La catégorie « %(nom)s » a été activée.") if cat.active else _("La catégorie « %(nom)s » a été désactivée.")
+        messages.success(request, texte % {"nom": traduire_nom(cat.nom)})
     return redirect("admin_categories")
 
 
@@ -120,5 +122,5 @@ def admin_traiter_signalement(request, pk):
     except services.ActionRefusee as exc:
         messages.error(request, exc.message)
     else:
-        messages.success(request, "Signalement mis à jour.")
+        messages.success(request, _("Signalement mis à jour."))
     return redirect("admin_signalements")

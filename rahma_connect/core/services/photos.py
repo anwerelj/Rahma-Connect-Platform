@@ -12,6 +12,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.utils.translation import gettext as _
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .errors import ActionRefusee
@@ -25,15 +26,15 @@ def preparer_photo(fichier):
     """Valide et nettoie une photo envoyée. Renvoie un ContentFile JPEG."""
     max_octets = settings.DON_PHOTO_MAX_OCTETS
     if fichier.size > max_octets:
-        raise ActionRefusee(f"La photo dépasse la taille maximale ({max_octets // (1024 * 1024)} Mo).")
+        raise ActionRefusee(_("La photo dépasse la taille maximale (%(mo)s Mo).") % {"mo": max_octets // (1024 * 1024)})
     try:
         fichier.seek(0)
         image = Image.open(fichier)
         if image.format not in FORMATS_ACCEPTES:
-            raise ActionRefusee("Format de photo non accepté (JPEG, PNG ou WEBP uniquement).")
+            raise ActionRefusee(_("Format de photo non accepté (JPEG, PNG ou WEBP uniquement)."))
         image.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        raise ActionRefusee("Le fichier envoyé n'est pas une image valide.")
+        raise ActionRefusee(_("Le fichier envoyé n'est pas une image valide."))
 
     image = ImageOps.exif_transpose(image)  # garde la bonne orientation avant de supprimer l'EXIF
     if image.mode != "RGB":

@@ -38,6 +38,17 @@ class DonSerializer(serializers.ModelSerializer):
         return distance_entre(request.user, don) if request else None
 
 
+class DonCompatibleSerializer(DonSerializer):
+    """Don proposé pour une demande, avec son score sur 100 et le détail des critères (§8.2)."""
+
+    score = serializers.IntegerField(read_only=True)
+    criteres = serializers.ListField(child=serializers.DictField(), read_only=True)
+
+    class Meta(DonSerializer.Meta):
+        fields = DonSerializer.Meta.fields + ["score", "criteres"]
+        read_only_fields = fields
+
+
 class HistoriqueSerializer(serializers.ModelSerializer):
     acteur = serializers.CharField(source="acteur.nom", default=None, read_only=True)
 

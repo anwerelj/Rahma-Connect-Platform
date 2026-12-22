@@ -27,7 +27,29 @@ Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la conso
 
 Tests : `python manage.py test core`
 
+Découvrir le projet pas à pas : [DEMO_SCENARIO.md](DEMO_SCENARIO.md) (installation, scénario complet, tests).
+
 Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
+
+## Langues : français et arabe (BF12)
+
+Le bouton « العربية / Français » change la langue (cookie d'un an) ; sans choix, celle du navigateur est utilisée,
+et le français par défaut. En arabe, la page passe de droite à gauche (`dir="rtl"`).
+
+Toutes les pages sont traduites. Les notifications et les e-mails sont écrits dans la langue du destinataire
+(`Utilisateur.langue`, enregistrée à l'inscription, à la connexion et par le bouton de langue ; français si elle est vide).
+L'app mobile peut la changer : `PATCH /api/auth/me/` avec `{"langue": "ar"}` (ou `"fr"`).
+
+Ajouter un texte traduit (le texte français sert d'identifiant) :
+
+1. Le marquer : `{% translate "Texte" %}` dans un template (avec `{% load i18n %}`), `_("Texte")` en Python ;
+   pour `app.js`, `t("Texte")` et l'ajouter à `TEXTES_JS` (`core/context_processors.py`).
+2. Ajouter `msgid` / `msgstr` dans `core/locale/ar/LC_MESSAGES/django.po`.
+3. Lancer `python manage.py traductions` (liste les textes manquants et compile le `.mo`, sans GNU gettext),
+   redémarrer le serveur, puis versionner le `.po` **et** le `.mo`.
+
+Un test échoue si un texte marqué n'est pas traduit ou si le `.mo` n'est pas à jour.
+En CSS, utiliser `margin-inline-start`, `inset-inline-end`, etc. plutôt que `left` / `right`.
 
 ## API REST (application mobile)
 
@@ -40,12 +62,14 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
 | POST | `/api/auth/verify/` | `{token}` | 200 si valide |
 | POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
-| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, profil?}` | 201 `{access, refresh, user}` |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, langue?, profil?}` | 201 `{access, refresh, user}` |
 | GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
 | POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
 | POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
+| GET | `/api/tableau-de-bord/` | — | `{indicateurs, graphiques, impact?, previsions?}` du rôle connecté (mêmes chiffres que le web) |
+| GET | `/api/impact/` | — | impact de la plateforme : `beneficiaires_aides`, `dons_redistribues`, `unites_distribuees`, `livraisons`, `par_categorie`, + `indicateurs`, `graphique` |
 | GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
 | POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
 | GET | `/api/dons/<id>/` | — | détail + `historique` (un donateur ne voit que ses dons) |
@@ -57,12 +81,27 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | GET | `/api/demandes/<id>/` | — | détail + `historique` + `don` réservé |
 | PATCH | `/api/demandes/<id>/` | champs partiels | demande modifiée (tant qu'elle est en attente) |
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
-| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
+| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du meilleur `score` (sur 100) au moins bon, avec `criteres` |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/besoins/` | `?statut=ACTIF\|SATISFAIT\|ANNULE` | besoins de l'association connectée, actifs et prioritaires d'abord |
+| POST | `/api/besoins/` | `{description, categorie, quantite, priorite?, localisation}` | 201, besoin déclaré (associations) |
+| GET | `/api/besoins/<id>/` | — | détail + `reservations` liées |
+| PATCH | `/api/besoins/<id>/` | champs partiels | besoin modifié (tant qu'il est actif) |
+| POST | `/api/besoins/<id>/statut/` | `{statut}` : `SATISFAIT`, `ANNULE`, `ACTIF` (rouvrir) | besoin mis à jour |
+| GET | `/api/besoins/<id>/dons-compatibles/` | — | dons disponibles de la catégorie, avec `score` et `criteres` |
+| POST | `/api/besoins/<id>/reserver/` | `{don}` | 201, réservation liée au besoin (association vérifiée) |
+| GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
+| GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`, `besoin`) + `historique` |
+| POST | `/api/reservations/<id>/reponse/` | `{statut}` : `CONFIRMEE`, `REFUSEE` | réservation mise à jour (donateur du don, une seule réponse) |
+| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles |
+| POST | `/api/missions/` | `{don}` | 201, mission créée (association, réservation confirmée, une mission par don) |
+| GET | `/api/missions/<id>/` | — | détail + `historique` + `etape_suivante` `{statut, libelle}` (null une fois livrée) |
+| POST | `/api/missions/<id>/avancer/` | `{statut}` : étape suivante uniquement | mission mise à jour ; `ACCEPTE` assigne la mission au livreur connecté |
 | GET | `/api/notifications/` | `?unread=1` | notifications de l'utilisateur connecté |
 | POST | `/api/notifications/<id>/lue/` | — | notification marquée comme lue |
 | POST | `/api/notifications/lire-toutes/` | — | `{updated}` |
 | GET | `/api/dons/<id>/qr/` | — | QR code SVG du don (référence + lien) ; mêmes droits que la fiche du don |
+| POST | `/api/scan/` | `{code}` : contenu du QR code scanné, ou référence saisie à la main | `{operation, message, don, mission, demande}` ; confirme la collecte (livreur) ou la livraison (association, bénéficiaire) |
 | GET | `/api/stock/` | — | articles du stock de l'association connectée |
 | POST | `/api/stock/` | `{nom, categorie, quantite_actuelle?, stock_min?, stock_max?}` | 201, article créé (associations) |
 | GET / PATCH | `/api/stock/<id>/` | `{stock_min?, stock_max?}` | article (seuils d'alerte modifiés) |
@@ -79,6 +118,38 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANNULEE` par le bénéficiaire)
 → `DON_TROUVE` (le donateur accepte la réservation liée) → `EN_LIVRAISON` (livraison démarrée ou don distribué)
 → `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
+
+Réservation (BF4) : `EN_ATTENTE` → `CONFIRMEE` ou `REFUSEE` (réponse du donateur ; un refus remet le don `DISPONIBLE`).
+
+Besoin (BF4) : `quantite_reservee` (dons réservés, reçus compris), `quantite_recue`, `quantite_restante` (à trouver).
+Il passe à `SATISFAIT` automatiquement quand la quantité reçue suffit. Un don est toujours réservé en entier :
+le surplus reste dans le stock de l'association.
+
+Mission (BF6) : `CREE` → `ACCEPTE` → `EN_ROUTE` → `RECUPERE` (don `COLLECTE`) → `EN_LIVRAISON` → `LIVRE` (don `RECU`).
+Un livreur voit les missions libres et les siennes, jamais celles assignées à un autre livreur.
+
+Scan (BF11) : l'app envoie tel quel le texte du QR code (`référence | lien`), ou la référence saisie. Le livreur scanne à la
+collecte (mission `EN_ROUTE` → `RECUPERE`) ; l'association ou le bénéficiaire scanne à la livraison (mission `EN_LIVRAISON` →
+`LIVRE`, don `RECU` ; pour le bénéficiaire, demande `RECU`). `operation` = `COLLECTE` ou `LIVRAISON`. Erreurs : 400 mauvaise
+étape ou déjà confirmé, 403 rôle non concerné, 404 code inconnu ou don d'un autre. Sur le web : page `/scanner/` (la caméra
+demande HTTPS et un navigateur avec lecteur de QR codes intégré ; sinon, saisie de la référence).
+
+Tableaux de bord (BF10) : `indicateurs` = `[{cle, label, value}]` ; `graphiques` = `[{cle, titre, type, items, total, vide}]`
+avec `type` = `barres` ou `colonnes` et `items` = `[{label, value, pct, alerte}]` (`pct` : longueur de la barre en %,
+`alerte` : stock faible). Si `total` vaut 0, afficher le message `vide`.
+
+Matching par score (§8.2) : `criteres` = `[{cle, label, poids, points, pct, explication}]` ; `score` = somme des `points`.
+Poids : compatibilité 35, urgence 25, distance (don ↔ association) 20, quantité 10, ancienneté de la demande ou date
+limite proche du don 10. L'urgence et l'ancienneté sont celles de la demande, donc communes à tous les dons proposés.
+Les poids se règlent dans `core/services/matching.py`. Le score est une proposition : l'association choisit toujours.
+
+Prévision des besoins (§8.3) : `previsions` (association et administrateur) =
+`{mois, disponible, demo, nb_mois, erreur_moyenne, categories, graphique}` avec
+`categories` = `[{nom, historique, prevu, unites_prevues, tendance, erreur_moyenne}]` (`tendance` : `hausse`, `baisse`, `stable`).
+Régression linéaire simple par catégorie sur les 6 derniers mois complets au maximum (3 au minimum) ; `erreur_moyenne` est la MAE
+mesurée sur les mois passés. Dans `graphique`, l'élément `prevision: true` est la valeur prévue. Si `disponible` est faux,
+l'historique est trop court. Si `demo` est vrai, les chiffres sont fictifs : il faut l'indiquer à l'écran
+(réglage `PREVISIONS_DEMO`, actif par défaut seulement avec `DEBUG=True`).
 
 Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
 l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais

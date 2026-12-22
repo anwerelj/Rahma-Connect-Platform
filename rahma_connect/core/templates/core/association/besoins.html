@@ -1,17 +1,23 @@
-﻿{% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Besoins{% endblock %}
+{% extends "core/common/base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Besoins" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Besoins de l'association</h1><p class="muted">Ce dont votre association a besoin pour ses bénéficiaires.</p></div>
-  <a class="btn btn-primary" href="{% url 'asso_besoin_nouveau' %}">Nouveau besoin</a></div>
+<div class="page-head"><div><h1>{% translate "Besoins de l'association" %}</h1><p class="muted">{% translate "Ce dont votre association a besoin pour ses bénéficiaires." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'asso_besoin_nouveau' %}">{% translate "Nouveau besoin" %}</a></div>
 <div class="card table-wrap">
   <table class="table">
-    <thead><tr><th>Catégorie</th><th>Besoin</th><th>Quantité</th><th>Priorité</th><th>Lieu</th><th>Statut</th></tr></thead>
+    <thead><tr><th>{% translate "Besoin" %}</th><th>{% translate "Catégorie" %}</th><th>{% translate "Reçu" %}</th><th>{% translate "Priorité" %}</th><th>{% translate "Statut" %}</th><th></th></tr></thead>
     <tbody>
     {% for n in needs %}
-      <tr><td>{{ n.categorie.nom }}</td><td>{{ n.description }}</td><td>{{ n.quantite }}</td><td>{{ n.priorite|badge:"priority" }}</td><td>{{ n.localisation }}</td>
-        <td>{{ n.statut|badge:"need" }}</td></tr>
-    {% empty %}<tr><td colspan="6" class="empty">Aucun besoin.</td></tr>{% endfor %}
+      <tr>
+        <td><a href="{% url 'asso_besoin_detail' n.id %}">{{ n.description }}</a><small class="muted block">{{ n.localisation }}</small></td>
+        <td>{{ n.categorie.nom|traduit }}</td>
+        <td style="white-space: nowrap"><bdi dir="ltr">{{ n.quantite_recue }} / {{ n.quantite }}</bdi></td>
+        <td>{{ n.priorite|badge:"priority" }}</td>
+        <td>{{ n.statut|badge:"need" }}</td>
+        <td>{% if n.statut == "ACTIF" and n.quantite_restante and n.association_id == request.user.id %}<a class="btn btn-soft btn-sm" href="{% url 'asso_besoin_dons' n.id %}">{% translate "Trouver un don" %}</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">{% translate "Aucun besoin." %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

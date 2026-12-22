@@ -1,48 +1,85 @@
+from django.utils.translation import get_language, override
+from django.utils.translation import gettext_lazy as _
+
 from . import data as db
 
 MENUS = {
     "donateur": [
-        ("Tableau de bord", "dashboard"),
-        ("Mes dons", "mes_dons"),
-        ("Publier un don", "don_nouveau"),
-        ("Réservations", "reservations"),
-        ("Mon profil", "profil"),
+        (_("Tableau de bord"), "dashboard"),
+        (_("Mes dons"), "mes_dons"),
+        (_("Publier un don"), "don_nouveau"),
+        (_("Réservations"), "reservations"),
+        (_("Impact"), "impact"),
+        (_("Mon profil"), "profil"),
     ],
     "beneficiaire": [
-        ("Tableau de bord", "dashboard"),
-        ("Nouvelle demande", "demande_nouvelle"),
-        ("Mes demandes", "mes_demandes"),
-        ("Mon profil", "profil"),
+        (_("Tableau de bord"), "dashboard"),
+        (_("Nouvelle demande"), "demande_nouvelle"),
+        (_("Mes demandes"), "mes_demandes"),
+        (_("Scanner un QR code"), "scanner"),
+        (_("Impact"), "impact"),
+        (_("Mon profil"), "profil"),
     ],
     "association": [
-        ("Tableau de bord", "dashboard"),
-        ("Demandes à valider", "asso_demandes"),
-        ("Besoins", "asso_besoins"),
-        ("Dons disponibles", "dons_liste"),
-        ("Stock", "asso_stock"),
-        ("Collecte et distribution", "asso_distribution"),
-        ("Mon profil", "profil"),
+        (_("Tableau de bord"), "dashboard"),
+        (_("Demandes à valider"), "asso_demandes"),
+        (_("Besoins"), "asso_besoins"),
+        (_("Dons disponibles"), "dons_liste"),
+        (_("Stock"), "asso_stock"),
+        (_("Collecte et distribution"), "asso_distribution"),
+        (_("Scanner un QR code"), "scanner"),
+        (_("Impact"), "impact"),
+        (_("Mon profil"), "profil"),
     ],
     "logistique": [
-        ("Tableau de bord", "dashboard"),
-        ("Missions", "missions"),
-        ("Mon profil", "profil"),
+        (_("Tableau de bord"), "dashboard"),
+        (_("Missions"), "missions"),
+        (_("Scanner un QR code"), "scanner"),
+        (_("Impact"), "impact"),
+        (_("Mon profil"), "profil"),
     ],
     "admin": [
-        ("Tableau de bord", "dashboard"),
-        ("Utilisateurs", "admin_utilisateurs"),
-        ("Associations", "admin_associations"),
-        ("Catégories", "admin_categories"),
-        ("Signalements", "admin_signalements"),
-        ("Mon profil", "profil"),
+        (_("Tableau de bord"), "dashboard"),
+        (_("Utilisateurs"), "admin_utilisateurs"),
+        (_("Associations"), "admin_associations"),
+        (_("Catégories"), "admin_categories"),
+        (_("Signalements"), "admin_signalements"),
+        (_("Impact"), "impact"),
+        (_("Mon profil"), "profil"),
     ],
 }
 
 ADMIN_EXTRA = [
-    ("Demandes à valider", "asso_demandes"),
-    ("Dons disponibles", "dons_liste"),
-    ("Missions", "missions"),
+    (_("Demandes à valider"), "asso_demandes"),
+    (_("Dons disponibles"), "dons_liste"),
+    (_("Missions"), "missions"),
 ]
+
+
+# Textes affichés par static/core/js/app.js, qui les traduit avec t("texte français").
+TEXTES_JS = [
+    _("Aucune notification"),
+    _("Ouvrir la notification :"),
+    _("Passer en mode clair"),
+    _("Passer en mode sombre"),
+    _("Utiliser ma position"),
+    _("Position enregistrée"),
+    _("La géolocalisation n'est pas disponible : indiquez votre ville."),
+    _("Recherche de votre position…"),
+    _("Accès refusé : indiquez simplement votre ville."),
+    _("Position introuvable : indiquez simplement votre ville."),
+    _("Placez le QR code devant la caméra…"),
+    _("Caméra indisponible : saisissez la référence du don."),
+]
+
+
+def _textes_js():
+    """{texte français: traduction} pour la langue active (vide en français)."""
+    if get_language() == "fr":
+        return {}
+    with override("fr"):
+        cles = [str(texte) for texte in TEXTES_JS]
+    return dict(zip(cles, map(str, TEXTES_JS)))
 
 
 def rahma(request):
@@ -51,6 +88,7 @@ def rahma(request):
 
     ctx = {
         "role": role,
+        "textes_js": _textes_js(),
     }
 
     if role:

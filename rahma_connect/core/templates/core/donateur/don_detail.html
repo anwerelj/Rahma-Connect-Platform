@@ -1,59 +1,59 @@
 {% extends "core/common/base.html" %}
-{% load ui %}
+{% load i18n ui %}
 {% block title %}{{ don.titre }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">Retour</a></p><h1>{{ don.titre }}</h1><p class="muted"><code>{{ don.ref }}</code> · {{ don.categorie.nom }}</p></div>{{ don.statut|badge:"donation" }}</div>
+<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">{% translate "Retour" %}</a></p><h1><bdi>{{ don.titre }}</bdi></h1><p class="muted"><code><bdi>{{ don.ref }}</bdi></code> · {{ don.categorie.nom|traduit }}</p></div>{{ don.statut|badge:"donation" }}</div>
 
 <div class="card">{% stepper "donation" don.statut %}</div>
 
 <div class="card">
-    {% if don.photo %}<img class="don-photo" src="{{ don.photo.url }}" alt="Photo du don {{ don.titre }}">{% endif %}
-    <h2>Détails</h2>
-    <p>{{ don.description }}</p>
+    {% if don.photo %}<img class="don-photo" src="{{ don.photo.url }}" alt="{% translate "Photo du don" %} {{ don.titre }}">{% endif %}
+    <h2>{% translate "Détails" %}</h2>
+    <p class="saisi">{{ don.description }}</p>
     <dl class="dl">
-      <dt>Quantité</dt><dd>{{ don.quantite }}</dd>
-      <dt>État</dt><dd>{{ don.etat }}</dd>
-      <dt>Localisation</dt><dd>{{ don.localisation }}{% if don.distance_km is not None %} ({{ don.distance_km }} km){% endif %}</dd>
-      <dt>Donateur</dt><dd>{{ don.donateur.nom }}</dd>
-      <dt>Publié le</dt><dd>{{ don.date_publication|date:"d/m/Y" }}</dd>
-      {% if don.date_limite %}<dt>Date limite</dt><dd class="warn">{{ don.date_limite|date:"d/m/Y" }}{% if don.est_expire %} — expiré{% endif %}</dd>{% endif %}
+      <dt>{% translate "Quantité" %}</dt><dd>{{ don.quantite }}</dd>
+      <dt>{% translate "État" %}</dt><dd>{{ don.get_etat_display }}</dd>
+      <dt>{% translate "Localisation" %}</dt><dd><bdi>{{ don.localisation }}</bdi>{% if don.distance_km is not None %} ({% blocktranslate with km=don.distance_km %}{{ km }} km{% endblocktranslate %}){% endif %}</dd>
+      <dt>{% translate "Donateur" %}</dt><dd>{{ don.donateur.nom }}</dd>
+      <dt>{% translate "Publié le" %}</dt><dd>{{ don.date_publication|date:"d/m/Y" }}</dd>
+      {% if don.date_limite %}<dt>{% translate "Date limite" %}</dt><dd class="warn">{{ don.date_limite|date:"d/m/Y" }}{% if don.est_expire %} — {% translate "expiré" %}{% endif %}</dd>{% endif %}
     </dl>
     <div class="actions">
       {% if role == "association" or role == "admin" %}
-        {% if don.statut == "DISPONIBLE" and not don.est_expire %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="RESERVE" label="Réserver ce don" %}{% endif %}
-        {% if don.statut == "COLLECTE" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="RECU" label="Confirmer la réception" %}{% endif %}
-        {% if don.statut == "RECU" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="DISTRIBUE" label="Marquer comme distribué" %}{% endif %}
+        {% if don.statut == "DISPONIBLE" and not don.est_expire %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="RESERVE" label=_("Réserver ce don") %}{% endif %}
+        {% if don.statut == "COLLECTE" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="RECU" label=_("Confirmer la réception") %}{% endif %}
+        {% if don.statut == "RECU" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="DISTRIBUE" label=_("Marquer comme distribué") %}{% endif %}
       {% endif %}
       {% if role == "donateur" or role == "admin" %}
-        {% if don.statut == "RESERVE" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="COLLECTE" label="Confirmer la remise du don" %}{% endif %}
+        {% if don.statut == "RESERVE" %}{% include "core/partials/status_button.html" with kind="donation" pk=don.id code="COLLECTE" label=_("Confirmer la remise du don") %}{% endif %}
         {% if don.statut == "DISPONIBLE" %}
-          <a class="btn btn-ghost" href="{% url 'don_modifier' don.pk %}">Modifier</a>
-          {% include "core/partials/status_button.html" with kind="donation" pk=don.id code="ANNULE" label="Annuler le don" cls="btn-danger" %}
+          <a class="btn btn-ghost" href="{% url 'don_modifier' don.pk %}">{% translate "Modifier" %}</a>
+          {% include "core/partials/status_button.html" with kind="donation" pk=don.id code="ANNULE" label=_("Annuler le don") cls="btn-danger" %}
         {% endif %}
       {% endif %}
-      <a class="btn btn-ghost btn-sm" href="{% url 'signalement_nouveau' %}?don={{ don.pk }}">Signaler un problème</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'signalement_nouveau' %}?don={{ don.pk }}">{% translate "Signaler un problème" %}</a>
     </div>
 </div>
 
 <div class="card">
-  <h2>Traçabilité & QR Code</h2>
+  <h2>{% translate "Traçabilité & QR Code" %}</h2>
   <div class="qr-wrap">
     <div class="qr-box">
-      <img src="{% url 'don_qr' don.pk %}" alt="QR Code du don {{ don.ref }}">
+      <img src="{% url 'don_qr' don.pk %}" alt="{% translate "QR Code du don" %} {{ don.ref }}">
     </div>
     <div>
-      <p><strong>Référence :</strong> <code>{{ don.ref }}</code></p>
-      <p class="muted small">Présentez ou scannez ce QR code lors de la collecte et de la livraison pour confirmer la traçabilité du don.</p>
-      <a class="btn btn-soft btn-sm" href="{% url 'don_qr' don.pk %}?download=1">Télécharger le QR Code</a>
+      <p><strong>{% translate "Référence :" %}</strong> <code>{{ don.ref }}</code></p>
+      <p class="muted small">{% translate "Présentez ou scannez ce QR code lors de la collecte et de la livraison pour confirmer la traçabilité du don." %}</p>
+      <a class="btn btn-soft btn-sm" href="{% url 'don_qr' don.pk %}?download=1">{% translate "Télécharger le QR Code" %}</a>
     </div>
   </div>
 </div>
 
 <div class="card">
-  <h2>Historique des statuts</h2>
+  <h2>{% translate "Historique des statuts" %}</h2>
   <ul class="timeline">
-    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · {{ h.acteur.nom }}{% endif %}{% if h.commentaire %} · {{ h.commentaire }}{% endif %}</small></div></li>
-    {% empty %}<li><div class="muted">Aucun historique.</div></li>{% endfor %}
+    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · <bdi>{{ h.acteur.nom }}</bdi>{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
+    {% empty %}<li><div class="muted">{% translate "Aucun historique." %}</div></li>{% endfor %}
   </ul>
 </div>
 {% endblock %}

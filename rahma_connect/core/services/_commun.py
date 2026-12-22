@@ -1,5 +1,7 @@
 """Petits utilitaires partagés par les modules de services."""
 
+from django.utils.translation import gettext as _
+
 from ..models import ProfilAssociation, Utilisateur
 from .errors import Introuvable, PermissionRefusee
 
@@ -30,9 +32,10 @@ def association_verifiee(user):
     ).exists()
 
 
-def _exiger_association_verifiee(acteur, action="effectuer cette action"):
+def _exiger_association_verifiee(acteur, action=None):
     _exiger_role(acteur, R.ASSOCIATION)
     if not association_verifiee(acteur):
         raise PermissionRefusee(
-            f"Votre association doit être vérifiée par un administrateur pour {action}."
+            _("Votre association doit être vérifiée par un administrateur pour %(action)s.")
+            % {"action": action or _("effectuer cette action")}
         )

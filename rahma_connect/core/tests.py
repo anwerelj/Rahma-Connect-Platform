@@ -1,11 +1,13 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import activate, gettext, override
 from rest_framework.test import APIClient
 
 from . import services
@@ -95,7 +97,7 @@ class AccountTests(BaseTestCase):
         response = self.client.post(reverse("register"), {
             "nom": "Nouvelle personne",
             "email": "New@Example.com",
-            "telephone": "12345678",
+            "telephone": "12345678", "ville": "Tunis",
             "role": "beneficiaire",
             "mot_de_passe": PASSWORD,
             "confirmation": PASSWORD,
@@ -266,6 +268,979 @@ class FormTests(BaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual([d.titre for d in response.context["donations"]], ["Colis alimentaire"])
+
+
+# ---------------------------------------------------------------------------
+# BF9 — position sur les formulaires web (GPS ou nom de ville)
+# ---------------------------------------------------------------------------
+
+class GeolocationFormTests(BaseTestCase):
+    SFAX = (Decimal("34.7406"), Decimal("10.7603"))
+
+    def coords(self, obj):
+        obj.refresh_from_db()
+        return obj.latitude, obj.longitude
+
+    def donation_data(self, **extra):
+        data = {"categorie": self.category.pk, "titre": "Couvertures", "description": "Lot",
+                "quantite": 2, "etat": "Bon", "localisation": "Tunis"}
+        data.update(extra)
+        return data
+
+    def test_city_lookup(self):
+        from .services.geo import coordonnees_ville
+        self.assertEqual(coordonnees_ville("sfax"), self.SFAX)
+        self.assertEqual(coordonnees_ville("La Marsa, Tunis"), (Decimal("36.8782"), Decimal("10.3247")))
+        self.assertEqual(coordonnees_ville("GABES centre"), coordonnees_ville("Gabès"))
+        self.assertEqual(coordonnees_ville("El Kef"), coordonnees_ville("Le Kef"))
+        self.assertIsNone(coordonnees_ville("Tunisie"))  # mot entier seulement
+        self.assertIsNone(coordonnees_ville("Quelque part"))
+        self.assertIsNone(coordonnees_ville(""))
+        self.assertIsNone(coordonnees_ville(None))
+
+    def test_registration_uses_city_or_gps(self):
+        base = {"telephone": "1", "role": "donateur", "mot_de_passe": PASSWORD, "confirmation": PASSWORD}
+        self.client.post(reverse("register"), {**base, "nom": "A", "email": "a@example.com", "ville": "Sfax"})
+        user = Utilisateur.objects.get(email="a@example.com")
+        self.assertEqual((user.ville, user.latitude, user.longitude), ("Sfax",) + self.SFAX)
+
+        self.client.logout()
+        self.client.post(reverse("register"), {**base, "nom": "B", "email": "b@example.com", "ville": "Sfax",
+                                               "latitude": "36.5", "longitude": "10.25"})
+        user = Utilisateur.objects.get(email="b@example.com")
+        self.assertEqual((user.latitude, user.longitude), (Decimal("36.5"), Decimal("10.25")))
+
+    def test_registration_requires_city_and_rejects_bad_coordinates(self):
+        base = {"nom": "C", "email": "c@example.com", "telephone": "1", "role": "donateur",
+                "mot_de_passe": PASSWORD, "confirmation": PASSWORD}
+        self.assertEqual(self.client.post(reverse("register"), base).status_code, 200)
+        r = self.client.post(reverse("register"), {**base, "ville": "Sfax", "latitude": "999", "longitude": "10"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="c@example.com").exists())
+
+    def test_donation_coordinates_gps_then_city_then_donor(self):
+        Utilisateur.objects.filter(pk=self.donor.pk).update(latitude=36.8, longitude=10.17)
+        self.client.force_login(self.donor)
+        self.client.post(reverse("don_nouveau"), self.donation_data(latitude="35.1", longitude="9.5"))
+        self.client.post(reverse("don_nouveau"), self.donation_data(localisation="Sfax"))
+        self.client.post(reverse("don_nouveau"), self.donation_data(localisation="Mon quartier"))
+        gps, ville, repli = Don.objects.order_by("pk")
+        self.assertEqual(self.coords(gps), (Decimal("35.1"), Decimal("9.5")))
+        self.assertEqual(self.coords(ville), self.SFAX)
+        self.assertEqual(self.coords(repli), (Decimal("36.8"), Decimal("10.17")))
+
+    def test_editing_without_position_keeps_existing_coordinates(self):
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(latitude=35.5, longitude=11.0)
+        self.client.force_login(self.donor)
+        self.client.post(reverse("don_modifier", args=[don.pk]), self.donation_data(localisation="Chez moi"))
+        self.assertEqual(self.coords(don), (Decimal("35.5"), Decimal("11.0")))
+        self.client.post(reverse("don_modifier", args=[don.pk]), self.donation_data(localisation="Sfax"))
+        self.assertEqual(self.coords(don), self.SFAX)
+
+    def test_resaving_without_changes_keeps_precise_gps_position(self):
+        # Les formulaires d'édition renvoient la position enregistrée : elle ne doit pas
+        # être remplacée par le centre-ville correspondant au texte.
+        Utilisateur.objects.filter(pk=self.donor.pk).update(ville="Tunis", latitude=36.8123, longitude=10.1987)
+        self.client.force_login(self.donor)
+        html = self.client.get(reverse("profil")).content.decode()
+        self.assertIn('value="36.812300"', html)
+        self.client.post(reverse("profil"), {
+            "nom": "Donor", "email": self.donor.email, "telephone": "", "ville": "Tunis",
+            "latitude": "36.812300", "longitude": "10.198700",
+        })
+        self.assertEqual(self.coords(self.donor), (Decimal("36.8123"), Decimal("10.1987")))
+
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(latitude=36.8123, longitude=10.1987)
+        html = self.client.get(reverse("don_modifier", args=[don.pk])).content.decode()
+        self.assertIn('value="10.198700"', html)
+        self.client.post(reverse("don_modifier", args=[don.pk]),
+                         self.donation_data(latitude="36.812300", longitude="10.198700"))
+        self.assertEqual(self.coords(don), (Decimal("36.8123"), Decimal("10.1987")))
+
+    def test_help_request_and_profile_get_coordinates(self):
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Couches", "description": "Bébé", "quantite": 1,
+            "motif": "Naissance", "priorite": "MOYENNE", "localisation": "Sfax",
+        })
+        self.assertEqual(self.coords(DemandeAide.objects.get()), self.SFAX)
+
+        self.client.force_login(self.association)
+        self.client.post(reverse("profil"), {
+            "nom": "Asso", "email": self.association.email, "telephone": "", "ville": "Sfax",
+            "numero_enregistrement": "RNE-1", "description": "",
+        })
+        self.assertEqual(self.coords(self.association), self.SFAX)
+
+    def test_forms_show_position_button_hooks(self):
+        self.client.force_login(self.donor)
+        html = self.client.get(reverse("don_nouveau")).content.decode()
+        self.assertIn('data-geo="1"', html)
+        self.assertIn('id="villes-tn"', html)
+        self.assertIn('type="hidden" name="latitude"', html)
+        html = self.client.get(reverse("profil")).content.decode()
+        self.assertIn('type="hidden" name="longitude"', html)
+
+
+# ---------------------------------------------------------------------------
+# IA — matching par score (§8.2)
+# ---------------------------------------------------------------------------
+
+class MatchingScoreTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.informatique = Categorie.objects.create(nom="Informatique")
+        self.place(self.association, "36.8065", "10.1815")  # Tunis
+        self.demande = DemandeAide.objects.create(
+            beneficiaire=self.beneficiary, association=self.association, categorie=self.informatique,
+            titre="Ordinateur pour mes études", description="Études", quantite=1, motif="Études",
+            priorite="ELEVEE", localisation="Sfax", latitude=Decimal("34.7406"), longitude=Decimal("10.7603"),
+            statut="VALIDE",
+        )
+
+    def place(self, obj, lat, lon):
+        obj.latitude, obj.longitude = Decimal(lat), Decimal(lon)
+        obj.save(update_fields=["latitude", "longitude"])
+
+    def don(self, titre, lat="36.8065", lon="10.1815", **extra):
+        champs = {"description": "Bon matériel", "quantite": 1, "etat": "Bon", "localisation": "Tunis",
+                  "categorie": self.informatique, "donateur": self.donor, **extra}
+        return Don.objects.create(
+            titre=titre, latitude=lat and Decimal(lat), longitude=lon and Decimal(lon), **champs)
+
+    def evaluer(self, don):
+        trouve = next(d for d in services.dons_compatibles(self.demande) if d.pk == don.pk)
+        return trouve, {c["cle"]: c for c in trouve.criteres}
+
+    def test_weights_match_the_spec(self):
+        from .services.matching import POIDS
+        self.assertEqual(POIDS, {"compatibilite": 35, "urgence": 25, "distance": 20, "quantite": 10, "historique": 10})
+
+    def test_exact_score_is_the_sum_of_its_criteria(self):
+        don, c = self.evaluer(self.don("Ordinateurs portables Dell"))
+        points = {cle: critere["points"] for cle, critere in c.items()}
+        self.assertEqual(points, {"compatibilite": 35, "urgence": 19, "distance": 20, "quantite": 10, "historique": 0})
+        self.assertEqual(don.score, 84)
+
+    def test_perfect_match_scores_100(self):
+        DemandeAide.objects.filter(pk=self.demande.pk).update(
+            priorite="URGENTE", date_creation=timezone.now() - timedelta(days=45))
+        self.demande.refresh_from_db()
+        self.assertEqual(self.evaluer(self.don("Ordinateur"))[0].score, 100)
+
+    def test_ranking_best_first(self):
+        tablette = self.don("Tablette")
+        loin = self.don("Ordinateur fixe", "36.4561", "10.7376")  # Nabeul
+        proche = self.don("Ordinateur portable")
+        autre = self.create_donation()  # autre catégorie : jamais proposée
+        ids = [d.pk for d in services.dons_compatibles(self.demande)]
+        self.assertEqual(ids, [proche.pk, loin.pk, tablette.pk])
+        self.assertNotIn(autre.pk, ids)
+
+    def test_distance_is_measured_from_the_association(self):
+        don, c = self.evaluer(self.don("Ordinateur"))
+        self.assertEqual(don.distance_km, 0)  # l'association est à Tunis, la demande à Sfax
+        self.assertIn("l'association", c["distance"]["explication"])
+
+    def test_distance_falls_back_to_the_request(self):
+        Utilisateur.objects.filter(pk=self.association.pk).update(latitude=None, longitude=None)
+        self.demande = DemandeAide.objects.get(pk=self.demande.pk)
+        don, c = self.evaluer(self.don("Ordinateur", "34.7406", "10.7603"))
+        self.assertEqual((don.distance_km, c["distance"]["points"]), (0, 20))
+        self.assertIn("la demande", c["distance"]["explication"])
+
+    def test_far_or_unknown_distance_gives_no_points(self):
+        _, loin = self.evaluer(self.don("Ordinateur", "33.8815", "10.0982"))  # Gabès
+        _, inconnue = self.evaluer(self.don("Ordinateur", None, None))
+        self.assertEqual(loin["distance"]["points"], 0)
+        self.assertEqual(inconnue["distance"]["points"], 0)
+        self.assertEqual(inconnue["distance"]["explication"], "Distance inconnue")
+
+    def test_partial_quantity(self):
+        self.demande.quantite = 4
+        _, c = self.evaluer(self.don("Ordinateur", quantite=2))
+        self.assertEqual(c["quantite"]["points"], 5)
+
+    def test_close_expiry_date_raises_the_score(self):
+        self.don("Ordinateur A", date_limite=timezone.localdate() + timedelta(days=90))
+        bientot = self.don("Ordinateur B", date_limite=timezone.localdate() + timedelta(days=3))
+        self.assertEqual(services.dons_compatibles(self.demande)[0].pk, bientot.pk)
+        self.assertIn("gaspillage", self.evaluer(bientot)[1]["historique"]["explication"])
+
+    def test_category_name_and_common_words_do_not_count_as_similar(self):
+        self.demande.titre = "Besoin de matériel informatique pour ma famille"
+        _, c = self.evaluer(self.don("Lot informatique pour famille", description="Divers"))
+        self.assertEqual(c["compatibilite"]["points"], 21)
+        self.demande.titre = "Aides urgentes pour familles"  # au pluriel aussi
+        _, c = self.evaluer(self.don("Sacs pour familles", description="Divers"))
+        self.assertEqual(c["compatibilite"]["points"], 21)
+
+    def test_web_page_shows_score_and_reasons(self):
+        self.don("Ordinateur portable")
+        self.don("Tablette")
+        self.client.force_login(self.association)
+        page = self.client.get(reverse("asso_demande_dons", args=[self.demande.pk]))
+        self.assertContains(page, "<strong>84</strong> / 100", html=False)
+        self.assertContains(page, "Pourquoi ce score ?", count=2)
+        self.assertContains(page, "Meilleur score", count=1)
+        # La liste générale des dons n'a pas de demande de référence : pas de score.
+        self.assertNotContains(self.client.get(reverse("dons_liste")), "Pourquoi ce score ?")
+
+    def test_api_returns_score_and_criteria(self):
+        don = self.don("Ordinateur portable")
+        api = APIClient()
+        api.force_authenticate(self.association)
+        r = api.get(reverse("api:demande_dons_compatibles", args=[self.demande.pk]))
+        self.assertEqual((r.data[0]["id"], r.data[0]["score"]), (don.pk, 84))
+        self.assertEqual(sum(c["points"] for c in r.data[0]["criteres"]), 84)
+
+
+# ---------------------------------------------------------------------------
+# IA — prévision des besoins (§8.3)
+# ---------------------------------------------------------------------------
+
+@override_settings(PREVISIONS_DEMO=False)
+class ForecastTests(BaseTestCase):
+    def demandes(self, il_y_a, nombre, categorie=None, quantite=2, statut="EN_ATTENTE"):
+        """`nombre` demandes datées du 15 du mois, `il_y_a` mois avant le mois en cours."""
+        jour = timezone.localtime()
+        total = jour.year * 12 + jour.month - 1 - il_y_a
+        date = jour.replace(year=total // 12, month=total % 12 + 1, day=15, hour=12)
+        for _ in range(nombre):
+            demande = self.create_request(statut)
+            DemandeAide.objects.filter(pk=demande.pk).update(
+                date_creation=date, quantite=quantite, categorie=categorie or self.category)
+
+    def historique(self, valeurs, **extra):
+        """Une demande il y a 8 mois (début de la plateforme), puis `valeurs` jusqu'au mois dernier."""
+        self.demandes(8, 1)
+        for i, n in enumerate(valeurs):
+            self.demandes(len(valeurs) - i, n, **extra)
+
+    def test_follows_a_straight_trend(self):
+        self.historique([2, 3, 4, 5, 6, 7])
+        p = services.prevoir_besoins()
+        self.assertTrue(p["disponible"])
+        self.assertFalse(p["demo"])
+        alimentation, = p["categories"]
+        # Dernier mois complet : 7 ; mois en cours : 8 ; mois prochain : 9.
+        self.assertEqual((alimentation["prevu"], alimentation["unites_prevues"]), (9, 18))
+        self.assertEqual(alimentation["tendance"], "hausse")
+        self.assertEqual(p["erreur_moyenne"], 0)
+
+    def test_current_month_is_shown_but_not_used(self):
+        self.historique([4, 4, 4, 4, 4, 4])
+        self.demandes(0, 1)
+        p = services.prevoir_besoins()
+        self.assertEqual((p["categories"][0]["prevu"], p["categories"][0]["tendance"]), (4, "stable"))
+        self.assertEqual([i["value"] for i in p["graphique"]["items"]], [4, 4, 4, 4, 4, 4, 1, 4])
+        self.assertEqual([bool(i.get("prevision")) for i in p["graphique"]["items"]], [False] * 7 + [True])
+
+    def test_never_negative(self):
+        self.historique([6, 5, 4, 3, 1, 0])
+        c = services.prevoir_besoins()["categories"][0]
+        self.assertEqual((c["prevu"], c["unites_prevues"], c["tendance"]), (0, 0, "baisse"))
+
+    def test_error_compares_with_real_months(self):
+        # [1,2,3] annonce 5 (réel : 9) ; [1,2,3,4] annonce 6 (réel : 6) : écart moyen 2.
+        self.historique([1, 2, 3, 4, 9, 6])
+        self.assertEqual(services.prevoir_besoins()["erreur_moyenne"], 2)
+
+    def test_categories_are_separate_and_cancelled_requests_ignored(self):
+        autre = Categorie.objects.create(nom="Vêtements")
+        self.historique([3, 3, 3])
+        self.demandes(1, 5, statut="ANNULEE")
+        for i in (1, 2, 3):
+            self.demandes(i, 1, categorie=autre)
+        prevu = {c["nom"]: c["prevu"] for c in services.prevoir_besoins()["categories"]}
+        self.assertEqual(prevu["Vêtements"], 2)  # 0,0,0,1,1,1 : la tendance monte
+        self.assertEqual(list(prevu), ["Alimentation", "Vêtements"])
+
+    def test_first_partial_month_is_ignored(self):
+        for i, n in ((4, 1), (3, 5), (2, 5), (1, 5)):
+            self.demandes(i, n)
+        p = services.prevoir_besoins()
+        self.assertEqual((p["nb_mois"], p["categories"][0]["prevu"]), (3, 5))
+
+    def test_not_enough_history(self):
+        self.assertFalse(services.prevoir_besoins()["disponible"])
+        for i in (3, 2, 1):  # le premier mois ne compte pas : 2 mois complets seulement
+            self.demandes(i, 2)
+        self.assertFalse(services.prevoir_besoins()["disponible"])
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("dashboard")), "Pas encore assez de demandes récentes")
+
+    def test_demo_data_is_labelled_and_gives_way_to_real_data(self):
+        with override_settings(PREVISIONS_DEMO=True):
+            p = services.prevoir_besoins()
+            self.assertTrue(p["demo"] and p["disponible"])
+            self.assertEqual(len(p["categories"]), 5)
+            self.client.force_login(self.association)
+            self.assertContains(self.client.get(reverse("dashboard")), "Données de démonstration")
+            self.historique([2, 2, 2])
+            self.assertFalse(services.prevoir_besoins()["demo"])
+
+    def test_only_associations_and_admins_get_it(self):
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        api = APIClient()
+        for user, attendu in ((self.association, True), (admin, True), (self.donor, False),
+                              (self.beneficiary, False), (self.logistician, False)):
+            api.force_authenticate(user)
+            r = api.get(reverse("api:tableau_de_bord"))
+            self.assertEqual("previsions" in r.json(), attendu)
+            self.client.force_login(user)
+            page = self.client.get(reverse("dashboard"))
+            self.assertEqual("Prévision des besoins" in page.content.decode(), attendu)
+
+
+# ---------------------------------------------------------------------------
+# BF4 — besoins des associations
+# ---------------------------------------------------------------------------
+
+class NeedTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.need = self.create_need()
+
+    def create_need(self, association=None, **extra):
+        champs = {"categorie": self.category, "description": "Colis pour 5 familles", "quantite": 5,
+                  "priorite": "ELEVEE", "localisation": "Tunis", **extra}
+        return services.creer_besoin(association or self.association, **champs)
+
+    def other_association(self):
+        autre = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=autre).update(statut_verification="VERIFIEE")
+        return autre
+
+    def reserve(self, need=None, quantite=3, accept=True):
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(quantite=quantite)
+        reservation = services.reserver_don(don.pk, self.association, besoin=need or self.need)
+        if accept:
+            services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return don
+
+    def receive(self, don):
+        services.changer_statut_don(don.pk, "COLLECTE", self.donor)
+        services.changer_statut_don(don.pk, "RECU", self.association)
+
+    def cover(self, need=None):
+        n = services.besoins_visibles(self.association).get(pk=(need or self.need).pk)
+        return n.quantite_reservee, n.quantite_recue, n.quantite_restante, n.statut
+
+    # --- couverture ---------------------------------------------------------
+    def test_need_is_met_once_enough_is_received(self):
+        self.assertEqual(self.cover(), (0, 0, 5, "ACTIF"))
+        first = self.reserve()
+        self.assertEqual(self.cover(), (3, 0, 2, "ACTIF"))
+        self.receive(first)
+        self.assertEqual(self.cover(), (3, 3, 2, "ACTIF"))
+        self.receive(self.reserve())
+        self.assertEqual(self.cover(), (6, 6, 0, "SATISFAIT"))
+        notification = Notification.objects.get(destinataire=self.association, titre="Besoin satisfait")
+        self.assertEqual(notification.lien, reverse("asso_besoin_detail", args=[self.need.pk]))
+        services.changer_statut_don(first.pk, "DISTRIBUE", self.association)
+        self.assertEqual(self.cover(), (6, 6, 0, "SATISFAIT"))
+
+    def test_need_is_met_by_a_delivery_mission(self):
+        don = self.reserve(quantite=5)
+        mission = services.creer_mission(don.pk, self.association)
+        for etape in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON"):
+            services.avancer_mission(mission.pk, etape, self.logistician)
+        self.assertEqual(self.cover()[3], "ACTIF")
+        services.avancer_mission(mission.pk, "LIVRE", self.logistician)
+        self.assertEqual(self.cover(), (5, 5, 0, "SATISFAIT"))
+
+    def test_refused_reservation_frees_the_need(self):
+        don = self.reserve(quantite=5, accept=False)
+        self.assertEqual(self.cover(), (5, 0, 0, "ACTIF"))
+        services.repondre_reservation(don.reservations.get().pk, "REFUSEE", self.donor)
+        self.assertEqual(self.cover(), (0, 0, 5, "ACTIF"))
+
+    # --- règles de réservation ----------------------------------------------
+    def test_reservation_rules(self):
+        don = self.create_donation()
+        autre_categorie = self.create_need(categorie=Categorie.objects.create(nom="Vêtements"))
+        annule = self.create_need()
+        services.changer_statut_besoin(annule.pk, "ANNULE", self.association)
+        couvert = self.create_need()
+        self.reserve(couvert, quantite=5, accept=False)
+        for besoin in (autre_categorie, annule, couvert):
+            with self.assertRaises(services.ActionRefusee):
+                services.reserver_don(don.pk, self.association, besoin=besoin)
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.other_association(), besoin=self.need)
+        self.set_pending(self.association)
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.association, besoin=self.need)
+        don.refresh_from_db()
+        self.assertEqual(don.statut, "DISPONIBLE")
+
+    # --- modification et statut ---------------------------------------------
+    def test_edit_rules(self):
+        services.modifier_besoin(self.need.pk, self.association, quantite=8, priorite="URGENTE")
+        self.need.refresh_from_db()
+        self.assertEqual((self.need.quantite, self.need.priorite), (8, "URGENTE"))
+        with self.assertRaises(services.PermissionRefusee):
+            services.modifier_besoin(self.need.pk, self.other_association(), quantite=1)
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, statut="SATISFAIT")
+        self.reserve()
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, categorie=Categorie.objects.create(nom="Maison"))
+        services.changer_statut_besoin(self.need.pk, "ANNULE", self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, quantite=2)
+
+    def test_lowering_the_quantity_can_complete_the_need(self):
+        self.receive(self.reserve())
+        services.modifier_besoin(self.need.pk, self.association, quantite=3)
+        self.assertEqual(self.cover()[3], "SATISFAIT")
+
+    def test_status_changes(self):
+        for code in ("SATISFAIT", "ACTIF", "ANNULE", "ACTIF"):
+            self.assertEqual(services.changer_statut_besoin(self.need.pk, code, self.association).statut, code)
+        services.changer_statut_besoin(self.need.pk, "ANNULE", self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.changer_statut_besoin(self.need.pk, "SATISFAIT", self.association)
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_besoin(self.need.pk, "ACTIF", self.other_association())
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_besoin(self.need.pk, "ACTIF", self.donor)
+
+    # --- classement des dons ------------------------------------------------
+    def test_donations_are_scored_for_the_remaining_quantity(self):
+        self.reserve()  # reste 2 à trouver
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(quantite=2)
+        propose, = services.dons_pour_besoin(self.need)
+        criteres = {c["cle"]: c["points"] for c in propose.criteres}
+        self.assertEqual(propose.pk, don.pk)
+        self.assertEqual((criteres["compatibilite"], criteres["quantite"]), (35, 10))  # « colis » en commun
+        self.assertEqual(propose.score, sum(criteres.values()))
+
+    # --- pages web ----------------------------------------------------------
+    def test_web_pages(self):
+        don = self.create_donation()
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_besoins")), "0 / 5")
+        url = reverse("asso_besoin_dons", args=[self.need.pk])
+        self.assertContains(self.client.get(url), "Pourquoi ce score ?")
+        detail = reverse("asso_besoin_detail", args=[self.need.pk])
+        self.assertRedirects(self.client.post(url, {"don": don.pk}), detail)
+        self.assertEqual(don.reservations.get().besoin, self.need)
+        self.assertContains(self.client.get(detail), "En attente du donateur")
+        self.assertRedirects(self.client.post(reverse("asso_besoin_modifier", args=[self.need.pk]), {
+            "categorie": self.category.pk, "description": "Colis", "quantite": 3, "priorite": "FAIBLE",
+            "localisation": "Sfax"}), detail)
+        self.assertContains(self.client.get(url), "n'attend plus de don", html=False)  # 3 réservés sur 3
+        self.post_action(self.association, "need", self.need.pk, "ANNULE")
+        self.assertEqual(self.cover()[3], "ANNULE")
+        self.assertRedirects(self.client.get(reverse("asso_besoin_modifier", args=[self.need.pk])), detail)
+
+    def test_web_pages_are_private(self):
+        noms = ("asso_besoin_detail", "asso_besoin_modifier", "asso_besoin_dons")
+        self.client.force_login(self.other_association())
+        for nom in noms:
+            self.assertEqual(self.client.get(reverse(nom, args=[self.need.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("asso_besoins")), self.need.description)
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.client.force_login(admin)
+        for nom in noms:
+            page = self.client.get(reverse(nom, args=[self.need.pk]))
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, "Réserver pour ce besoin")
+
+    # --- API ----------------------------------------------------------------
+    def test_api_full_journey(self):
+        api = APIClient()
+        api.force_authenticate(self.association)
+        r = api.post(reverse("api:besoins"), {"description": "Lait", "categorie": self.category.pk, "quantite": 3,
+                                              "localisation": "Tunis", "priorite": "URGENTE"}, format="json")
+        self.assertEqual((r.status_code, r.data["quantite_restante"], r.data["statut"]), (201, 3, "ACTIF"), r.data)
+        pk = r.data["id"]
+        liste = api.get(reverse("api:besoins"), {"statut": "ACTIF"}).data["results"]
+        self.assertEqual([b["id"] for b in liste], [pk, self.need.pk])  # urgent d'abord
+        r = api.patch(reverse("api:besoin_detail", args=[pk]), {"localisation": "Sfax"}, format="json")
+        self.assertEqual((r.data["localisation"], r.data["priorite"]), ("Sfax", "URGENTE"))
+        don = self.create_donation()
+        r = api.get(reverse("api:besoin_dons_compatibles", args=[pk]))
+        self.assertEqual(r.data[0]["id"], don.pk)
+        self.assertIn("score", r.data[0])
+        url = reverse("api:besoin_reserver", args=[pk])
+        self.assertEqual(api.post(url, {"don": 999999}, format="json").status_code, 404)
+        self.assertEqual(api.post(url, {"don": don.pk}, format="json").status_code, 201)
+        self.assertEqual(api.post(url, {"don": self.create_donation().pk}, format="json").status_code, 400)
+        detail = api.get(reverse("api:besoin_detail", args=[pk])).data
+        self.assertEqual(detail["reservations"][0]["besoin"], {"id": pk, "description": "Lait"})
+        r = api.post(reverse("api:besoin_statut", args=[pk]), {"statut": "SATISFAIT"}, format="json")
+        self.assertEqual(r.data["statut"], "SATISFAIT")
+        self.assertEqual(api.patch(reverse("api:besoin_detail", args=[pk]), {"quantite": 9}, format="json").status_code, 400)
+
+    def test_api_is_private(self):
+        api = APIClient()
+        self.assertEqual(api.get(reverse("api:besoins")).status_code, 401)
+        api.force_authenticate(self.donor)
+        self.assertEqual(api.get(reverse("api:besoins")).status_code, 403)
+        api.force_authenticate(self.other_association())
+        self.assertEqual(api.get(reverse("api:besoins")).data["count"], 0)
+        for nom in ("besoin_detail", "besoin_dons_compatibles"):
+            self.assertEqual(api.get(reverse(f"api:{nom}", args=[self.need.pk])).status_code, 404)
+        for nom in ("besoin_statut", "besoin_reserver"):
+            self.assertEqual(api.post(reverse(f"api:{nom}", args=[self.need.pk]), {}, format="json").status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# BF12 — interface en français et en arabe
+# ---------------------------------------------------------------------------
+
+class LanguageTests(BaseTestCase):
+    def tearDown(self):
+        activate("fr")  # le client de test laisse active la langue de la dernière requête
+        super().tearDown()
+
+    def use_arabic(self):
+        return self.client.post(reverse("set_language"), {"language": "ar", "next": reverse("login")})
+
+    def test_french_by_default(self):
+        page = self.client.get(reverse("login"), headers={"accept-language": "en-US,en"})
+        self.assertContains(page, '<html lang="fr" dir="ltr">')
+        self.assertContains(page, "Se connecter")
+        self.assertNotContains(page, 'id="textes-js"')
+
+    def test_switch_to_arabic_and_back(self):
+        self.assertRedirects(self.use_arabic(), reverse("login"))
+        page = self.client.get(reverse("login"))
+        self.assertContains(page, '<html lang="ar" dir="rtl">')
+        self.assertContains(page, "كلمة المرور")
+        self.assertContains(page, 'id="textes-js"')
+        self.assertNotContains(page, "Se connecter")
+        self.client.post(reverse("set_language"), {"language": "fr", "next": "/"})
+        self.assertContains(self.client.get(reverse("login")), "Se connecter")
+
+    def test_switch_never_redirects_to_another_site(self):
+        r = self.client.post(reverse("set_language"), {"language": "ar", "next": "https://evil.example/"})
+        self.assertEqual(r.url, "/")
+
+    def test_browser_language_is_used_without_a_choice(self):
+        page = self.client.get(reverse("home"), headers={"accept-language": "ar-TN,ar;q=0.9"})
+        self.assertContains(page, 'dir="rtl"')
+
+    def test_choice_survives_login_and_translates_the_menu(self):
+        self.use_arabic()
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        page = self.client.get(reverse("dashboard"))
+        for texte in ("لوحة التحكم", "تبرعاتي", "متبرع", "تسجيل الخروج"):
+            self.assertContains(page, texte)
+
+    def test_public_pages_and_errors_in_arabic(self):
+        self.use_arabic()
+        for nom in ("home", "register", "mot_de_passe_oublie"):
+            self.assertContains(self.client.get(reverse(nom)), 'dir="rtl"')
+        self.assertContains(self.client.get(reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))),
+                            "كلمة المرور الجديدة")
+        page = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "faux"})
+        self.assertContains(page, "البريد الإلكتروني أو كلمة المرور غير صحيحة.")
+        with override("ar"):
+            obligatoire = gettext("This field is required.")  # texte fourni par Django
+        self.assertNotEqual(obligatoire, "This field is required.")
+        self.assertContains(self.client.post(reverse("login"), {"email": ""}), obligatoire)
+
+    def test_registration_in_arabic_stores_the_role_code(self):
+        self.use_arabic()
+        self.client.post(reverse("register"), {
+            "nom": "Amel", "email": "amel@example.com", "telephone": "20000000", "ville": "Tunis",
+            "role": "beneficiaire", "mot_de_passe": PASSWORD, "confirmation": PASSWORD})
+        self.assertEqual(Utilisateur.objects.get(email="amel@example.com").role, "beneficiaire")
+
+    def assertAllArabic(self, page):
+        """Aucun mot français connu (msgid traduit) ne reste comme texte de la page."""
+        import re
+        from .management.commands.traductions import chemin_po, lire_po
+        html = re.sub(r"<(script|style|datalist)\b.*?</\1>|<!--.*?-->|<button class=\"lang-btn.*?</button>", "",
+                      page.content.decode(), flags=re.S)
+        textes = {t.strip() for t in re.findall(r">([^<>]+)<", html)}
+        restes = textes & {k for k, v in lire_po(chemin_po("ar")).items() if k and k != v}
+        self.assertEqual(restes, set())
+
+    def test_donor_pages_in_arabic(self):
+        self.set_langue("ar", self.donor)
+        don = self.create_donation()
+        reserve = self.create_donation()
+        services.reserver_don(reserve.pk, self.association)
+        self.client.force_login(self.donor)
+        self.use_arabic()
+        for nom, args, attendu in (
+            ("dashboard", [], "آخر تبرعاتي"), ("mes_dons", [], "متاح"), ("don_nouveau", [], "عنوان التبرع"),
+            ("don_detail", [don.pk], "مواد غذائية"), ("don_detail", [reserve.pk], "الحجز رقم"),
+            ("don_modifier", [don.pk], "حفظ التعديلات"), ("reservations", [], "قبول"), ("impact", [], "الأثر الاجتماعي"),
+            ("profil", [], "كلمة المرور الحالية"), ("notifications_list", [], "إشعاراتي"),
+            ("signalement_nouveau", [], "إرسال البلاغ"),
+        ):
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def test_beneficiary_pages_in_arabic(self):
+        self.client.force_login(self.beneficiary)
+        self.use_arabic()
+        self.assertContains(self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Lait", "description": "Pour bébé", "quantite": 2,
+            "motif": "Naissance", "priorite": "URGENTE", "localisation": "Tunis"}, follow=True), "تم إرسال طلبك")
+        demande = DemandeAide.objects.get(titre="Lait")
+        refusee = self.create_request("REFUSE")
+        for nom, args, attendu in (
+            ("dashboard", [], "طلباتي الأخيرة"), ("mes_demandes", [], "عاجلة"), ("demande_nouvelle", [], "إرسال الطلب"),
+            ("demande_detail", [demande.pk], "تم تقديم الطلب"), ("demande_detail", [refusee.pk], "تم رفض هذا الطلب"),
+            ("demande_modifier", [demande.pk], "حفظ التعديلات"),
+        ):
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def check_arabic_pages(self, pages):
+        for nom, args, attendu in pages:
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def test_association_pages_in_arabic(self):
+        self.set_langue("ar", self.association)
+        self.create_donation()
+        demande = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=demande.pk).update(association=self.association)
+        self.create_request("EN_ATTENTE")
+        besoin = services.creer_besoin(
+            self.association, categorie=self.category, description="Colis", quantite=5, priorite="ELEVEE",
+            localisation="Tunis")
+        reserve = self.create_donation()
+        services.reserver_don(reserve.pk, self.association, besoin=besoin)
+        recu = self.create_donation("COLLECTE")
+        Reservation.objects.create(don=recu, association=self.association, quantite=3, statut="CONFIRMEE")
+        services.changer_statut_don(recu.pk, "RECU", self.association)
+        self.client.force_login(self.association)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "توقعات الاحتياجات"), ("asso_demandes", [], "تأكيد الرفض"),
+            ("asso_demande_dons", [demande.pk], "لماذا هذه النتيجة"), ("asso_besoins", [], "احتياج جديد"),
+            ("asso_besoin_nouveau", [], "وصف الاحتياج"), ("asso_besoin_detail", [besoin.pk], "في انتظار المتبرع"),
+            ("asso_besoin_modifier", [besoin.pk], "تعديل الاحتياج"), ("asso_besoin_dons", [besoin.pk], "حجز لهذا الاحتياج"),
+            ("dons_liste", [], "كل الفئات"), ("asso_stock", [], "مواد غذائية (تبرعات مستلمة)"),
+            ("asso_distribution", [], "في انتظار تأكيد المتبرع"),
+        ))
+
+    def test_logistics_pages_in_arabic(self):
+        self.set_langue("ar", self.logistician)
+        don = self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        self.client.force_login(self.logistician)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "المهام المتاحة"), ("missions", [], "المهمة رقم"),
+            ("mission_detail", [mission.pk], "قبول المهمة"),
+        ))
+
+    def test_admin_pages_in_arabic(self):
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.set_pending(self.association)
+        Signalement.objects.create(auteur=self.donor, motif="Colis abîmé", don=self.create_donation())
+        self.client.force_login(admin)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "نظرة عامة على نشاط المنصة"), ("admin_utilisateurs", [], "حظر"),
+            ("admin_associations", [], "تأكيد التحقق"), ("admin_categories", [], "إضافة فئة"),
+            ("admin_signalements", [], "تولّي المعالجة"),
+        ))
+        page = self.client.post(reverse("admin_toggle_categorie", args=[self.category.pk]), follow=True)
+        self.assertContains(page, "تم تعطيل فئة «مواد غذائية».")
+
+    def set_langue(self, langue, *users):
+        for user in users:
+            services.definir_langue(user, langue)
+
+    def test_account_language_follows_the_switch_login_and_registration(self):
+        langue = lambda: Utilisateur.objects.get(pk=self.donor.pk).langue  # noqa: E731
+        identifiants = {"email": self.donor.email, "mot_de_passe": PASSWORD}
+        self.assertEqual(langue(), "")
+        self.client.post(reverse("login"), identifiants)
+        self.assertEqual(langue(), "fr")
+        self.use_arabic()
+        self.assertEqual(langue(), "ar")
+        self.client.post(reverse("set_language"), {"language": "xx"})
+        self.assertEqual(langue(), "ar")
+        # Autre navigateur, sans choix : le site prend la langue du compte.
+        autre = self.client_class()
+        autre.post(reverse("login"), identifiants)
+        self.assertContains(autre.get(reverse("dashboard")), 'dir="rtl"')
+        # Navigateur où le français a été choisi : c'est ce choix qui compte.
+        autre = self.client_class()
+        autre.post(reverse("set_language"), {"language": "fr"})
+        autre.post(reverse("login"), identifiants)
+        self.assertEqual(langue(), "fr")
+        nouveau = self.client_class()
+        nouveau.post(reverse("set_language"), {"language": "ar"})
+        nouveau.post(reverse("register"), {
+            "nom": "Amel", "email": "amel@example.com", "telephone": "20000000", "ville": "Tunis",
+            "role": "beneficiaire", "mot_de_passe": PASSWORD, "confirmation": PASSWORD})
+        self.assertEqual(Utilisateur.objects.get(email="amel@example.com").langue, "ar")
+
+    def test_api_language(self):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        r = api.post(reverse("api:register"), {"nom": "A", "email": "a@example.com", "password": PASSWORD,
+                                               "role": "donateur", "langue": "ar"}, format="json")
+        self.assertEqual((r.status_code, r.data["user"]["langue"]), (201, "ar"))
+        api.force_authenticate(self.donor)
+        self.assertEqual(api.patch(reverse("api:me"), {"langue": "ar"}, format="json").data["langue"], "ar")
+        self.assertEqual(api.patch(reverse("api:me"), {"langue": "xx"}, format="json").status_code, 400)
+
+    def test_notifications_use_the_recipient_language(self):
+        """Auteur en français, destinataire en arabe, et l'inverse."""
+        self.set_langue("ar", self.donor)
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(titre="Remise de 50 % (lot)")
+        with override("fr"):
+            reservation = services.reserver_don(don.pk, self.association)
+        notif = self.donor.notifications.get()
+        self.assertEqual(notif.titre, "تم حجز التبرع: Remise de 50 % (lot)")
+        self.assertIn("الكمية: 3", notif.message)
+        courriel = mail.outbox[-1]
+        self.assertIn(notif.titre, courriel.subject)
+        self.assertTrue(courriel.body.startswith("مرحبًا donor،"))
+        self.assertIn("فريق Rahma Connect", courriel.body)
+        with override("ar"):
+            services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        self.assertEqual(self.association.notifications.first().titre, "Réservation acceptée")
+        self.assertTrue(mail.outbox[-1].body.startswith("Bonjour association,"))
+
+    def test_each_recipient_gets_their_own_language(self):
+        autre = self.create_user("association", "autre@example.com")
+        ProfilAssociation.objects.filter(utilisateur=autre).update(statut_verification="VERIFIEE")
+        self.set_langue("ar", autre)
+        services.publier_don(self.donor, titre="Pain", categorie=self.category, description="d", quantite=1,
+                             etat="Bon", localisation="Tunis")
+        self.assertIn("· Alimentation ·", self.association.notifications.get().message)
+        self.assertIn("· مواد غذائية ·", autre.notifications.get().message)
+
+    def test_whole_journey_notifies_in_arabic(self):
+        """Aucune notification du parcours complet ne reste en français."""
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.set_langue("ar", admin, self.donor, self.association, self.beneficiary, self.logistician)
+        services.verifier_association(self.association.profil_association.pk, admin, "REFUSEE")
+        services.verifier_association(self.association.profil_association.pk, admin, "VERIFIEE")
+        demande = services.soumettre_demande(
+            self.beneficiary, titre="T", categorie=self.category, description="d", quantite=3, motif="m",
+            priorite="URGENTE", localisation="Tunis")
+        don = services.publier_don(self.donor, titre="T", categorie=self.category, description="d", quantite=3,
+                                   etat="Bon", localisation="Tunis")
+        services.traiter_demande(demande.pk, "VALIDE", self.association)
+        reservation = services.reserver_don(don.pk, self.association, demande=demande)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"):
+            services.avancer_mission(mission.pk, code, self.logistician)
+        services.confirmer_reception_demande(demande.pk, self.beneficiary)
+        services.changer_statut_don(don.pk, "DISTRIBUE", self.association)
+        signalement = services.creer_signalement(self.donor, motif="m", don=don)
+        services.traiter_signalement(signalement.pk, admin, "EN_COURS")
+        services.traiter_signalement(signalement.pk, admin, "TRAITE")
+        textes = [t for n in Notification.objects.all() for t in (n.titre, n.message)]
+        self.assertGreater(len(textes), 30)
+        for texte in textes:
+            with self.subTest(texte=texte):
+                self.assertRegex(texte, "[\u0600-\u06ff]")
+                self.assertNotRegex(texte.replace(don.ref, ""), "(?i)\\b(don|votre|demande|mission|stock|le|la)\\b")
+
+    def test_reset_email_uses_the_account_language(self):
+        self.set_langue("ar", self.donor)
+        self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+        courriel = mail.outbox[-1]
+        self.assertIn("إعادة تعيين كلمة المرور", courriel.subject)
+        self.assertRegex(courriel.body, r"https?://testserver/reinitialisation-mot-de-passe/\S+/")
+
+    def test_refused_action_message_and_stored_history(self):
+        don = self.create_donation("COLLECTE")
+        self.client.force_login(self.donor)
+        self.use_arabic()
+        page = self.client.get(reverse("don_modifier", args=[don.pk]), follow=True)
+        self.assertContains(page, "لا يمكن تعديل تبرع تم حجزه أو جمعه أو إلغاؤه.")
+        # La base garde les commentaires en français, quelle que soit la langue de l'auteur.
+        self.client.post(reverse("don_nouveau"), {
+            "categorie": self.category.pk, "titre": "Pain", "description": "Frais", "quantite": 1, "etat": "Frais",
+            "localisation": "Tunis"})
+        don = Don.objects.get(titre="Pain")
+        self.assertEqual((don.etat, services.historique(don).get().commentaire), ("Frais", "Publication du don"))
+
+    def test_database_texts_are_translated_only_when_known(self):
+        from .templatetags.ui import commentaire, traduit
+        with override("ar"):
+            self.assertEqual(traduit("Vêtements"), "ملابس")
+            self.assertEqual(traduit("Jouets"), "Jouets")
+            self.assertEqual(commentaire("Réservation #12 acceptée"), "تم قبول الحجز رقم 12")
+            self.assertEqual(commentaire("Motif écrit à la main"), "Motif écrit à la main")
+            self.assertEqual(commentaire(""), "")
+        self.assertEqual(commentaire("Réservation #12 acceptée"), "Réservation #12 acceptée")
+
+    def test_edit_form_keeps_the_donation_deadline(self):
+        """<input type="date"> n'accepte que AAAA-MM-JJ : sinon le champ est vide et la date est effacée."""
+        don = self.create_donation()
+        limite = timezone.localdate() + timedelta(days=10)
+        Don.objects.filter(pk=don.pk).update(date_limite=limite)
+        self.client.force_login(self.donor)
+        for langue in ("fr", "ar"):
+            self.client.post(reverse("set_language"), {"language": langue})
+            self.assertContains(self.client.get(reverse("don_modifier", args=[don.pk])), f'value="{limite:%Y-%m-%d}"')
+
+    def test_translations_are_complete_and_compiled(self):
+        import re
+        from .context_processors import TEXTES_JS
+        from .management.commands.traductions import CORE, LANGUES, chemin_po, compiler, lire_po, textes_du_code
+        textes = textes_du_code()
+        self.assertIn("Se connecter", textes)       # template
+        self.assertIn("Bienvenue %(nom)s !", textes)  # Python
+        for langue in LANGUES:
+            entrees = lire_po(chemin_po(langue))
+            self.assertEqual([t for t in textes if not entrees.get(t)], [], "Textes sans traduction")
+            for source, traduction in entrees.items():
+                if source:
+                    self.assertEqual(sorted(re.findall(r"%\(\w+\)s", source)),
+                                     sorted(re.findall(r"%\(\w+\)s", traduction)), source)
+            self.assertEqual(chemin_po(langue).with_suffix(".mo").read_bytes(), compiler(entrees),
+                             "Lancer : python manage.py traductions")
+        js = (CORE / "static/core/js/app.js").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'\bt\("([^"]+)"\)', js)) - {"texte français"}, {str(t) for t in TEXTES_JS})
+
+
+# ---------------------------------------------------------------------------
+# BF10 — tableaux de bord, BF13 — impact social
+# ---------------------------------------------------------------------------
+
+class DashboardImpactTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.clothes = Categorie.objects.create(nom="Vêtements")
+        # 1) Don distribué par l'association (3 articles).
+        self.distribue = self.create_donation(status="DISTRIBUE")
+        # 2) Don livré pour une demande dont le bénéficiaire a confirmé la réception (5 articles).
+        self.pour_demande = self.create_donation(status="RECU")
+        Don.objects.filter(pk=self.pour_demande.pk).update(quantite=5, categorie=self.clothes)
+        self.demande_recue = self.create_request("RECU")
+        DemandeAide.objects.filter(pk=self.demande_recue.pk).update(association=self.association)
+        Reservation.objects.create(don=self.pour_demande, association=self.association,
+                                   demande=self.demande_recue, quantite=5, statut="CONFIRMEE")
+        # 3) Don reçu en stock, pas encore distribué : ne compte pas.
+        self.en_stock = self.create_donation(status="RECU")
+        Reservation.objects.create(don=self.en_stock, association=self.association, quantite=3, statut="CONFIRMEE")
+        # 4) Don encore disponible.
+        self.create_donation()
+        Mission.objects.create(don=self.pour_demande, association=self.association, point_collecte="A",
+                               point_livraison="B", statut="LIVRE", livreur=self.logistician,
+                               date_livraison=timezone.now())
+
+    def test_impact_counts_only_donations_that_reached_beneficiaries(self):
+        chiffres = services.impact()
+        self.assertEqual(chiffres["dons_redistribues"], 2)
+        self.assertEqual(chiffres["unites_distribuees"], 8)
+        self.assertEqual(chiffres["beneficiaires_aides"], 1)
+        self.assertEqual(chiffres["demandes_satisfaites"], 1)
+        self.assertEqual(chiffres["livraisons"], 1)
+        self.assertEqual(chiffres["par_categorie"],
+                         [{"label": "Vêtements", "value": 5}, {"label": "Alimentation", "value": 3}])
+        # Une deuxième aide reçue par la même personne ne la compte pas deux fois.
+        self.create_request("RECU")
+        self.assertEqual(services.impact()["beneficiaires_aides"], 1)
+
+    def values(self, user):
+        return {i["cle"]: i["value"] for i in services.tableau_de_bord(user)["indicateurs"]}
+
+    def test_donor_dashboard(self):
+        self.assertEqual(self.values(self.donor),
+                         {"mes_dons": 4, "en_attente": 1, "en_livraison": 0, "distribues": 2})
+        tableau = services.tableau_de_bord(self.donor)
+        self.assertEqual(tableau["impact"], {"beneficiaires_aides": 1, "dons_redistribues": 2})
+        par_statut = {i["label"]: i["value"] for i in tableau["graphiques"][0]["items"]}
+        self.assertEqual(par_statut, {"Disponible": 1, "Reçu": 2, "Distribué": 1})
+        # Un autre donateur ne voit pas ces chiffres.
+        self.assertEqual(self.values(self.create_user("donateur", "d2@example.com"))["mes_dons"], 0)
+
+    def test_beneficiary_dashboard(self):
+        self.create_request("VALIDE")
+        self.create_request("EN_LIVRAISON")
+        self.assertEqual(self.values(self.beneficiary),
+                         {"mes_demandes": 3, "validees": 1, "en_cours": 1, "aides_recues": 1})
+
+    def test_association_dashboard_and_low_stock_alert(self):
+        Stock.objects.create(association=self.association, nom="Riz", categorie=self.category,
+                             quantite_actuelle=2, stock_min=5)
+        Stock.objects.create(association=self.association, nom="Pâtes", categorie=self.category,
+                             quantite_actuelle=10, stock_min=5)
+        Besoin.objects.create(association=self.association, categorie=self.category, description="Lait",
+                              quantite=4, localisation="Tunis")
+        self.create_request("EN_ATTENTE")
+        values = self.values(self.association)
+        self.assertEqual(values["besoins_actifs"], 1)
+        self.assertEqual(values["dons_recus"], 2)
+        self.assertEqual(values["beneficiaires"], 1)
+        self.assertEqual(values["stock"], 12)
+        self.assertEqual(values["stocks_faibles"], 1)
+        self.assertEqual(values["demandes_en_attente"], 1)
+        stock = services.tableau_de_bord(self.association)["graphiques"][0]
+        self.assertEqual([(i["label"], i["pct"], i["alerte"]) for i in stock["items"]],
+                         [("Pâtes", 100, False), ("Riz", 20, True)])
+        # Une autre association part de zéro ; non vérifiée, elle ne voit pas les demandes en attente.
+        autre = self.create_user("association", "a2@example.com")
+        self.assertEqual(self.values(autre)["dons_recus"], 0)
+        self.assertEqual(self.values(autre)["demandes_en_attente"], 0)
+
+    def test_logistics_dashboard_counts_deliveries_by_month(self):
+        Mission.objects.create(don=self.distribue, point_collecte="A", point_livraison="B")
+        values = self.values(self.logistician)
+        self.assertEqual(values, {"missions": 1, "terminees": 1, "en_cours": 0, "a_venir": 1})
+        mois = services.tableau_de_bord(self.logistician)["graphiques"][0]
+        self.assertEqual(len(mois["items"]), 6)
+        self.assertEqual(mois["items"][-1]["value"], 1)  # mois courant
+        self.assertEqual(mois["total"], 1)
+
+    def test_admin_dashboard(self):
+        values = self.values(self.admin)
+        self.assertEqual(values["utilisateurs"], 5)
+        self.assertEqual(values["associations"], 1)
+        self.assertEqual(values["dons"], 4)
+        self.assertEqual(values["livraisons"], 1)
+        tableau = services.tableau_de_bord(self.admin)
+        self.assertEqual(tableau["graphiques"][0]["items"][-1]["value"], 4)  # dons publiés ce mois-ci
+        self.assertEqual(tableau["impact"]["dons_redistribues"], 2)
+
+    def test_pages_render_for_every_role(self):
+        for user in (self.donor, self.beneficiary, self.association, self.logistician, self.admin):
+            self.client.force_login(user)
+            r = self.client.get(reverse("dashboard"))
+            self.assertEqual(r.status_code, 200, user.role)
+            self.assertContains(r, "chart-card")
+            r = self.client.get(reverse("impact"))
+            self.assertContains(r, "Bénéficiaires aidés")
+            self.assertContains(r, 'href="/impact/"')  # lien dans le menu
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("impact")).status_code, 302)
+
+    def test_api_matches_web(self):
+        api = APIClient()
+        api.force_authenticate(self.donor)
+        r = api.get(reverse("api:tableau_de_bord"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data, services.tableau_de_bord(self.donor))
+        r = api.get(reverse("api:impact"))
+        self.assertEqual((r.data["dons_redistribues"], r.data["livraisons"]), (2, 1))
+        self.assertEqual(len(r.data["indicateurs"]), 4)
+        self.assertEqual(APIClient().get(reverse("api:impact")).status_code, 401)
 
 
 class WorkflowTests(BaseTestCase):
@@ -445,8 +1420,37 @@ class SeedTests(TestCase):
         call_command("seed", "--demo", verbosity=0, stdout=open("nul" if __import__("os").name == "nt" else "/dev/null", "w"))
         self.assertEqual(Categorie.objects.count(), 5)
         self.assertEqual(Utilisateur.objects.filter(email__endswith="@demo.tn").count(), 6)
-        self.assertEqual(Don.objects.count(), 5)
+        self.assertEqual(Don.objects.count(), 7)
         self.assertTrue(ProfilAssociation.objects.get(utilisateur__email="association@demo.tn").est_verifiee)
+
+    def test_demo_includes_completed_stories_for_impact(self):
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        chiffres = services.impact()
+        self.assertEqual(chiffres["beneficiaires_aides"], 1)
+        self.assertEqual(chiffres["dons_redistribues"], 2)
+        self.assertEqual(chiffres["unites_distribuees"], 18)
+        self.assertEqual(chiffres["livraisons"], 1)
+        demande = DemandeAide.objects.get(titre="Colis alimentaire pour ma famille")
+        self.assertEqual(demande.statut, "RECU")
+        self.assertEqual(
+            [h.nouveau_statut for h in services.historique(demande)],
+            ["EN_ATTENTE", "VALIDE", "DON_TROUVE", "EN_LIVRAISON", "RECU"],
+        )
+        # Le don distribué est entré puis sorti du stock de l'association.
+        couvertures = Don.objects.get(titre__startswith="Couvertures en laine")
+        self.assertEqual(MouvementStock.objects.filter(don=couvertures).count(), 2)
+
+    def test_completed_stories_are_added_to_an_existing_demo_database(self):
+        # Base déjà remplie avant cette fonctionnalité : seuls les deux dons terminés s'ajoutent.
+        devnull = open("nul" if __import__("os").name == "nt" else "/dev/null", "w")
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        Don.objects.filter(titre__contains="(démo").delete()
+        DemandeAide.objects.filter(titre="Colis alimentaire pour ma famille").delete()
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        call_command("seed", "--demo", verbosity=0, stdout=devnull)
+        self.assertEqual(Don.objects.count(), 7)
+        self.assertEqual(services.impact()["dons_redistribues"], 2)
 
 
 class PageSmokeTests(BaseTestCase):
@@ -714,7 +1718,7 @@ class RateLimitTests(BaseTestCase):
 class AssociationAccountTests(BaseTestCase):
     def register_association(self, **extra):
         data = {
-            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000",
+            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000", "ville": "Tunis",
             "role": "association", "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
         }
         data.update(extra)
@@ -735,7 +1739,7 @@ class AssociationAccountTests(BaseTestCase):
 
     def test_donor_registration_ignores_association_fields(self):
         response = self.client.post(reverse("register"), {
-            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "role": "donateur",
+            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "ville": "Sfax", "role": "donateur",
             "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
             "numero_enregistrement": "X",
         })
@@ -1666,3 +2670,319 @@ class ApiQrSignalementAdminTests(BaseTestCase):
         profil = ProfilAssociation.objects.get(utilisateur=self.association)
         r = self.api.post(f"/api/admin/associations/{profil.pk}/verification/", {"statut": "VERIFIEE"}, format="json")
         self.assertEqual(r.data["statut_verification"], "VERIFIEE")
+
+
+# ---------------------------------------------------------------------------
+# BF11 — confirmation d'une étape par QR code ou référence
+# ---------------------------------------------------------------------------
+
+class QrScanTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.don = self.create_donation()
+        self.qr = f"{self.don.ref} | http://testserver/dons/{self.don.pk}/"
+
+    def tearDown(self):
+        activate("fr")
+        super().tearDown()
+
+    def prepare(self, jusqu_a="CREE", demande=None):
+        """Don réservé et accepté, avec une mission avancée jusqu'à l'étape donnée."""
+        reservation = services.reserver_don(self.don.pk, self.association, demande=demande)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        mission = services.creer_mission(self.don.pk, self.association)
+        while mission.statut != jusqu_a:
+            mission = services.avancer_mission(
+                mission.pk, services.ETAPE_SUIVANTE[mission.statut][0], self.logistician)
+        return mission
+
+    def linked_request(self):
+        demande = self.create_request("VALIDE")
+        demande.association = self.association
+        demande.save()
+        return demande
+
+    def scan(self, user, code=None):
+        self.api.force_authenticate(user)
+        return self.api.post(reverse("api:scan"), {"code": self.qr if code is None else code}, format="json")
+
+    def test_qr_content_is_what_the_scan_reads(self):
+        from unittest.mock import patch
+
+        import qrcode
+        with patch("core.services.qrcodes.qrcode.make", wraps=qrcode.make) as make:
+            services.qr_code_don_svg(self.don, "http://testserver/x")
+        self.assertEqual(services.qrcodes.lire_code(make.call_args[0][0]), (self.don.ref, "Confirmé par QR code"))
+
+    def test_reference_is_printed_under_the_qr_code(self):
+        svg = services.qr_code_don_svg(self.don, "http://testserver/x").decode()
+        self.assertIn(f">{self.don.ref}</text>", svg)
+
+    def test_driver_scan_confirms_collection(self):
+        mission = self.prepare("EN_ROUTE")
+        r = self.scan(self.logistician)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["operation"], r.data["don"]["statut"]), ("COLLECTE", "COLLECTE"))
+        self.assertEqual(r.data["mission"], {"id": mission.pk, "statut": "RECUPERE"})
+        for objet in (mission, self.don):
+            trace = services.historique(objet).last()
+            self.assertEqual((trace.acteur, trace.commentaire), (self.logistician, "Confirmé par QR code"))
+        # Second scan : refusé, rien ne change.
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "RECUPERE")
+
+    def test_driver_must_have_left_and_cannot_confirm_delivery_by_scan(self):
+        mission = self.prepare("ACCEPTE")
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        for code in ("EN_ROUTE", "RECUPERE", "EN_LIVRAISON"):
+            services.avancer_mission(mission.pk, code, self.logistician)
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "EN_LIVRAISON")
+
+    def test_association_scan_confirms_delivery_once(self):
+        mission = self.prepare("EN_ROUTE")
+        self.assertEqual(self.scan(self.association).status_code, 400)  # pas encore en livraison
+        services.avancer_mission(mission.pk, "RECUPERE", self.logistician)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        r = self.scan(self.association)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["operation"], r.data["don"]["statut"]), ("LIVRAISON", "RECU"))
+        mission.refresh_from_db()
+        self.assertEqual((mission.statut, mission.livreur), ("LIVRE", self.logistician))
+        self.assertIsNotNone(mission.date_livraison)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        self.assertEqual(MouvementStock.objects.filter(don=self.don, type="ENTREE").count(), 1)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.logistician, titre="Livraison confirmée").exists())
+        self.assertFalse(Notification.objects.filter(destinataire=self.association, titre="Don livré").exists())
+
+    def test_association_scan_after_direct_handover(self):
+        reservation = services.reserver_don(self.don.pk, self.association)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        services.changer_statut_don(self.don.pk, "COLLECTE", self.donor)
+        r = self.scan(self.association)
+        self.assertEqual((r.status_code, r.data["don"]["statut"], r.data["mission"]), (200, "RECU", None))
+
+    def test_beneficiary_scan_confirms_request_and_mission(self):
+        demande = self.linked_request()
+        mission = self.prepare("RECUPERE", demande)
+        self.assertEqual(self.scan(self.beneficiary).status_code, 400)
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        r = self.scan(self.beneficiary)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["demande"], {"id": demande.pk, "statut": "RECU"})
+        self.assertEqual(r.data["mission"]["statut"], "LIVRE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "RECU")
+        self.assertEqual(services.historique(demande).last().commentaire, "Confirmé par QR code")
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.donor, message__contains="livré au bénéficiaire").exists())
+        self.assertEqual(self.scan(self.beneficiary).status_code, 400)
+
+    def test_beneficiary_can_confirm_after_the_association_received_it(self):
+        demande = self.linked_request()
+        self.prepare("EN_LIVRAISON", demande)
+        self.assertEqual(self.scan(self.association).status_code, 200)
+        r = self.scan(self.beneficiary)
+        self.assertEqual((r.status_code, r.data["mission"]), (200, None))
+        demande.refresh_from_db()
+        self.assertEqual(demande.statut, "RECU")
+
+    def test_unknown_code_and_other_peoples_donation_look_the_same(self):
+        mission = self.prepare("EN_ROUTE", self.linked_request())
+        autres = [
+            self.create_user("logistique", "driver2@example.com"),
+            self.create_user("association", "asso2@example.com"),
+            self.create_user("beneficiaire", "benef2@example.com"),
+        ]
+        for user in autres:
+            reel, inconnu = self.scan(user), self.scan(user, "RAHMA-DON-2020-9999")
+            self.assertEqual((reel.status_code, inconnu.status_code), (404, 404))
+            self.assertEqual(reel.data, inconnu.data)
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        for user in (self.donor, admin):
+            self.assertEqual(self.scan(user).status_code, 403)
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.post(reverse("api:scan"), {"code": self.qr}, format="json").status_code, 401)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "EN_ROUTE")
+
+    def test_typed_reference_is_tolerant(self):
+        annee, numero = self.don.ref.split("-")[2:]
+        for saisie in (self.don.ref, f"  {self.don.ref.lower()} ", f"rahma don {annee} {numero}",
+                       f"RAHMA-DON-{annee}-{int(numero)}"):
+            self.assertEqual(services.qrcodes.lire_code(saisie), (self.don.ref, "Confirmé par saisie du code"), saisie)
+        for invalide in ("", "   ", "|"):
+            self.assertEqual(self.scan(self.logistician, invalide).status_code, 400)
+        self.assertEqual(self.scan(self.logistician, "n'importe quoi").status_code, 404)
+
+    def test_web_page_confirms_and_shows_errors(self):
+        mission = self.prepare("EN_ROUTE")
+        self.client.force_login(self.logistician)
+        self.assertContains(self.client.get(reverse("mission_detail", args=[mission.pk])), reverse("scanner"))
+        page = self.client.post(reverse("scanner"), {"code": "RAHMA-DON-2020-9999"})
+        self.assertContains(page, "Aucun don à confirmer ne correspond à ce code.")
+        self.assertContains(page, 'value="RAHMA-DON-2020-9999"')
+        r = self.client.post(reverse("scanner"), {"code": self.don.ref})
+        self.assertRedirects(r, reverse("mission_detail", args=[mission.pk]))
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        self.client.force_login(self.association)
+        r = self.client.post(reverse("scanner"), {"code": self.qr}, follow=True)
+        self.assertRedirects(r, reverse("don_detail", args=[self.don.pk]))
+        self.assertContains(r, "Livraison confirmée.")
+        self.assertContains(r, "Confirmé par QR code")
+        self.client.force_login(self.donor)
+        self.assertRedirects(self.client.get(reverse("scanner")), reverse("dashboard"))
+
+    def test_web_beneficiary_in_arabic(self):
+        demande = self.linked_request()
+        self.prepare("EN_LIVRAISON", demande)
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("set_language"), {"language": "ar", "next": "/"})
+        self.assertContains(self.client.get(reverse("scanner")), "مسح رمز QR")
+        r = self.client.post(reverse("scanner"), {"code": self.don.ref}, follow=True)
+        self.assertRedirects(r, reverse("demande_detail", args=[demande.pk]))
+        self.assertContains(r, "تم التأكيد بإدخال الرمز")
+
+
+# ---------------------------------------------------------------------------
+# BF4 + BF6 — réservations et missions via l'API mobile
+# ---------------------------------------------------------------------------
+
+class ApiReservationMissionTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.don = self.create_donation()
+
+    def as_user(self, user):
+        self.api.force_authenticate(user)
+
+    def reserve(self):
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:don_statut", args=[self.don.pk]), {"statut": "RESERVE"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        return Reservation.objects.get(don=self.don)
+
+    def confirm(self, reservation):
+        self.as_user(self.donor)
+        return self.api.post(reverse("api:reservation_reponse", args=[reservation.pk]),
+                             {"statut": "CONFIRMEE"}, format="json")
+
+    def create_mission(self):
+        self.as_user(self.association)
+        r = self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data
+
+    # --- Réservations (BF4) ---
+
+    def test_donor_lists_and_accepts_reservation(self):
+        reservation = self.reserve()
+        self.as_user(self.donor)
+        r = self.api.get(reverse("api:reservations"), {"statut": "EN_ATTENTE"})
+        self.assertEqual([x["id"] for x in r.data["results"]], [reservation.pk])
+        self.assertEqual(r.data["results"][0]["association"]["id"], self.association.pk)
+        r = self.confirm(reservation)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["statut"], "CONFIRMEE")
+        self.assertIsNotNone(r.data["date_reponse"])
+        # Une seule réponse possible.
+        self.assertEqual(self.confirm(reservation).status_code, 400)
+        detail = self.api.get(reverse("api:reservation_detail", args=[reservation.pk])).data
+        self.assertEqual(detail["historique"][-1]["nouveau_statut"], "CONFIRMEE")
+        # L'association la voit aussi, confirmée.
+        self.as_user(self.association)
+        r = self.api.get(reverse("api:reservations"), {"statut": "CONFIRMEE"})
+        self.assertEqual(r.data["count"], 1)
+
+    def test_donor_refuses_reservation_and_donation_is_available_again(self):
+        reservation = self.reserve()
+        self.as_user(self.donor)
+        r = self.api.post(reverse("api:reservation_reponse", args=[reservation.pk]),
+                          {"statut": "REFUSEE"}, format="json")
+        self.assertEqual(r.data["statut"], "REFUSEE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "DISPONIBLE")
+
+    def test_reservation_privacy_and_rights(self):
+        reservation = self.reserve()
+        url = reverse("api:reservation_reponse", args=[reservation.pk])
+        # L'association ne peut pas répondre à sa propre réservation.
+        self.assertEqual(self.api.post(url, {"statut": "CONFIRMEE"}, format="json").status_code, 403)
+        # Un autre donateur ne la voit pas.
+        self.as_user(self.create_user("donateur", "other-donor@example.com"))
+        self.assertEqual(self.api.get(reverse("api:reservations")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:reservation_detail", args=[reservation.pk])).status_code, 404)
+        self.assertEqual(self.api.post(url, {"statut": "CONFIRMEE"}, format="json").status_code, 404)
+        # Statut invalide.
+        self.as_user(self.donor)
+        self.assertEqual(self.api.post(url, {"statut": "ANNULEE"}, format="json").status_code, 400)
+        # Bénéficiaire et livreur : rien.
+        for user in (self.beneficiary, self.logistician):
+            self.as_user(user)
+            self.assertEqual(self.api.get(reverse("api:reservations")).data["count"], 0)
+
+    # --- Missions (BF6) ---
+
+    def test_mission_requires_confirmed_reservation(self):
+        self.reserve()
+        r = self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": 999999}, format="json").status_code, 404)
+        self.as_user(self.logistician)
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json").status_code, 403)
+
+    def test_full_delivery_through_api(self):
+        self.confirm(self.reserve())
+        mission = self.create_mission()
+        self.assertEqual(mission["statut"], "CREE")
+        self.assertEqual(mission["etape_suivante"]["statut"], "ACCEPTE")
+        # Une seule mission par don.
+        self.assertEqual(self.api.post(reverse("api:missions"), {"don": self.don.pk}, format="json").status_code, 400)
+
+        self.as_user(self.logistician)
+        r = self.api.get(reverse("api:missions"))  # onglet « dispo » par défaut
+        self.assertEqual([m["id"] for m in r.data["results"]], [mission["id"]])
+        url = reverse("api:mission_avancer", args=[mission["id"]])
+        # Étape sautée : refusée.
+        self.assertEqual(self.api.post(url, {"statut": "LIVRE"}, format="json").status_code, 400)
+        for code in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON", "LIVRE"):
+            r = self.api.post(url, {"statut": code}, format="json")
+            self.assertEqual(r.status_code, 200, (code, r.data))
+            self.assertEqual(r.data["statut"], code)
+        self.assertEqual(r.data["livreur"]["id"], self.logistician.pk)
+        self.assertIsNone(r.data["etape_suivante"])
+        self.assertIsNotNone(r.data["date_livraison"])
+
+        self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:missions"), {"onglet": "terminees"}).data["count"], 1)
+        detail = self.api.get(reverse("api:mission_detail", args=[mission["id"]])).data
+        self.assertEqual([h["nouveau_statut"] for h in detail["historique"]][-1], "LIVRE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "RECU")
+
+        self.as_user(self.association)
+        self.assertEqual(self.api.get(reverse("api:missions"), {"statut": "LIVRE"}).data["count"], 1)
+
+    def test_mission_assigned_to_another_driver_is_hidden(self):
+        self.confirm(self.reserve())
+        mission = self.create_mission()
+        self.as_user(self.logistician)
+        self.api.post(reverse("api:mission_avancer", args=[mission["id"]]), {"statut": "ACCEPTE"}, format="json")
+        self.assertEqual(self.api.get(reverse("api:missions"), {"onglet": "mes"}).data["count"], 1)
+
+        self.as_user(self.create_user("logistique", "other-driver@example.com"))
+        self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)
+        self.assertEqual(self.api.get(reverse("api:mission_detail", args=[mission["id"]])).status_code, 404)
+        r = self.api.post(reverse("api:mission_avancer", args=[mission["id"]]), {"statut": "EN_ROUTE"}, format="json")
+        self.assertEqual(r.status_code, 404)
+
+        for user in (self.donor, self.beneficiary):
+            self.as_user(user)
+            self.assertEqual(self.api.get(reverse("api:missions")).data["count"], 0)

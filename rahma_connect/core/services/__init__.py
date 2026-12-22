@@ -10,6 +10,7 @@ from .accounts import (
     ROLES_INSCRIPTION,
     assurer_profil,
     changer_mot_de_passe,
+    definir_langue,
     demander_reinitialisation,
     email_disponible,
     inscrire_utilisateur,
@@ -25,12 +26,19 @@ from .admin import (
     traiter_signalement,
 )
 from .associations import (
-    creer_besoin,
     creer_stock,
     enregistrer_mouvement_stock,
     modifier_seuils_stock,
     synchroniser_stock_don,
     verifier_association,
+)
+from .besoins import (
+    CHAMPS_BESOIN_MODIFIABLES,
+    besoins_visibles,
+    changer_statut_besoin,
+    creer_besoin,
+    dons_pour_besoin,
+    modifier_besoin,
 )
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
@@ -54,7 +62,8 @@ from .demandes import (
 )
 from .errors import ActionRefusee, Introuvable, PermissionRefusee
 from .photos import preparer_photo
-from .qrcodes import qr_code_don_svg
+from .previsions import prevoir_besoins
+from .qrcodes import confirmer_par_code, qr_code_don_svg
 from .reservations import (
     ETAPE_SUIVANTE,
     avancer_mission,
@@ -62,13 +71,22 @@ from .reservations import (
     repondre_reservation,
     reserver_don,
 )
+from .statistiques import (
+    categories_plus_demandees,
+    dons_redistribues,
+    graphique_impact,
+    impact,
+    indicateurs_impact,
+    tableau_de_bord,
+)
 from .tracking import historique, notifier
 
 __all__ = [
     "ROLES_INSCRIPTION", "assurer_profil", "changer_mot_de_passe", "demander_reinitialisation",
-    "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
+    "definir_langue", "email_disponible", "inscrire_utilisateur", "mettre_a_jour_profil",
     "reinitialiser_mot_de_passe", "utilisateur_du_lien",
-    "creer_besoin", "creer_stock", "enregistrer_mouvement_stock",
+    "CHAMPS_BESOIN_MODIFIABLES", "besoins_visibles", "changer_statut_besoin", "creer_besoin",
+    "dons_pour_besoin", "modifier_besoin", "creer_stock", "enregistrer_mouvement_stock",
     "modifier_seuils_stock", "synchroniser_stock_don", "verifier_association",
     "basculer_categorie", "basculer_statut_utilisateur", "creer_categorie",
     "creer_signalement", "traiter_signalement",
@@ -78,7 +96,9 @@ __all__ = [
     "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
     "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
     "soumettre_demande", "traiter_demande",
-    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg",
+    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg", "confirmer_par_code",
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
-    "historique", "notifier",
+    "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
+    "indicateurs_impact", "tableau_de_bord",
+    "historique", "notifier", "prevoir_besoins",
 ]

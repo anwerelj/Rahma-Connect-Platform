@@ -1,11 +1,12 @@
 {% extends "core/common/base.html" %}
-{% block title %}Mon profil{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Mon profil" %}{% endblock %}
 {% block content %}
 
 <div class="page-head">
   <div>
-    <h1>Mon profil</h1>
-    <p class="muted">Modifiez vos informations personnelles.</p>
+    <h1>{% translate "Mon profil" %}</h1>
+    <p class="muted">{% translate "Modifiez vos informations personnelles." %}</p>
   </div>
 </div>
 
@@ -15,23 +16,25 @@
   <div class="card profile">
     <div class="avatar big">{{ current_user.nom|slice:":1" }}</div>
     <dl class="dl">
-      <dt>Nom</dt>      <dd>{{ current_user.nom }}</dd>
-      <dt>E-mail</dt>   <dd>{{ current_user.email }}</dd>
-      <dt>Téléphone</dt><dd>{{ current_user.telephone|default:"—" }}</dd>
-      <dt>Ville</dt>    <dd>{{ current_user.ville|default:"—" }}</dd>
-      <dt>Rôle</dt>     <dd>{{ role_label }}</dd>
+      <dt>{% translate "Nom" %}</dt>      <dd>{{ current_user.nom }}</dd>
+      <dt>{% translate "E-mail" %}</dt>   <dd>{{ current_user.email }}</dd>
+      <dt>{% translate "Téléphone" %}</dt><dd>{{ current_user.telephone|default:"—" }}</dd>
+      <dt>{% translate "Ville" %}</dt>    <dd>{{ current_user.ville|default:"—" }}</dd>
+      <dt>{% translate "Position" %}</dt> <dd>{% if current_user.latitude is not None %}{% translate "Enregistrée (les distances sont calculées)" %}{% else %}{% translate "Non renseignée : indiquez votre ville ou utilisez « Utiliser ma position »" %}{% endif %}</dd>
+      <dt>{% translate "Rôle" %}</dt>     <dd>{{ role_label }}</dd>
       {% if profil_asso %}
-      <dt>N° d'enregistrement</dt><dd>{{ profil_asso.numero_enregistrement|default:"—" }}</dd>
-      <dt>Vérification</dt>       <dd>{{ profil_asso.get_statut_verification_display }}</dd>
+      <dt>{% translate "N° d'enregistrement" %}</dt><dd>{{ profil_asso.numero_enregistrement|default:"—" }}</dd>
+      <dt>{% translate "Vérification" %}</dt>       <dd>{{ profil_asso.get_statut_verification_display }}</dd>
       {% endif %}
     </dl>
   </div>
 
   {# --- Formulaire de modification (côté droit) --- #}
   <div class="card form-card">
-    <h2>Modifier mes informations</h2>
+    <h2>{% translate "Modifier mes informations" %}</h2>
     <form method="post" novalidate>
       {% csrf_token %}
+      {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
 
       {# Infos de base #}
       {% for field in form %}
@@ -46,7 +49,7 @@
 
       {% if profil_asso %}
       <hr>
-      <h3>Informations de l'association</h3>
+      <h3>{% translate "Informations de l'association" %}</h3>
       {% for field in form %}
         {% if field.name == "numero_enregistrement" or field.name == "description" %}
           <div class="field {% if field.errors %}has-error{% endif %}">
@@ -59,7 +62,7 @@
       {% endif %}
 
       <hr>
-      <h3>Changer le mot de passe <span class="muted small">(facultatif)</span></h3>
+      <h3>{% translate "Changer le mot de passe" %} <span class="muted small">({% translate "facultatif" %})</span></h3>
 
       {# Champs mot de passe #}
       {% for field in form %}
@@ -80,8 +83,8 @@
       {% endif %}
 
       <div class="form-actions">
-        <a class="btn btn-ghost" href="{% url 'dashboard' %}">Annuler</a>
-        <button class="btn btn-primary" type="submit">Enregistrer</button>
+        <a class="btn btn-ghost" href="{% url 'dashboard' %}">{% translate "Annuler" %}</a>
+        <button class="btn btn-primary" type="submit">{% translate "Enregistrer" %}</button>
       </div>
     </form>
   </div>

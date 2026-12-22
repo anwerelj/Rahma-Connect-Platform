@@ -1,0 +1,21 @@
+{% extends "core/common/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Impact social" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Impact social" %}</h1>
+  <p class="muted">{% translate "Ce que Rahma Connect a permis de redistribuer, pour toute la plateforme." %}</p></div></div>
+{% include "core/partials/stat_cards.html" %}
+<div class="grid-2 charts">
+  {% include "core/partials/chart.html" with g=chart %}
+  <div class="card">
+    <h2>{% translate "Comment ces chiffres sont calculés" %}</h2>
+    <ul class="impact-note">
+      <li><strong>{% translate "Bénéficiaires aidés" %}</strong> : {% translate "personnes ayant confirmé la réception d'une aide." %}</li>
+      <li><strong>{% translate "Dons redistribués" %}</strong> : {% translate "dons distribués par une association, ou livrés pour une demande dont le bénéficiaire a confirmé la réception." %}</li>
+      <li><strong>{% translate "Articles distribués" %}</strong> : {% translate "quantités de ces dons, détaillées par catégorie (repas et produits alimentaires, vêtements, fournitures, matériel…)." %}</li>
+      <li><strong>{% translate "Livraisons réalisées" %}</strong> : {% translate "missions de livraison terminées." %}</li>
+    </ul>
+    <p class="muted small">{% if chiffres.demandes_satisfaites > 1 %}{% blocktranslate with n=chiffres.demandes_satisfaites %}{{ n }} demandes d'aide satisfaites au total.{% endblocktranslate %}{% else %}{% blocktranslate with n=chiffres.demandes_satisfaites %}{{ n }} demande d'aide satisfaite au total.{% endblocktranslate %}{% endif %}</p>
+  </div>
+</div>
+{% endblock %}
