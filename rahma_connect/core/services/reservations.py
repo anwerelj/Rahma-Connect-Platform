@@ -144,7 +144,7 @@ ETAPE_SUIVANTE = {
 
 
 @transaction.atomic
-def avancer_mission(mission_id, code, acteur):
+def avancer_mission(mission_id, code, acteur, commentaire=""):
     """Le partenaire logistique fait avancer sa mission d'une étape."""
     _exiger_role(acteur, R.LOGISTIQUE)
     mission = _verrouiller(Mission, mission_id)
@@ -158,14 +158,36 @@ def avancer_mission(mission_id, code, acteur):
     if mission.livreur_id is None and acteur.role == R.LOGISTIQUE:
         mission.livreur = acteur
         champs.append("livreur")
+    return _appliquer_etape(mission, code, acteur, commentaire, champs)
+
+
+@transaction.atomic
+def confirmer_livraison_mission(mission_id, acteur, commentaire=""):
+    """Le destinataire (association ou bénéficiaire) confirme la livraison (BF11).
+
+    L'appelant (services.qrcodes) a vérifié que le don est bien destiné à `acteur`.
+    """
+    mission = _verrouiller(Mission, mission_id)
+    if mission.statut != Mission.Statut.EN_LIVRAISON:
+        raise ActionRefusee(_("Ce don n'est pas en cours de livraison."))
+    _appliquer_etape(mission, Mission.Statut.LIVRE, acteur, commentaire)
+    notifier(mission.livreur, gettext_lazy("Livraison confirmée"),
+             gettext_lazy("%(nom)s a confirmé la livraison du don « %(don)s »."),
+             reverse("mission_detail", args=[mission.pk]), nom=acteur.nom, don=mission.don.titre)
+    return mission
+
+
+def _appliquer_etape(mission, code, acteur, commentaire="", champs=()):
+    """Enregistre l'étape d'une mission verrouillée et ses effets (don, stock, demande, notifications)."""
+    champs = list(champs)
     if code == Mission.Statut.LIVRE:
         mission.date_livraison = timezone.now()
         champs.append("date_livraison")
-    changer_statut(mission, code, acteur, champs=champs)
+    changer_statut(mission, code, acteur, commentaire, champs=champs)
 
     don = _verrouiller(Don, mission.don_id)
     if code == Mission.Statut.RECUPERE and don.statut == Don.Statut.RESERVE:
-        changer_statut(don, Don.Statut.COLLECTE, acteur, f"Mission #{mission.pk}")
+        changer_statut(don, Don.Statut.COLLECTE, acteur, commentaire or f"Mission #{mission.pk}")
         notifier(
             don.donateur,
             gettext_lazy("Don collecté : %(don)s"),
@@ -177,14 +199,17 @@ def avancer_mission(mission_id, code, acteur):
         from ..models import MouvementStock
         from .associations import synchroniser_stock_don
 
-        changer_statut(don, Don.Statut.RECU, acteur, f"Mission #{mission.pk}")
+        changer_statut(don, Don.Statut.RECU, acteur, commentaire or f"Mission #{mission.pk}")
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, mission.association, acteur)
         actualiser_besoin_du_don(don)
-        notifier(mission.association, gettext_lazy("Don livré"),
-                 gettext_lazy("Le don « %(don)s » a été livré."), reverse("asso_distribution"), don=don.titre)
+        if mission.association_id != acteur.id:
+            notifier(mission.association, gettext_lazy("Don livré"),
+                     gettext_lazy("Le don « %(don)s » a été livré."), reverse("asso_distribution"), don=don.titre)
         notifier(
             don.donateur,
             gettext_lazy("Don livré : %(don)s"),
+            gettext_lazy("Votre don « %(don)s » (%(ref)s) a bien été livré au bénéficiaire.")
+            if acteur.role == R.BENEFICIAIRE else
             gettext_lazy("Votre don « %(don)s » (%(ref)s) a bien été livré à l'association."),
             reverse("don_detail", args=[don.pk]),
             don=don.titre, ref=don.ref,

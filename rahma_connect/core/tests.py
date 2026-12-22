@@ -2673,6 +2673,184 @@ class ApiQrSignalementAdminTests(BaseTestCase):
 
 
 # ---------------------------------------------------------------------------
+# BF11 — confirmation d'une étape par QR code ou référence
+# ---------------------------------------------------------------------------
+
+class QrScanTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.don = self.create_donation()
+        self.qr = f"{self.don.ref} | http://testserver/dons/{self.don.pk}/"
+
+    def tearDown(self):
+        activate("fr")
+        super().tearDown()
+
+    def prepare(self, jusqu_a="CREE", demande=None):
+        """Don réservé et accepté, avec une mission avancée jusqu'à l'étape donnée."""
+        reservation = services.reserver_don(self.don.pk, self.association, demande=demande)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        mission = services.creer_mission(self.don.pk, self.association)
+        while mission.statut != jusqu_a:
+            mission = services.avancer_mission(
+                mission.pk, services.ETAPE_SUIVANTE[mission.statut][0], self.logistician)
+        return mission
+
+    def linked_request(self):
+        demande = self.create_request("VALIDE")
+        demande.association = self.association
+        demande.save()
+        return demande
+
+    def scan(self, user, code=None):
+        self.api.force_authenticate(user)
+        return self.api.post(reverse("api:scan"), {"code": self.qr if code is None else code}, format="json")
+
+    def test_qr_content_is_what_the_scan_reads(self):
+        from unittest.mock import patch
+
+        import qrcode
+        with patch("core.services.qrcodes.qrcode.make", wraps=qrcode.make) as make:
+            services.qr_code_don_svg(self.don, "http://testserver/x")
+        self.assertEqual(services.qrcodes.lire_code(make.call_args[0][0]), (self.don.ref, "Confirmé par QR code"))
+
+    def test_reference_is_printed_under_the_qr_code(self):
+        svg = services.qr_code_don_svg(self.don, "http://testserver/x").decode()
+        self.assertIn(f">{self.don.ref}</text>", svg)
+
+    def test_driver_scan_confirms_collection(self):
+        mission = self.prepare("EN_ROUTE")
+        r = self.scan(self.logistician)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["operation"], r.data["don"]["statut"]), ("COLLECTE", "COLLECTE"))
+        self.assertEqual(r.data["mission"], {"id": mission.pk, "statut": "RECUPERE"})
+        for objet in (mission, self.don):
+            trace = services.historique(objet).last()
+            self.assertEqual((trace.acteur, trace.commentaire), (self.logistician, "Confirmé par QR code"))
+        # Second scan : refusé, rien ne change.
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "RECUPERE")
+
+    def test_driver_must_have_left_and_cannot_confirm_delivery_by_scan(self):
+        mission = self.prepare("ACCEPTE")
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        for code in ("EN_ROUTE", "RECUPERE", "EN_LIVRAISON"):
+            services.avancer_mission(mission.pk, code, self.logistician)
+        self.assertEqual(self.scan(self.logistician).status_code, 400)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "EN_LIVRAISON")
+
+    def test_association_scan_confirms_delivery_once(self):
+        mission = self.prepare("EN_ROUTE")
+        self.assertEqual(self.scan(self.association).status_code, 400)  # pas encore en livraison
+        services.avancer_mission(mission.pk, "RECUPERE", self.logistician)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        r = self.scan(self.association)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["operation"], r.data["don"]["statut"]), ("LIVRAISON", "RECU"))
+        mission.refresh_from_db()
+        self.assertEqual((mission.statut, mission.livreur), ("LIVRE", self.logistician))
+        self.assertIsNotNone(mission.date_livraison)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        self.assertEqual(MouvementStock.objects.filter(don=self.don, type="ENTREE").count(), 1)
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.logistician, titre="Livraison confirmée").exists())
+        self.assertFalse(Notification.objects.filter(destinataire=self.association, titre="Don livré").exists())
+
+    def test_association_scan_after_direct_handover(self):
+        reservation = services.reserver_don(self.don.pk, self.association)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        self.assertEqual(self.scan(self.association).status_code, 400)
+        services.changer_statut_don(self.don.pk, "COLLECTE", self.donor)
+        r = self.scan(self.association)
+        self.assertEqual((r.status_code, r.data["don"]["statut"], r.data["mission"]), (200, "RECU", None))
+
+    def test_beneficiary_scan_confirms_request_and_mission(self):
+        demande = self.linked_request()
+        mission = self.prepare("RECUPERE", demande)
+        self.assertEqual(self.scan(self.beneficiary).status_code, 400)
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        r = self.scan(self.beneficiary)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["demande"], {"id": demande.pk, "statut": "RECU"})
+        self.assertEqual(r.data["mission"]["statut"], "LIVRE")
+        self.don.refresh_from_db()
+        self.assertEqual(self.don.statut, "RECU")
+        self.assertEqual(services.historique(demande).last().commentaire, "Confirmé par QR code")
+        self.assertTrue(Notification.objects.filter(
+            destinataire=self.donor, message__contains="livré au bénéficiaire").exists())
+        self.assertEqual(self.scan(self.beneficiary).status_code, 400)
+
+    def test_beneficiary_can_confirm_after_the_association_received_it(self):
+        demande = self.linked_request()
+        self.prepare("EN_LIVRAISON", demande)
+        self.assertEqual(self.scan(self.association).status_code, 200)
+        r = self.scan(self.beneficiary)
+        self.assertEqual((r.status_code, r.data["mission"]), (200, None))
+        demande.refresh_from_db()
+        self.assertEqual(demande.statut, "RECU")
+
+    def test_unknown_code_and_other_peoples_donation_look_the_same(self):
+        mission = self.prepare("EN_ROUTE", self.linked_request())
+        autres = [
+            self.create_user("logistique", "driver2@example.com"),
+            self.create_user("association", "asso2@example.com"),
+            self.create_user("beneficiaire", "benef2@example.com"),
+        ]
+        for user in autres:
+            reel, inconnu = self.scan(user), self.scan(user, "RAHMA-DON-2020-9999")
+            self.assertEqual((reel.status_code, inconnu.status_code), (404, 404))
+            self.assertEqual(reel.data, inconnu.data)
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        for user in (self.donor, admin):
+            self.assertEqual(self.scan(user).status_code, 403)
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.post(reverse("api:scan"), {"code": self.qr}, format="json").status_code, 401)
+        mission.refresh_from_db()
+        self.assertEqual(mission.statut, "EN_ROUTE")
+
+    def test_typed_reference_is_tolerant(self):
+        annee, numero = self.don.ref.split("-")[2:]
+        for saisie in (self.don.ref, f"  {self.don.ref.lower()} ", f"rahma don {annee} {numero}",
+                       f"RAHMA-DON-{annee}-{int(numero)}"):
+            self.assertEqual(services.qrcodes.lire_code(saisie), (self.don.ref, "Confirmé par saisie du code"), saisie)
+        for invalide in ("", "   ", "|"):
+            self.assertEqual(self.scan(self.logistician, invalide).status_code, 400)
+        self.assertEqual(self.scan(self.logistician, "n'importe quoi").status_code, 404)
+
+    def test_web_page_confirms_and_shows_errors(self):
+        mission = self.prepare("EN_ROUTE")
+        self.client.force_login(self.logistician)
+        self.assertContains(self.client.get(reverse("mission_detail", args=[mission.pk])), reverse("scanner"))
+        page = self.client.post(reverse("scanner"), {"code": "RAHMA-DON-2020-9999"})
+        self.assertContains(page, "Aucun don à confirmer ne correspond à ce code.")
+        self.assertContains(page, 'value="RAHMA-DON-2020-9999"')
+        r = self.client.post(reverse("scanner"), {"code": self.don.ref})
+        self.assertRedirects(r, reverse("mission_detail", args=[mission.pk]))
+        services.avancer_mission(mission.pk, "EN_LIVRAISON", self.logistician)
+        self.client.force_login(self.association)
+        r = self.client.post(reverse("scanner"), {"code": self.qr}, follow=True)
+        self.assertRedirects(r, reverse("don_detail", args=[self.don.pk]))
+        self.assertContains(r, "Livraison confirmée.")
+        self.assertContains(r, "Confirmé par QR code")
+        self.client.force_login(self.donor)
+        self.assertRedirects(self.client.get(reverse("scanner")), reverse("dashboard"))
+
+    def test_web_beneficiary_in_arabic(self):
+        demande = self.linked_request()
+        self.prepare("EN_LIVRAISON", demande)
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("set_language"), {"language": "ar", "next": "/"})
+        self.assertContains(self.client.get(reverse("scanner")), "مسح رمز QR")
+        r = self.client.post(reverse("scanner"), {"code": self.don.ref}, follow=True)
+        self.assertRedirects(r, reverse("demande_detail", args=[demande.pk]))
+        self.assertContains(r, "تم التأكيد بإدخال الرمز")
+
+
+# ---------------------------------------------------------------------------
 # BF4 + BF6 — réservations et missions via l'API mobile
 # ---------------------------------------------------------------------------
 

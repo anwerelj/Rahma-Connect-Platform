@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Rahma Connect{% endblock %} · Rahma Connect</title>
-  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.17">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.18">
   <!--
     Ce script s'exécute avant le premier rendu de la page.
     Il applique le thème sauvegardé (ou la préférence système) pour éviter
@@ -123,6 +123,6 @@
 </div>
 {% villes_tn as villes %}<datalist id="villes-tn">{% for v in villes %}<option value="{{ v }}">{% endfor %}</datalist>
 {% if textes_js %}{{ textes_js|json_script:"textes-js" }}{% endif %}
-<script src="{% static 'core/js/app.js' %}?v=1.9"></script>
+<script src="{% static 'core/js/app.js' %}?v=1.10"></script>
 </body>
 </html>

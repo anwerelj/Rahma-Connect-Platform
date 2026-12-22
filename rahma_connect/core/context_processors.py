@@ -16,6 +16,7 @@ MENUS = {
         (_("Tableau de bord"), "dashboard"),
         (_("Nouvelle demande"), "demande_nouvelle"),
         (_("Mes demandes"), "mes_demandes"),
+        (_("Scanner un QR code"), "scanner"),
         (_("Impact"), "impact"),
         (_("Mon profil"), "profil"),
     ],
@@ -26,12 +27,14 @@ MENUS = {
         (_("Dons disponibles"), "dons_liste"),
         (_("Stock"), "asso_stock"),
         (_("Collecte et distribution"), "asso_distribution"),
+        (_("Scanner un QR code"), "scanner"),
         (_("Impact"), "impact"),
         (_("Mon profil"), "profil"),
     ],
     "logistique": [
         (_("Tableau de bord"), "dashboard"),
         (_("Missions"), "missions"),
+        (_("Scanner un QR code"), "scanner"),
         (_("Impact"), "impact"),
         (_("Mon profil"), "profil"),
     ],
@@ -65,6 +68,8 @@ TEXTES_JS = [
     _("Recherche de votre position…"),
     _("Accès refusé : indiquez simplement votre ville."),
     _("Position introuvable : indiquez simplement votre ville."),
+    _("Placez le QR code devant la caméra…"),
+    _("Caméra indisponible : saisissez la référence du don."),
 ]
 
 

@@ -15,6 +15,7 @@
     <div class="actions">
       {% if next_step %}
         {% include "core/partials/status_button.html" with kind="delivery" pk=m.id code=next_step.0 label=next_step.1 %}
+        {% if m.statut == "EN_ROUTE" and m.livreur_id == current_user.id %}<a class="btn btn-soft btn-sm" href="{% url 'scanner' %}">{% translate "Scanner un QR code" %}</a>{% endif %}
       {% else %}<span class="badge badge-purple">{% translate "Mission terminée" %}</span>{% endif %}
     </div>
   </div>

@@ -26,6 +26,7 @@
   <div class="actions">
     {% if role == "beneficiaire" and req.statut == "EN_LIVRAISON" %}
       {% include "core/partials/status_button.html" with kind="request" pk=req.id code="RECU" label=_("Confirmer la réception de l'aide") %}
+      <a class="btn btn-soft btn-sm" href="{% url 'scanner' %}">{% translate "Scanner un QR code" %}</a>
     {% endif %}
     {% if role == "beneficiaire" and req.statut == "RECU" %}<span class="badge badge-purple">{% translate "Aide reçue — merci !" %}</span>{% endif %}
     {% if role == "beneficiaire" and req.statut == "EN_ATTENTE" %}

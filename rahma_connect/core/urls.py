@@ -6,7 +6,7 @@ from .views import (
     mot_de_passe_oublie, reinitialiser_mot_de_passe,
     notifications_list, notifications_mark_all_read, notification_mark_read,
     notification_detail, notification_open, notifications_status,
-    signalement_nouveau,
+    signalement_nouveau, scanner,
     # Donateur
     mes_dons, don_nouveau, don_modifier, reservations, donation_detail, don_qr,
     # Bénéficiaire
@@ -46,6 +46,7 @@ urlpatterns = [
     path("notifications/<int:pk>/", notification_detail, name="notification_detail"),
     path("notifications/statut/", notifications_status, name="notifications_status"),
     path("signalements/nouveau/", signalement_nouveau, name="signalement_nouveau"),
+    path("scanner/", scanner, name="scanner"),
 
     # dons (partagés entre plusieurs rôles)
     path("dons/", donations_list, name="dons_liste"),

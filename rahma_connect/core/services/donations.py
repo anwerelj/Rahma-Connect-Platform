@@ -138,7 +138,7 @@ TRANSITIONS_DON = {
 
 
 @transaction.atomic
-def changer_statut_don(don_id, code, acteur):
+def changer_statut_don(don_id, code, acteur, commentaire=""):
     don = _verrouiller(Don, don_id)
     role_attendu = TRANSITIONS_DON.get((don.statut, code))
     if role_attendu is None:
@@ -146,7 +146,7 @@ def changer_statut_don(don_id, code, acteur):
     _exiger_role(acteur, role_attendu)
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
         raise PermissionRefusee(_("Ce don ne vous appartient pas."))
-    changer_statut(don, code, acteur)
+    changer_statut(don, code, acteur, commentaire)
     from ..models import MouvementStock, Reservation
     from .associations import synchroniser_stock_don
     from .besoins import actualiser_besoin_du_don

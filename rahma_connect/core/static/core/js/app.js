@@ -250,3 +250,43 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
   });
 });
+
+// ---- Scan du QR code d'un don (BF11) ----
+// Utilise le lecteur de QR codes du navigateur (surtout sur mobile, en HTTPS ou localhost).
+// S'il n'existe pas, le bouton reste caché et la référence se saisit à la main.
+var scanZone = document.getElementById("scan-camera");
+if (scanZone && "BarcodeDetector" in window && navigator.mediaDevices) {
+  BarcodeDetector.getSupportedFormats().then(function (formats) {
+    if (formats.indexOf("qr_code") !== -1) scanZone.hidden = false;
+  }).catch(function () {});
+
+  document.getElementById("scan-btn").addEventListener("click", function () {
+    var btn = this;
+    var video = document.getElementById("scan-video");
+    var status = document.getElementById("scan-status");
+    btn.disabled = true;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+      var detector = new BarcodeDetector({ formats: ["qr_code"] });
+      video.srcObject = stream;
+      video.hidden = false;
+      btn.hidden = true;
+      status.textContent = t("Placez le QR code devant la caméra…");
+
+      function chercher() {
+        detector.detect(video).catch(function () { return []; }).then(function (codes) {
+          if (!codes.length) {
+            setTimeout(chercher, 250);
+            return;
+          }
+          stream.getTracks().forEach(function (piste) { piste.stop(); });
+          document.getElementById("scan-code").value = codes[0].rawValue;
+          document.getElementById("scan-form").requestSubmit();
+        });
+      }
+      return video.play().then(chercher);
+    }).catch(function () {
+      btn.disabled = false;
+      status.textContent = t("Caméra indisponible : saisissez la référence du don.");
+    });
+  });
+}

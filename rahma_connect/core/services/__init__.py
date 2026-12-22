@@ -63,7 +63,7 @@ from .demandes import (
 from .errors import ActionRefusee, Introuvable, PermissionRefusee
 from .photos import preparer_photo
 from .previsions import prevoir_besoins
-from .qrcodes import qr_code_don_svg
+from .qrcodes import confirmer_par_code, qr_code_don_svg
 from .reservations import (
     ETAPE_SUIVANTE,
     avancer_mission,
@@ -96,7 +96,7 @@ __all__ = [
     "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
     "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
     "soumettre_demande", "traiter_demande",
-    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg",
+    "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg", "confirmer_par_code",
     "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
     "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
     "indicateurs_impact", "tableau_de_bord",
