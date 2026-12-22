@@ -15,6 +15,7 @@ from django.db.models import Case, F, Q, Sum, Value, When
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Besoin, Don, Reservation, Utilisateur
 from ._commun import _exiger_role, _verrouiller
@@ -163,7 +164,8 @@ def actualiser_besoin_du_don(don):
     besoin = _verrouiller(Besoin, besoin_id)
     if _satisfaire_si_couvert(besoin):
         notifier(
-            besoin.association, "Besoin satisfait",
-            f"Les dons reçus couvrent votre besoin « {besoin.description} » ({besoin.quantite} unité(s)).",
+            besoin.association, gettext_lazy("Besoin satisfait"),
+            gettext_lazy("Les dons reçus couvrent votre besoin « %(besoin)s » (%(quantite)s unité(s))."),
             reverse("asso_besoin_detail", args=[besoin.pk]),
+            besoin=besoin.description, quantite=besoin.quantite,
         )

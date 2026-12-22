@@ -26,9 +26,9 @@
     <div class="list-item{% if not n.lue %} unread{% endif %}">
       {% if not n.lue %}<span class="dot-new"></span>{% endif %}
       <div class="grow">
-        <strong>{{ n.titre }}</strong>
+        <strong><bdi>{{ n.titre }}</bdi></strong>
         {% if not n.lue %}<span class="badge badge-amber">{% translate "Nouvelle" %}</span>{% endif %}
-        {% if n.message %}<p class="small" style="margin:.25rem 0">{{ n.message }}</p>{% endif %}
+        {% if n.message %}<p class="small saisi" style="margin:.25rem 0">{{ n.message }}</p>{% endif %}
         <small class="muted block">{{ n.date|date:"d/m/Y H:i" }} ({% blocktranslate with duree=n.date|timesince %}{{ duree }} auparavant{% endblocktranslate %})</small>
       </div>
       <div class="actions" style="margin-top:0">

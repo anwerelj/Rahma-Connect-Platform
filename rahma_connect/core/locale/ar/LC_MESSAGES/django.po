@@ -1985,3 +1985,182 @@ msgstr "حظر"
 
 msgid "Débloquer"
 msgstr "إلغاء الحظر"
+
+# --- Notifications et e-mails ---
+
+msgid "Bonjour %(nom)s,"
+msgstr "مرحبًا %(nom)s،"
+
+msgid "Cordialement,"
+msgstr "مع أطيب التحيات،"
+
+msgid "L'équipe Rahma Connect"
+msgstr "فريق Rahma Connect"
+
+msgid "Réinitialisation de votre mot de passe"
+msgstr "إعادة تعيين كلمة المرور"
+
+msgid "Cliquez sur ce lien pour réinitialiser votre mot de passe :"
+msgstr "اضغط على هذا الرابط لإعادة تعيين كلمة المرور:"
+
+msgid "Ce lien ne fonctionne qu'une seule fois. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail."
+msgstr "يعمل هذا الرابط مرة واحدة فقط. إذا لم تطلب ذلك، فتجاهل هذه الرسالة."
+
+msgid "Nouveau signalement"
+msgstr "بلاغ جديد"
+
+msgid "%(nom)s a signalé un problème : %(motif)s."
+msgstr "أبلغ %(nom)s عن مشكلة: %(motif)s."
+
+msgid "Signalement traité"
+msgstr "تمت معالجة البلاغ"
+
+msgid "Signalement en cours de traitement"
+msgstr "البلاغ قيد المعالجة"
+
+msgid "Votre signalement « %(motif)s » est maintenant : %(statut)s."
+msgstr "حالة بلاغك «%(motif)s» الآن: %(statut)s."
+
+msgid "Stock faible : %(nom)s"
+msgstr "مخزون منخفض: %(nom)s"
+
+msgid "Le stock « %(nom)s » est à %(quantite)s unité(s) (minimum : %(minimum)s)."
+msgstr "المتبقي في مخزون «%(nom)s»: %(quantite)s (الحد الأدنى: %(minimum)s)."
+
+msgid "Association vérifiée"
+msgstr "تم التحقق من الجمعية"
+
+msgid "Votre association est vérifiée. Vous pouvez maintenant examiner les demandes d'aide."
+msgstr "تم التحقق من جمعيتك. يمكنك الآن دراسة طلبات المساعدة."
+
+msgid "Vérification de l'association refusée"
+msgstr "تم رفض التحقق من الجمعية"
+
+msgid "La vérification de votre association a été refusée. Contactez l'administration pour plus d'informations."
+msgstr "تم رفض التحقق من جمعيتك. تواصل مع الإدارة لمزيد من المعلومات."
+
+msgid "Besoin satisfait"
+msgstr "تمت تلبية الاحتياج"
+
+msgid "Les dons reçus couvrent votre besoin « %(besoin)s » (%(quantite)s unité(s))."
+msgstr "التبرعات المستلمة تغطي احتياجك «%(besoin)s» (الكمية: %(quantite)s)."
+
+msgid "Nouvelle demande à examiner"
+msgstr "طلب جديد للدراسة"
+
+msgid "« %(demande)s » (%(quantite)s unité(s), priorité : %(priorite)s)."
+msgstr "«%(demande)s» (الكمية: %(quantite)s، الأولوية: %(priorite)s)."
+
+msgid "« %(demande)s » (%(quantite)s unité(s), priorité : %(priorite)s). Dons recommandés : %(dons)s."
+msgstr "«%(demande)s» (الكمية: %(quantite)s، الأولوية: %(priorite)s). التبرعات المقترحة: %(dons)s."
+
+msgid "Demande envoyée"
+msgstr "تم إرسال الطلب"
+
+msgid "Votre demande « %(demande)s » a été envoyée et attend l'examen d'une association."
+msgstr "تم إرسال طلبك «%(demande)s» وهو في انتظار دراسته من طرف جمعية."
+
+msgid "Demande urgente sans réponse"
+msgstr "طلب عاجل دون رد"
+
+msgid "La demande urgente « %(demande)s » attend une prise en charge."
+msgstr "الطلب العاجل «%(demande)s» في انتظار من يتكفل به."
+
+msgid "Aide reçue"
+msgstr "تم استلام المساعدة"
+
+msgid "%(nom)s a confirmé la réception pour « %(demande)s »."
+msgstr "أكّد %(nom)s استلام المساعدة الخاصة بالطلب «%(demande)s»."
+
+msgid "Demande validée"
+msgstr "تمت الموافقة على الطلب"
+
+msgid "Votre demande « %(demande)s » a été validée par %(nom)s. L'association recherche maintenant un don."
+msgstr "تمت الموافقة على طلبك «%(demande)s» من طرف %(nom)s. تبحث الجمعية الآن عن تبرع."
+
+msgid "Demande refusée"
+msgstr "تم رفض الطلب"
+
+msgid "Votre demande « %(demande)s » a été refusée. Motif : %(motif)s"
+msgstr "تم رفض طلبك «%(demande)s». السبب: %(motif)s"
+
+msgid "Un don a été trouvé"
+msgstr "تم إيجاد تبرع لطلبك"
+
+msgid "Un don correspondant à votre demande « %(demande)s » a été trouvé. L'association organise maintenant la remise."
+msgstr "تم إيجاد تبرع مناسب لطلبك «%(demande)s». تنظّم الجمعية الآن عملية التسليم."
+
+msgid "L'aide pour votre demande « %(demande)s » est en route. Pensez à confirmer la réception dans l'application."
+msgstr "المساعدة الخاصة بطلبك «%(demande)s» في الطريق. لا تنسَ تأكيد الاستلام في التطبيق."
+
+msgid "Nouveau don disponible : %(don)s"
+msgstr "تبرع جديد متاح: %(don)s"
+
+msgid "%(nom)s vient de publier « %(don)s » (%(quantite)s unité(s) · %(categorie)s · %(lieu)s)."
+msgstr "نشر %(nom)s تبرع «%(don)s» (الكمية: %(quantite)s · %(categorie)s · %(lieu)s)."
+
+msgid "Don remis : %(don)s"
+msgstr "تم تسليم التبرع: %(don)s"
+
+msgid "Le donateur %(nom)s a confirmé la remise du don « %(don)s » (%(ref)s)."
+msgstr "أكّد المتبرع %(nom)s تسليم التبرع «%(don)s» (%(ref)s)."
+
+msgid "Don reçu : %(don)s"
+msgstr "تم استلام التبرع: %(don)s"
+
+msgid "L'association a confirmé la réception de votre don « %(don)s » (%(ref)s)."
+msgstr "أكّدت الجمعية استلام تبرعك «%(don)s» (%(ref)s)."
+
+msgid "Don distribué : %(don)s"
+msgstr "تم توزيع التبرع: %(don)s"
+
+msgid "Votre don « %(don)s » (%(quantite)s unité(s), %(ref)s) a été distribué aux bénéficiaires."
+msgstr "تم توزيع تبرعك «%(don)s» على المستفيدين (الكمية: %(quantite)s، %(ref)s)."
+
+msgid "Don réservé : %(don)s"
+msgstr "تم حجز التبرع: %(don)s"
+
+msgid "L'association « %(nom)s » a réservé votre don « %(don)s » (%(quantite)s unité(s)). Connectez-vous pour accepter ou refuser la réservation."
+msgstr "حجزت جمعية «%(nom)s» تبرعك «%(don)s» (الكمية: %(quantite)s). سجّل الدخول لقبول الحجز أو رفضه."
+
+msgid "Réservation acceptée"
+msgstr "تم قبول الحجز"
+
+msgid "Réservation refusée"
+msgstr "تم رفض الحجز"
+
+msgid "Le donateur a accepté votre réservation pour le don « %(don)s »."
+msgstr "قبل المتبرع حجزك للتبرع «%(don)s»."
+
+msgid "Le donateur a refusé votre réservation pour le don « %(don)s »."
+msgstr "رفض المتبرع حجزك للتبرع «%(don)s»."
+
+msgid "Nouvelle mission disponible"
+msgstr "مهمة جديدة متاحة"
+
+msgid "Collecte : %(collecte)s → Livraison : %(livraison)s."
+msgstr "الجمع: %(collecte)s ← التوصيل: %(livraison)s."
+
+msgid "Don collecté : %(don)s"
+msgstr "تم جمع التبرع: %(don)s"
+
+msgid "Le partenaire logistique a récupéré votre don « %(don)s » (%(ref)s)."
+msgstr "استلم الشريك اللوجستي تبرعك «%(don)s» (%(ref)s)."
+
+msgid "Don livré"
+msgstr "تم توصيل التبرع"
+
+msgid "Le don « %(don)s » a été livré."
+msgstr "تم توصيل التبرع «%(don)s»."
+
+msgid "Don livré : %(don)s"
+msgstr "تم توصيل التبرع: %(don)s"
+
+msgid "Votre don « %(don)s » (%(ref)s) a bien été livré à l'association."
+msgstr "تم توصيل تبرعك «%(don)s» (%(ref)s) إلى الجمعية."
+
+msgid "Mission acceptée"
+msgstr "تم قبول المهمة"
+
+msgid "Un livreur a accepté la mission pour « %(don)s »."
+msgstr "قبل موصّل مهمة توصيل «%(don)s»."

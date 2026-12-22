@@ -8,6 +8,7 @@ core.services, comme les vues web.
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import reverse
+from django.utils.translation import get_language
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -48,7 +49,7 @@ class LoginView(TokenObtainPairView):
 
 
 class RegisterView(APIView):
-    """POST {nom, email, password, role, telephone?, ville?, profil?} → 201 {access, refresh, user}"""
+    """POST {nom, email, password, role, telephone?, ville?, langue?, profil?} → 201 {access, refresh, user}"""
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
@@ -57,7 +58,7 @@ class RegisterView(APIView):
         serializer = InscriptionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            user = services.inscrire_utilisateur(**serializer.validated_data)
+            user = services.inscrire_utilisateur(**{"langue": get_language(), **serializer.validated_data})
         except services.ActionRefusee as exc:
             return _refus(exc)
         return Response(

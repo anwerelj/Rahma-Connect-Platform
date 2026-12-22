@@ -34,7 +34,9 @@ Interface technique Django (développeurs, compte administrateur) : `/django-adm
 Le bouton « العربية / Français » change la langue (cookie d'un an) ; sans choix, celle du navigateur est utilisée,
 et le français par défaut. En arabe, la page passe de droite à gauche (`dir="rtl"`).
 
-Toutes les pages sont traduites. Encore en français : le texte des notifications et des e-mails.
+Toutes les pages sont traduites. Les notifications et les e-mails sont écrits dans la langue du destinataire
+(`Utilisateur.langue`, enregistrée à l'inscription, à la connexion et par le bouton de langue ; français si elle est vide).
+L'app mobile peut la changer : `PATCH /api/auth/me/` avec `{"langue": "ar"}` (ou `"fr"`).
 
 Ajouter un texte traduit (le texte français sert d'identifiant) :
 
@@ -58,7 +60,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
 | POST | `/api/auth/verify/` | `{token}` | 200 si valide |
 | POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
-| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, profil?}` | 201 `{access, refresh, user}` |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, langue?, profil?}` | 201 `{access, refresh, user}` |
 | GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
 | POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |

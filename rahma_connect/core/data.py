@@ -5,6 +5,7 @@ data.py — Constantes d'affichage partagées par les vues et les templates.
 les templates reçoivent maintenant directement les objets du modèle.)
 """
 
+from django.utils.functional import lazy
 from django.utils.translation import gettext, gettext_lazy as _
 
 from .models import Categorie, Utilisateur
@@ -30,6 +31,9 @@ def traduire_nom(texte):
     if texte.endswith(SUFFIXE_DONS_RECUS):
         return gettext("%(categorie)s (dons reçus)") % {"categorie": gettext(texte.removesuffix(SUFFIXE_DONS_RECUS))}
     return gettext(texte)
+
+
+traduire_nom_lazy = lazy(traduire_nom, str)  # pour `notifier` : traduit dans la langue du destinataire
 
 
 def categories_actives():

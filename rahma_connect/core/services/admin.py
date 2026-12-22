@@ -3,6 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Categorie, Signalement, Utilisateur
 from ._commun import _exiger_role, _verrouiller
@@ -65,9 +66,10 @@ def creer_signalement(auteur, *, motif, description="", don=None, demande=None):
     for admin in Utilisateur.objects.filter(role=Utilisateur.Role.ADMIN, is_active=True):
         notifier(
             admin,
-            "Nouveau signalement",
-            f"{auteur.nom} a signalé un problème : {motif}.",
+            gettext_lazy("Nouveau signalement"),
+            gettext_lazy("%(nom)s a signalé un problème : %(motif)s."),
             reverse("admin_signalements"),
+            nom=auteur.nom, motif=motif,
         )
     return signalement
 
@@ -86,8 +88,10 @@ def traiter_signalement(signalement_id, acteur, statut):
     signalement.save(update_fields=["statut", "traite_par"])
     notifier(
         signalement.auteur,
-        f"Signalement {signalement.get_statut_display().lower()}",
-        f"Votre signalement « {signalement.motif} » est maintenant : {signalement.get_statut_display()}.",
+        gettext_lazy("Signalement traité") if statut == Signalement.Statut.TRAITE
+        else gettext_lazy("Signalement en cours de traitement"),
+        gettext_lazy("Votre signalement « %(motif)s » est maintenant : %(statut)s."),
         reverse("dashboard"),
+        motif=signalement.motif, statut=Signalement.Statut(statut).label,
     )
     return signalement

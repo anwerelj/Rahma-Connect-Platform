@@ -69,10 +69,16 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
         LOGISTIQUE = "logistique", _("Partenaire logistique")
         ADMIN = "admin", _("Administrateur")
 
+    class Langue(models.TextChoices):
+        FR = "fr", "Français"
+        AR = "ar", "العربية"
+
     email = models.EmailField("adresse e-mail", unique=True)
     nom = models.CharField(max_length=100)
     telephone = models.CharField(max_length=20, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices)
+    # Langue des notifications et des e-mails (BF12). Vide = jamais choisie : français.
+    langue = models.CharField(max_length=2, choices=Langue.choices, blank=True, default="")
 
     # Localisation (BF9) : utile pour tous les rôles (dons, associations,
     # partenaire logistique le plus proche...).

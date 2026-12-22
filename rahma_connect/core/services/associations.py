@@ -4,7 +4,9 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
+from ..data import traduire_nom_lazy
 from ..models import Besoin, MouvementStock, Priorite, ProfilAssociation, Stock, Utilisateur
 from ._commun import _exiger_role, _verrouiller
 from .errors import ActionRefusee, PermissionRefusee
@@ -23,10 +25,10 @@ def _verifier_seuil_stock(stock):
     ).update(priorite=Priorite.ELEVEE)
     notifier(
         stock.association,
-        f"Stock faible : {stock.nom}",
-        f"Le stock « {stock.nom} » est à {stock.quantite_actuelle} unité(s) "
-        f"(minimum : {stock.stock_min}).",
+        gettext_lazy("Stock faible : %(nom)s"),
+        gettext_lazy("Le stock « %(nom)s » est à %(quantite)s unité(s) (minimum : %(minimum)s)."),
         reverse("asso_stock"),
+        nom=traduire_nom_lazy(stock.nom), quantite=stock.quantite_actuelle, minimum=stock.stock_min,
     )
 
 
@@ -206,15 +208,16 @@ def verifier_association(profil_id, acteur, statut):
     if statut == ProfilAssociation.Verification.VERIFIEE:
         notifier(
             profil.utilisateur,
-            "Association vérifiée",
-            "Votre association est vérifiée. Vous pouvez maintenant examiner les demandes d'aide.",
+            gettext_lazy("Association vérifiée"),
+            gettext_lazy("Votre association est vérifiée. Vous pouvez maintenant examiner les demandes d'aide."),
             reverse("asso_demandes"),
         )
     else:
         notifier(
             profil.utilisateur,
-            "Vérification de l'association refusée",
-            "La vérification de votre association a été refusée. Contactez l'administration pour plus d'informations.",
+            gettext_lazy("Vérification de l'association refusée"),
+            gettext_lazy("La vérification de votre association a été refusée. "
+                         "Contactez l'administration pour plus d'informations."),
             reverse("profil"),
         )
     return profil

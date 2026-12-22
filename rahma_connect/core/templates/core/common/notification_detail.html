@@ -5,13 +5,13 @@
 <div class="page-head">
   <div>
     <p class="crumb"><a href="{% url 'notifications_list' %}">{% translate "Notifications" %}</a></p>
-    <h1>{{ notification.titre }}</h1>
+    <h1><bdi>{{ notification.titre }}</bdi></h1>
   </div>
   <span class="badge badge-green">{% translate "Lue" %}</span>
 </div>
 
 <div class="card notification-detail">
-  {% if notification.message %}<p>{{ notification.message }}</p>{% endif %}
+  {% if notification.message %}<p class="saisi">{{ notification.message }}</p>{% endif %}
   <p class="muted small">{% translate "Reçue le" %} {{ notification.date|date:"d/m/Y H:i" }} ({% blocktranslate with duree=notification.date|timesince %}{{ duree }} auparavant{% endblocktranslate %})</p>
 
   {% if linked_don %}

@@ -4,6 +4,8 @@ Pages publiques et actions partagées.
 """
 
 import re
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.http import Http404, JsonResponse
@@ -11,8 +13,10 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
+from django.views.i18n import set_language
 
 from .. import ratelimit, services
 from ..decorators import login_required
@@ -32,6 +36,31 @@ def home(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     return render(request, "core/common/home.html")
+
+
+def changer_langue(request):
+    """Sélecteur de langue : cookie (vue de Django) et langue des notifications du compte."""
+    reponse = set_language(request)
+    if request.method == "POST" and request.user.is_authenticated:
+        services.definir_langue(request.user, request.POST.get("language"))
+    return reponse
+
+
+def _accorder_langue(request, user, reponse):
+    """
+    À la connexion, le site et les notifications suivent la même langue : celle choisie sur ce
+    navigateur, sinon celle du compte, sinon (jamais choisie) celle affichée.
+    """
+    if user.langue and settings.LANGUAGE_COOKIE_NAME not in request.COOKIES:
+        reponse.set_cookie(
+            settings.LANGUAGE_COOKIE_NAME, user.langue, max_age=settings.LANGUAGE_COOKIE_AGE,
+            path=settings.LANGUAGE_COOKIE_PATH, domain=settings.LANGUAGE_COOKIE_DOMAIN,
+            secure=settings.LANGUAGE_COOKIE_SECURE, httponly=settings.LANGUAGE_COOKIE_HTTPONLY,
+            samesite=settings.LANGUAGE_COOKIE_SAMESITE,
+        )
+    else:
+        services.definir_langue(user, get_language())
+    return reponse
 
 
 def login_view(request):
@@ -55,7 +84,7 @@ def login_view(request):
             target = request.GET.get("next", "")
             if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
                 target = reverse("dashboard")
-            return redirect(target)
+            return _accorder_langue(request, user, redirect(target))
         ratelimit.enregistrer_tentative(request, "login")  # seuls les échecs comptent
         form.add_error(None, _("Adresse e-mail ou mot de passe incorrect."))
     return render(request, "core/common/login.html", {"form": form})
@@ -87,6 +116,7 @@ def register_view(request):
                 role=data["role"],
                 password=data["mot_de_passe"],
                 profil=profil,
+                langue=get_language(),
                 **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
