@@ -18,7 +18,7 @@ from .serializers_demandes import (
     DemandeSerializer,
     ReservationPourDemandeSerializer,
 )
-from .serializers_dons import DonSerializer, HistoriqueSerializer
+from .serializers_dons import DonCompatibleSerializer, HistoriqueSerializer
 from .views import _refus
 
 R = Utilisateur.Role
@@ -118,14 +118,14 @@ class DemandeStatutView(APIView):
 
 
 class DemandeDonsCompatiblesView(APIView):
-    """GET : dons disponibles de la même catégorie, du plus proche au plus éloigné (association)."""
+    """GET : dons disponibles de la même catégorie, du meilleur score au moins bon (association)."""
 
     def get(self, request, pk):
         if not request.user.has_role(R.ASSOCIATION):
             return _refus(services.PermissionRefusee())
         demande = get_object_or_404(_visibles(request.user), pk=pk)
         dons = services.dons_compatibles(demande)
-        return Response(DonSerializer(dons, many=True, context={"request": request}).data)
+        return Response(DonCompatibleSerializer(dons, many=True, context={"request": request}).data)
 
 
 class DemandeReserverView(APIView):

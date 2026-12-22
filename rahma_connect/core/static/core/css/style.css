@@ -298,15 +298,6 @@ textarea.input { resize: vertical; }
 
 /* matching */
 .match.best { border-color: var(--green-500); box-shadow: 0 0 0 3px var(--green-100), var(--shadow); }
-.match-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.score {
-  --p: 50; width: 74px; height: 74px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
-  background: conic-gradient(var(--green-500) calc(var(--p) * 1%), var(--gray-100) 0);
-  position: relative;
-}
-/* le cercle intérieur du score utilise --surface pour masquer le fond conic-gradient */
-.score::before { content: ""; position: absolute; inset: 7px; background: var(--surface); border-radius: 50%; }
-.score strong { position: relative; font-size: 1.05rem; }
 details { margin-top: .8rem; }
 summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 
@@ -699,3 +690,10 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .chart-card h2 { margin-bottom: .8rem; }
 .bar-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .impact-note { margin-top: .4rem; }
+
+/* Score de matching (§8.2) */
+.match-score { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .8rem; }
+.match-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .4rem; }
+.match-val strong { font-size: 1.35rem; }
+.match-list { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .5rem; font-size: .88rem; }
+.match-line { display: flex; justify-content: space-between; gap: .6rem; }

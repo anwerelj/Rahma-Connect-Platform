@@ -59,7 +59,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | GET | `/api/demandes/<id>/` | — | détail + `historique` + `don` réservé |
 | PATCH | `/api/demandes/<id>/` | champs partiels | demande modifiée (tant qu'elle est en attente) |
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
-| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du plus proche au plus éloigné |
+| GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du meilleur `score` (sur 100) au moins bon, avec `criteres` |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
 | GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
 | GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`) + `historique` |
@@ -97,6 +97,11 @@ Un livreur voit les missions libres et les siennes, jamais celles assignées à 
 Tableaux de bord (BF10) : `indicateurs` = `[{cle, label, value}]` ; `graphiques` = `[{cle, titre, type, items, total, vide}]`
 avec `type` = `barres` ou `colonnes` et `items` = `[{label, value, pct, alerte}]` (`pct` : longueur de la barre en %,
 `alerte` : stock faible). Si `total` vaut 0, afficher le message `vide`.
+
+Matching par score (§8.2) : `criteres` = `[{cle, label, poids, points, pct, explication}]` ; `score` = somme des `points`.
+Poids : compatibilité 35, urgence 25, distance (don ↔ association) 20, quantité 10, ancienneté de la demande ou date
+limite proche du don 10. L'urgence et l'ancienneté sont celles de la demande, donc communes à tous les dons proposés.
+Les poids se règlent dans `core/services/matching.py`. Le score est une proposition : l'association choisit toujours.
 
 Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
 l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais
