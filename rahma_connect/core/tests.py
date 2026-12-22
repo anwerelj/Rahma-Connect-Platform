@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core import mail
 from django.core.cache import cache
@@ -173,6 +174,24 @@ class AccountTests(BaseTestCase):
 
         response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "nouveauPass123"})
         self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_reset_link_printed_in_console_works(self):
+        """Le lien affiché dans la console doit rester entier (une seule ligne)."""
+        import io
+        import re
+        for langue, encodage in (("fr", "utf-8"), ("ar", "utf-8"), ("ar", "cp1252")):
+            with self.subTest(langue=langue, encodage=encodage):
+                self.donor.langue = langue
+                self.donor.save()
+                console = io.TextIOWrapper(io.BytesIO(), encoding=encodage)
+                with override_settings(EMAIL_BACKEND="core.console_email.EmailBackend"), \
+                        patch("sys.stdout", console):
+                    self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+                console.seek(0)
+                lien = re.search(r"http://testserver(\S+)", console.read()).group(1)
+                response = self.client.get(lien)
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "core/common/mot_de_passe_reinit.html")
 
     def test_password_reset_link_is_single_use(self):
         url = reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))
