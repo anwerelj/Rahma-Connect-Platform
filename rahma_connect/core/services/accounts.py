@@ -143,7 +143,7 @@ def changer_mot_de_passe(user, actuel, nouveau):
     nouveau est trop faible. Les sessions JWT existantes sont révoquées.
     """
     if not user.check_password(actuel):
-        raise ActionRefusee("Mot de passe actuel incorrect.")
+        raise ActionRefusee(_("Mot de passe actuel incorrect."))
     _definir_mot_de_passe(user, nouveau)
 
 

@@ -3,6 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ..models import Besoin, DemandeAide, Don, Mission, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
@@ -26,7 +27,7 @@ def reserver_don(don_id, association, demande=None, besoin=None):
     `demande` (objet ou id) : demande d'aide validée que ce don doit couvrir (BF3).
     `besoin` (objet ou id) : besoin actif de l'association auquel ce don répond (BF4).
     """
-    _exiger_association_verifiee(association, "réserver des dons")
+    _exiger_association_verifiee(association, _("réserver des dons"))
     if demande is not None:
         demande = _verrouiller(DemandeAide, getattr(demande, "pk", demande))
         verifier_demande_pour_reservation(demande, association)
@@ -36,16 +37,16 @@ def reserver_don(don_id, association, demande=None, besoin=None):
     if besoin is not None:
         verifier_besoin_pour_reservation(besoin, don, association)
     if don.statut != Don.Statut.DISPONIBLE:
-        raise ActionRefusee("Ce don n'est plus disponible.")
+        raise ActionRefusee(_("Ce don n'est plus disponible."))
     if don.est_expire:
-        raise ActionRefusee("La date limite de ce don est dépassée.")
+        raise ActionRefusee(_("La date limite de ce don est dépassée."))
     try:
         with transaction.atomic():
             reservation = Reservation.objects.create(
                 don=don, association=association, demande=demande, besoin=besoin, quantite=don.quantite,
             )
     except IntegrityError:
-        raise ActionRefusee("Ce don est déjà réservé par une autre association.")
+        raise ActionRefusee(_("Ce don est déjà réservé par une autre association."))
     enregistrer_historique(reservation, "", reservation.statut, association)
     changer_statut(don, Don.Statut.RESERVE, association, f"Réservation #{reservation.pk}")
     notifier(
@@ -66,9 +67,9 @@ def repondre_reservation(reservation_id, code, acteur):
     reservation = _verrouiller(Reservation, reservation_id)
     don = _verrouiller(Don, reservation.don_id)
     if reservation.statut != Reservation.Statut.EN_ATTENTE or don.statut != Don.Statut.RESERVE:
-        raise ActionRefusee("Cette réservation a déjà reçu une réponse.")
+        raise ActionRefusee(_("Cette réservation a déjà reçu une réponse."))
     if not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
 
     reservation.date_reponse = timezone.now()
     changer_statut(reservation, code, acteur, champs=("date_reponse",))
@@ -102,11 +103,11 @@ def creer_mission(don_id, acteur):
         .select_related("association").first()
     )
     if don.statut != Don.Statut.RESERVE or reservation is None:
-        raise ActionRefusee("La réservation de ce don n'est pas encore confirmée.")
+        raise ActionRefusee(_("La réservation de ce don n'est pas encore confirmée."))
     if not acteur.is_admin and reservation.association_id != acteur.id:
-        raise PermissionRefusee("Ce don est réservé par une autre association.")
+        raise PermissionRefusee(_("Ce don est réservé par une autre association."))
     if don.missions.exists():
-        raise ActionRefusee("Une mission existe déjà pour ce don.")
+        raise ActionRefusee(_("Une mission existe déjà pour ce don."))
 
     association = reservation.association
     mission = Mission.objects.create(
@@ -144,7 +145,7 @@ def avancer_mission(mission_id, code, acteur):
     if etape is None or code != etape[0]:
         raise ActionRefusee()
     if not acteur.is_admin and mission.livreur_id not in (None, acteur.id):
-        raise PermissionRefusee("Cette mission est assignée à un autre livreur.")
+        raise PermissionRefusee(_("Cette mission est assignée à un autre livreur."))
 
     champs = []
     if mission.livreur_id is None and acteur.role == R.LOGISTIQUE:

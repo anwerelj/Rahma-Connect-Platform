@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Case, F, Q, Sum, Value, When
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from ..models import Besoin, Don, Reservation, Utilisateur
 from ._commun import _exiger_role, _verrouiller
@@ -94,7 +95,7 @@ def _besoin_de(besoin_id, acteur):
     _exiger_role(acteur, R.ASSOCIATION)
     besoin = _verrouiller(Besoin, besoin_id)
     if not acteur.is_admin and besoin.association_id != acteur.id:
-        raise PermissionRefusee("Ce besoin appartient à une autre association.")
+        raise PermissionRefusee(_("Ce besoin appartient à une autre association."))
     return besoin
 
 
@@ -102,13 +103,13 @@ def _besoin_de(besoin_id, acteur):
 def modifier_besoin(besoin_id, acteur, **champs):
     besoin = _besoin_de(besoin_id, acteur)
     if besoin.statut != B.ACTIF:
-        raise ActionRefusee("Seul un besoin actif peut être modifié. Rouvrez-le d'abord.")
+        raise ActionRefusee(_("Seul un besoin actif peut être modifié. Rouvrez-le d'abord."))
     inconnus = set(champs) - set(CHAMPS_BESOIN_MODIFIABLES)
     if inconnus:
         raise ActionRefusee(f"Champ(s) non modifiable(s) : {', '.join(sorted(inconnus))}")
     categorie = champs.get("categorie", besoin.categorie)
     if categorie != besoin.categorie and besoin.reservations.filter(statut__in=Reservation.ACTIVES).exists():
-        raise ActionRefusee("La catégorie ne peut plus changer : un don est déjà réservé pour ce besoin.")
+        raise ActionRefusee(_("La catégorie ne peut plus changer : un don est déjà réservé pour ce besoin."))
     for nom, valeur in champs.items():
         setattr(besoin, nom, valeur)
     besoin.save(update_fields=list(champs))
@@ -134,13 +135,13 @@ def changer_statut_besoin(besoin_id, code, acteur):
 def verifier_besoin_pour_reservation(besoin, don, association):
     """Contrôles avant de réserver un don pour un besoin (appelé par reserver_don)."""
     if besoin.association_id != association.id:
-        raise PermissionRefusee("Ce besoin appartient à une autre association.")
+        raise PermissionRefusee(_("Ce besoin appartient à une autre association."))
     if besoin.statut != B.ACTIF:
-        raise ActionRefusee("Ce besoin n'est plus actif.")
+        raise ActionRefusee(_("Ce besoin n'est plus actif."))
     if don.categorie_id != besoin.categorie_id:
-        raise ActionRefusee("Ce don n'est pas de la catégorie du besoin.")
+        raise ActionRefusee(_("Ce don n'est pas de la catégorie du besoin."))
     if _couverture(besoin).quantite_restante == 0:
-        raise ActionRefusee("Les dons déjà réservés couvrent ce besoin.")
+        raise ActionRefusee(_("Les dons déjà réservés couvrent ce besoin."))
 
 
 def _satisfaire_si_couvert(besoin):

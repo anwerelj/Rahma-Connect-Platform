@@ -5,6 +5,7 @@ Gestion des demandes d'aide (BF3).
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext as _
 
 from .. import data as db
 from .. import services
@@ -35,7 +36,7 @@ def demande_nouvelle(request):
     if request.method == "POST" and form.is_valid():
         services.soumettre_demande(request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE},
                                    **form.coordonnees())
-        messages.success(request, "Votre demande a été envoyée. Une association va l'examiner.")
+        messages.success(request, _("Votre demande a été envoyée. Une association va l'examiner."))
         return redirect("mes_demandes")
     return render(request, "core/beneficiaire/demande_form.html", {"form": form})
 
@@ -45,7 +46,7 @@ def demande_modifier(request, pk):
     """Modification d'une demande encore en attente de validation."""
     demande = get_object_or_404(services.demandes_visibles(request.user), pk=pk)
     if demande.statut != DemandeAide.Statut.EN_ATTENTE:
-        messages.error(request, "Une demande déjà examinée ne peut plus être modifiée.")
+        messages.error(request, _("Une demande déjà examinée ne peut plus être modifiée."))
         return redirect("demande_detail", pk=demande.pk)
     form = HelpRequestForm(request.POST or None, initial={c: getattr(demande, c) for c in CHAMPS_FORMULAIRE + ("latitude", "longitude")})
     if request.method == "POST" and form.is_valid():
@@ -55,7 +56,7 @@ def demande_modifier(request, pk):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Votre demande a été modifiée.")
+            messages.success(request, _("Votre demande a été modifiée."))
             return redirect("demande_detail", pk=demande.pk)
     return render(request, "core/beneficiaire/demande_form.html", {"form": form, "demande": demande})
 

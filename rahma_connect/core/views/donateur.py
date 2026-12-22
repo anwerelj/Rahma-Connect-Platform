@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from .. import data as db
 from .. import services
@@ -50,7 +51,7 @@ def don_nouveau(request):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Votre don a été publié. Merci pour votre générosité !")
+            messages.success(request, _("Votre don a été publié. Merci pour votre générosité !"))
             return redirect("mes_dons")
     return render(request, "core/donateur/don_form.html", {"form": form})
 
@@ -60,7 +61,7 @@ def don_modifier(request, pk):
     """Modification d'un don encore disponible (par son donateur)."""
     don = get_object_or_404(services.dons_visibles(request.user), pk=pk)
     if don.statut != Don.Statut.DISPONIBLE:
-        messages.error(request, "Un don réservé, collecté ou annulé ne peut plus être modifié.")
+        messages.error(request, _("Un don réservé, collecté ou annulé ne peut plus être modifié."))
         return redirect("don_detail", pk=don.pk)
     initial = {champ: getattr(don, champ) for champ in
                ("titre", "categorie", "description", "quantite", "etat", "localisation", "date_limite",
@@ -80,7 +81,7 @@ def don_modifier(request, pk):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Votre don a été modifié.")
+            messages.success(request, _("Votre don a été modifié."))
             return redirect("don_detail", pk=don.pk)
     return render(request, "core/donateur/don_form.html", {"form": form, "don": don})
 

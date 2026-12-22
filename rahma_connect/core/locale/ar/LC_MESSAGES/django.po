@@ -376,3 +376,1027 @@ msgstr "تم رفض الوصول: يكفي أن تكتب اسم مدينتك."
 
 msgid "Position introuvable : indiquez simplement votre ville."
 msgstr "تعذّر تحديد الموقع: يكفي أن تكتب اسم مدينتك."
+
+# --- Catégories créées par seed ---
+
+msgid "Alimentation"
+msgstr "مواد غذائية"
+
+msgid "Vêtements"
+msgstr "ملابس"
+
+msgid "Éducation"
+msgstr "تعليم"
+
+msgid "Informatique"
+msgstr "إعلامية"
+
+msgid "Maison"
+msgstr "منزل"
+
+# --- Statuts et choix ---
+
+msgid "Disponible"
+msgstr "متاح"
+
+msgid "Réservé"
+msgstr "محجوز"
+
+msgid "Collecté"
+msgstr "تم جمعه"
+
+msgid "Reçu"
+msgstr "تم استلامه"
+
+msgid "Distribué"
+msgstr "تم توزيعه"
+
+msgid "Annulé"
+msgstr "ملغى"
+
+msgid "Créée"
+msgstr "تم الإنشاء"
+
+msgid "En attente de validation"
+msgstr "في انتظار الموافقة"
+
+msgid "Validée par l'association"
+msgstr "وافقت عليه الجمعية"
+
+msgid "Validée"
+msgstr "تمت الموافقة"
+
+msgid "Refusée"
+msgstr "تم الرفض"
+
+msgid "Don trouvé"
+msgstr "تم إيجاد تبرع"
+
+msgid "Livraison en cours"
+msgstr "التوصيل جارٍ"
+
+msgid "Reçue"
+msgstr "تم الاستلام"
+
+msgid "Annulée"
+msgstr "تم الإلغاء"
+
+msgid "Annulée par le bénéficiaire"
+msgstr "ألغاه المستفيد"
+
+msgid "Acceptée"
+msgstr "تم القبول"
+
+msgid "En route"
+msgstr "في الطريق"
+
+msgid "Don récupéré"
+msgstr "تم استلام التبرع من المتبرع"
+
+msgid "En livraison"
+msgstr "قيد التوصيل"
+
+msgid "Livré"
+msgstr "تم التوصيل"
+
+msgid "Faible"
+msgstr "منخفضة"
+
+msgid "Moyenne"
+msgstr "متوسطة"
+
+msgid "Élevée"
+msgstr "مرتفعة"
+
+msgid "Urgente"
+msgstr "عاجلة"
+
+msgid "Actif"
+msgstr "نشط"
+
+msgid "Satisfait"
+msgstr "تمت تلبيته"
+
+msgid "Ouvert"
+msgstr "مفتوح"
+
+msgid "En cours"
+msgstr "قيد التنفيذ"
+
+msgid "Traité"
+msgstr "تمت معالجته"
+
+msgid "En attente"
+msgstr "في الانتظار"
+
+msgid "Confirmée"
+msgstr "تم التأكيد"
+
+msgid "En attente de vérification"
+msgstr "في انتظار التحقق"
+
+msgid "Vérifiée"
+msgstr "تم التحقق"
+
+msgid "En cours de traitement"
+msgstr "قيد المعالجة"
+
+msgid "Particulier"
+msgstr "فرد"
+
+msgid "Restaurant"
+msgstr "مطعم"
+
+msgid "Supermarché"
+msgstr "متجر كبير"
+
+msgid "Entreprise"
+msgstr "شركة"
+
+msgid "École"
+msgstr "مدرسة"
+
+msgid "Magasin"
+msgstr "محل تجاري"
+
+msgid "Organisation"
+msgstr "منظمة"
+
+msgid "Neuf"
+msgstr "جديد"
+
+msgid "Très bon état"
+msgstr "حالة جيدة جدًا"
+
+msgid "Bon état"
+msgstr "حالة جيدة"
+
+msgid "Usagé"
+msgstr "مستعمل"
+
+msgid "Frais (alimentaire)"
+msgstr "طازج (مواد غذائية)"
+
+msgid "Emballé (alimentaire)"
+msgstr "معلّب (مواد غذائية)"
+
+msgid "Entrée (réception)"
+msgstr "دخول (استلام)"
+
+msgid "Sortie (distribution)"
+msgstr "خروج (توزيع)"
+
+msgid "Ajustement"
+msgstr "تعديل"
+
+msgid "Don"
+msgstr "تبرع"
+
+msgid "Demande d'aide"
+msgstr "طلب مساعدة"
+
+msgid "Réservation"
+msgstr "حجز"
+
+msgid "Mission"
+msgstr "مهمة"
+
+# --- Formulaires ---
+
+msgid "Catégorie"
+msgstr "الفئة"
+
+msgid "Type de ressource"
+msgstr "نوع المساعدة"
+
+msgid "Nom complet"
+msgstr "الاسم الكامل"
+
+msgid "Mot de passe actuel"
+msgstr "كلمة المرور الحالية"
+
+msgid "Titre du don"
+msgstr "عنوان التبرع"
+
+msgid "Description"
+msgstr "الوصف"
+
+msgid "Quantité"
+msgstr "الكمية"
+
+msgid "État"
+msgstr "الحالة"
+
+msgid "Localisation (ville ou quartier)"
+msgstr "الموقع (المدينة أو الحي)"
+
+msgid "Date limite d'utilisation (facultatif)"
+msgstr "تاريخ انتهاء الصلاحية (اختياري)"
+
+msgid "Photo (facultatif, JPEG/PNG/WEBP, 5 Mo max)"
+msgstr "صورة (اختيارية، JPEG أو PNG أو WEBP، 5 ميغابايت كحد أقصى)"
+
+msgid "Remplacer la photo (facultatif)"
+msgstr "تغيير الصورة (اختياري)"
+
+msgid "Supprimer la photo actuelle"
+msgstr "حذف الصورة الحالية"
+
+msgid "Ressource souhaitée"
+msgstr "المساعدة المطلوبة"
+
+msgid "Détails"
+msgstr "التفاصيل"
+
+msgid "Motif de la demande"
+msgstr "سبب الطلب"
+
+msgid "Urgence"
+msgstr "درجة الاستعجال"
+
+msgid "Votre ville ou quartier"
+msgstr "مدينتك أو حيّك"
+
+msgid "Description du besoin"
+msgstr "وصف الاحتياج"
+
+msgid "Priorité"
+msgstr "الأولوية"
+
+msgid "Lieu de livraison"
+msgstr "مكان التوصيل"
+
+msgid "Ressource / article"
+msgstr "المورد / المادة"
+
+msgid "Quantité initiale"
+msgstr "الكمية الأولية"
+
+msgid "Seuil minimum (alerte)"
+msgstr "الحد الأدنى (للتنبيه)"
+
+msgid "Capacité maximale (0 = illimité)"
+msgstr "السعة القصوى (0 = غير محدودة)"
+
+msgid "Nom de la catégorie"
+msgstr "اسم الفئة"
+
+msgid "Description (facultatif)"
+msgstr "الوصف (اختياري)"
+
+msgid "Motif du signalement"
+msgstr "سبب البلاغ"
+
+msgid "Détails (facultatif)"
+msgstr "التفاصيل (اختياري)"
+
+msgid "La date limite ne peut pas être dans le passé."
+msgstr "لا يمكن أن يكون تاريخ انتهاء الصلاحية في الماضي."
+
+msgid "Entrez votre mot de passe actuel pour le modifier."
+msgstr "أدخل كلمة المرور الحالية لتغييرها."
+
+msgid "Les deux nouveaux mots de passe ne correspondent pas."
+msgstr "كلمتا المرور الجديدتان غير متطابقتين."
+
+msgid "Mot de passe actuel incorrect."
+msgstr "كلمة المرور الحالية غير صحيحة."
+
+# --- Actions refusées ---
+
+msgid "Votre association doit être vérifiée par un administrateur pour %(action)s."
+msgstr "يجب أن يتحقق مدير المنصة من جمعيتك قبل %(action)s."
+
+msgid "effectuer cette action"
+msgstr "تنفيذ هذا الإجراء"
+
+msgid "examiner des demandes"
+msgstr "دراسة الطلبات"
+
+msgid "réserver des dons"
+msgstr "حجز التبرعات"
+
+msgid "Cette action n'est pas disponible pour cet élément."
+msgstr "هذا الإجراء غير متاح لهذا العنصر."
+
+msgid "Action non autorisée pour votre rôle."
+msgstr "هذا الإجراء غير مسموح به لدورك."
+
+msgid "Élément introuvable."
+msgstr "العنصر غير موجود."
+
+msgid "Vous ne pouvez pas bloquer votre propre compte."
+msgstr "لا يمكنك حظر حسابك الخاص."
+
+msgid "Impossible de bloquer un compte administrateur."
+msgstr "لا يمكن حظر حساب مدير."
+
+msgid "Le nom de la catégorie est obligatoire."
+msgstr "اسم الفئة إلزامي."
+
+msgid "Une catégorie avec ce nom existe déjà."
+msgstr "توجد فئة بهذا الاسم بالفعل."
+
+msgid "Le motif du signalement est obligatoire."
+msgstr "سبب البلاغ إلزامي."
+
+msgid "Statut de signalement invalide."
+msgstr "حالة البلاغ غير صالحة."
+
+msgid "Ce signalement est déjà traité."
+msgstr "تمت معالجة هذا البلاغ بالفعل."
+
+msgid "Le nom de l'article est obligatoire."
+msgstr "اسم المادة إلزامي."
+
+msgid "Les quantités ne peuvent pas être négatives."
+msgstr "لا يمكن أن تكون الكميات سالبة."
+
+msgid "Le stock minimum ne peut pas dépasser le stock maximum."
+msgstr "لا يمكن أن يتجاوز الحد الأدنى للمخزون الحد الأقصى."
+
+msgid "Un article avec ce nom existe déjà dans votre stock."
+msgstr "توجد مادة بهذا الاسم في مخزونك بالفعل."
+
+msgid "Type de mouvement invalide."
+msgstr "نوع الحركة غير صالح."
+
+msgid "Ce stock appartient à une autre association."
+msgstr "هذا المخزون تابع لجمعية أخرى."
+
+msgid "Les seuils ne peuvent pas être négatifs."
+msgstr "لا يمكن أن تكون الحدود سالبة."
+
+msgid "Statut de vérification invalide."
+msgstr "حالة التحقق غير صالحة."
+
+msgid "La quantité d'entrée doit être positive."
+msgstr "يجب أن تكون كمية الدخول أكبر من صفر."
+
+msgid "La quantité de sortie doit être positive."
+msgstr "يجب أن تكون كمية الخروج أكبر من صفر."
+
+msgid "Quantité insuffisante en stock."
+msgstr "الكمية المتوفرة في المخزون غير كافية."
+
+msgid "La quantité ajustée ne peut pas être négative."
+msgstr "لا يمكن أن تكون الكمية المعدّلة سالبة."
+
+msgid "Ce besoin appartient à une autre association."
+msgstr "هذا الاحتياج تابع لجمعية أخرى."
+
+msgid "Seul un besoin actif peut être modifié. Rouvrez-le d'abord."
+msgstr "لا يمكن تعديل إلا احتياج نشط. أعد فتحه أولًا."
+
+msgid "La catégorie ne peut plus changer : un don est déjà réservé pour ce besoin."
+msgstr "لا يمكن تغيير الفئة: يوجد تبرع محجوز لهذا الاحتياج."
+
+msgid "Ce besoin n'est plus actif."
+msgstr "لم يعد هذا الاحتياج نشطًا."
+
+msgid "Ce don n'est pas de la catégorie du besoin."
+msgstr "هذا التبرع ليس من فئة الاحتياج."
+
+msgid "Les dons déjà réservés couvrent ce besoin."
+msgstr "التبرعات المحجوزة تغطي هذا الاحتياج."
+
+msgid "Cette demande ne vous appartient pas."
+msgstr "هذا الطلب ليس لك."
+
+msgid "Une demande déjà examinée ne peut plus être modifiée."
+msgstr "لا يمكن تعديل طلب تمت دراسته."
+
+msgid "Seule une demande en attente de validation peut être annulée."
+msgstr "لا يمكن إلغاء إلا طلب في انتظار الموافقة."
+
+msgid "La réception ne peut être confirmée qu'une fois la livraison en cours."
+msgstr "لا يمكن تأكيد الاستلام إلا بعد بدء التوصيل."
+
+msgid "Indiquez le motif du refus : il sera communiqué au bénéficiaire."
+msgstr "اكتب سبب الرفض: سيتم إبلاغ المستفيد به."
+
+msgid "Cette demande a déjà été traitée."
+msgstr "تمت معالجة هذا الطلب بالفعل."
+
+msgid "Un don ne peut être réservé que pour une demande validée et sans don trouvé."
+msgstr "لا يمكن حجز تبرع إلا لطلب تمت الموافقة عليه ولم يُعثر له على تبرع بعد."
+
+msgid "Cette demande est suivie par une autre association."
+msgstr "تتابع هذا الطلب جمعية أخرى."
+
+msgid "Un don est déjà réservé pour cette demande (en attente de réponse du donateur)."
+msgstr "يوجد تبرع محجوز لهذا الطلب (في انتظار رد المتبرع)."
+
+msgid "Ce don ne vous appartient pas."
+msgstr "هذا التبرع ليس لك."
+
+msgid "Un don réservé, collecté ou annulé ne peut plus être modifié."
+msgstr "لا يمكن تعديل تبرع تم حجزه أو جمعه أو إلغاؤه."
+
+msgid "La photo dépasse la taille maximale (%(mo)s Mo)."
+msgstr "تتجاوز الصورة الحجم الأقصى (%(mo)s ميغابايت)."
+
+msgid "Format de photo non accepté (JPEG, PNG ou WEBP uniquement)."
+msgstr "صيغة الصورة غير مقبولة (JPEG أو PNG أو WEBP فقط)."
+
+msgid "Le fichier envoyé n'est pas une image valide."
+msgstr "الملف المرسل ليس صورة صالحة."
+
+msgid "Ce don n'est plus disponible."
+msgstr "لم يعد هذا التبرع متاحًا."
+
+msgid "La date limite de ce don est dépassée."
+msgstr "انتهت صلاحية هذا التبرع."
+
+msgid "Cette réservation a déjà reçu une réponse."
+msgstr "تم الرد على هذا الحجز بالفعل."
+
+msgid "La réservation de ce don n'est pas encore confirmée."
+msgstr "لم يتم تأكيد حجز هذا التبرع بعد."
+
+msgid "Ce don est réservé par une autre association."
+msgstr "هذا التبرع محجوز من طرف جمعية أخرى."
+
+msgid "Ce don est déjà réservé par une autre association."
+msgstr "هذا التبرع محجوز بالفعل من طرف جمعية أخرى."
+
+msgid "Une mission existe déjà pour ce don."
+msgstr "توجد مهمة لهذا التبرع بالفعل."
+
+msgid "Cette mission est assignée à un autre livreur."
+msgstr "هذه المهمة مسندة إلى موصّل آخر."
+
+# --- Tableaux de bord ---
+
+msgid "janv."
+msgstr "جانفي"
+
+msgid "févr."
+msgstr "فيفري"
+
+msgid "mars"
+msgstr "مارس"
+
+msgid "avr."
+msgstr "أفريل"
+
+msgid "mai"
+msgstr "ماي"
+
+msgid "juin"
+msgstr "جوان"
+
+msgid "juil."
+msgstr "جويلية"
+
+msgid "août"
+msgstr "أوت"
+
+msgid "sept."
+msgstr "سبتمبر"
+
+msgid "oct."
+msgstr "أكتوبر"
+
+msgid "nov."
+msgstr "نوفمبر"
+
+msgid "déc."
+msgstr "ديسمبر"
+
+msgid "Ressources distribuées par catégorie (articles)"
+msgstr "الموارد الموزعة حسب الفئة (عدد المواد)"
+
+msgid "Catégories les plus demandées"
+msgstr "الفئات الأكثر طلبًا"
+
+msgid "Pas encore de données."
+msgstr "لا توجد بيانات بعد."
+
+msgid "Bénéficiaires aidés"
+msgstr "المستفيدون الذين تمت مساعدتهم"
+
+msgid "Dons redistribués"
+msgstr "التبرعات التي أعيد توزيعها"
+
+msgid "Articles distribués"
+msgstr "المواد الموزعة"
+
+msgid "Livraisons réalisées"
+msgstr "عمليات التوصيل المنجزة"
+
+msgid "Aucun don n'a encore été distribué."
+msgstr "لم يتم توزيع أي تبرع بعد."
+
+msgid "Aucune demande pour le moment."
+msgstr "لا توجد طلبات حاليًا."
+
+msgid "Distribués"
+msgstr "تم توزيعها"
+
+msgid "Mes dons par statut"
+msgstr "تبرعاتي حسب الحالة"
+
+msgid "Mes dons par catégorie"
+msgstr "تبرعاتي حسب الفئة"
+
+msgid "Validées"
+msgstr "تمت الموافقة عليها"
+
+msgid "Aides reçues"
+msgstr "المساعدات المستلمة"
+
+msgid "Mes demandes par statut"
+msgstr "طلباتي حسب الحالة"
+
+msgid "Besoins actifs"
+msgstr "الاحتياجات النشطة"
+
+msgid "Dons reçus"
+msgstr "التبرعات المستلمة"
+
+msgid "Bénéficiaires accompagnés"
+msgstr "المستفيدون المتابَعون"
+
+msgid "Articles en stock"
+msgstr "المواد في المخزون"
+
+msgid "Demandes en attente"
+msgstr "الطلبات في الانتظار"
+
+msgid "Stocks faibles"
+msgstr "مخزونات منخفضة"
+
+msgid "Niveau de stock"
+msgstr "مستوى المخزون"
+
+msgid "Mes missions"
+msgstr "مهامي"
+
+msgid "Terminées"
+msgstr "المنتهية"
+
+msgid "À venir (disponibles)"
+msgstr "القادمة (المتاحة)"
+
+msgid "Mes livraisons (6 derniers mois)"
+msgstr "عمليات التوصيل (آخر 6 أشهر)"
+
+msgid "Dons"
+msgstr "التبرعات"
+
+msgid "Demandes urgentes"
+msgstr "الطلبات العاجلة"
+
+msgid "Dons publiés (6 derniers mois)"
+msgstr "التبرعات المنشورة (آخر 6 أشهر)"
+
+msgid "Demandes d'aide (6 derniers mois)"
+msgstr "طلبات المساعدة (آخر 6 أشهر)"
+
+msgid "Dons par statut"
+msgstr "التبرعات حسب الحالة"
+
+msgid "Utilisateurs par rôle"
+msgstr "المستخدمون حسب الدور"
+
+msgid "Vous n'avez pas encore publié de don."
+msgstr "لم تنشر أي تبرع بعد."
+
+msgid "Vous n'avez pas encore fait de demande."
+msgstr "لم تقدّم أي طلب بعد."
+
+msgid "Aucun article en stock pour le moment."
+msgstr "لا توجد مواد في المخزون حاليًا."
+
+msgid "stock faible"
+msgstr "مخزون منخفض"
+
+# --- Historique (commentaires) ---
+
+msgid "Réservation #%(numero)s"
+msgstr "الحجز رقم %(numero)s"
+
+msgid "Réservation #%(numero)s acceptée"
+msgstr "تم قبول الحجز رقم %(numero)s"
+
+msgid "Mission #%(numero)s"
+msgstr "المهمة رقم %(numero)s"
+
+msgid "Don %(ref)s distribué"
+msgstr "تم توزيع التبرع %(ref)s"
+
+msgid "Demande soumise"
+msgstr "تم تقديم الطلب"
+
+msgid "Demande modifiée"
+msgstr "تم تعديل الطلب"
+
+msgid "Publication du don"
+msgstr "تم نشر التبرع"
+
+msgid "Don modifié"
+msgstr "تم تعديل التبرع"
+
+msgid "Réservation refusée par le donateur"
+msgstr "رفض المتبرع الحجز"
+
+# --- Messages de confirmation ---
+
+msgid "Votre demande a été envoyée. Une association va l'examiner."
+msgstr "تم إرسال طلبك. ستقوم جمعية بدراسته."
+
+msgid "Votre demande a été modifiée."
+msgstr "تم تعديل طلبك."
+
+msgid "Toutes les notifications ont été marquées comme lues."
+msgstr "تم تحديد كل الإشعارات كمقروءة."
+
+msgid "Statut mis à jour."
+msgstr "تم تحديث الحالة."
+
+msgid "Profil mis à jour avec succès."
+msgstr "تم تحديث الملف الشخصي بنجاح."
+
+msgid "Votre signalement a été transmis à l'administration."
+msgstr "تم إرسال بلاغك إلى الإدارة."
+
+msgid "Votre don a été publié. Merci pour votre générosité !"
+msgstr "تم نشر تبرعك. شكرًا على كرمك!"
+
+msgid "Votre don a été modifié."
+msgstr "تم تعديل تبرعك."
+
+# --- Commun aux pages ---
+
+msgid "Tout voir"
+msgstr "عرض الكل"
+
+msgid "Retour"
+msgstr "رجوع"
+
+msgid "Motif :"
+msgstr "السبب:"
+
+msgid "Motif"
+msgstr "السبب"
+
+msgid "Localisation"
+msgstr "الموقع"
+
+msgid "Modifier"
+msgstr "تعديل"
+
+msgid "Annuler"
+msgstr "إلغاء"
+
+msgid "Enregistrer"
+msgstr "حفظ"
+
+msgid "Enregistrer les modifications"
+msgstr "حفظ التعديلات"
+
+msgid "Modifier « %(titre)s »"
+msgstr "تعديل «%(titre)s»"
+
+msgid "Historique"
+msgstr "السجل"
+
+msgid "Aucun historique."
+msgstr "لا يوجد سجل."
+
+msgid "Signaler un problème"
+msgstr "الإبلاغ عن مشكلة"
+
+msgid "Toutes"
+msgstr "الكل"
+
+msgid "Tous"
+msgstr "الكل"
+
+msgid "Référence"
+msgstr "المرجع"
+
+msgid "Référence :"
+msgstr "المرجع:"
+
+msgid "Titre"
+msgstr "العنوان"
+
+msgid "Statut"
+msgstr "الحالة"
+
+msgid "Quantité :"
+msgstr "الكمية:"
+
+msgid "État :"
+msgstr "الحالة:"
+
+msgid "%(km)s km"
+msgstr "%(km)s كم"
+
+msgid "%(n)s unité(s)"
+msgstr "الكمية: %(n)s"
+
+msgid "Trouver un don"
+msgstr "البحث عن تبرع"
+
+# --- Pages du bénéficiaire ---
+
+msgid "Bonjour, %(nom)s"
+msgstr "مرحبًا، %(nom)s"
+
+msgid "Suivez vos demandes d'aide."
+msgstr "تابع طلبات المساعدة الخاصة بك."
+
+msgid "Mes demandes récentes"
+msgstr "طلباتي الأخيرة"
+
+msgid "Demande #%(numero)s"
+msgstr "الطلب رقم %(numero)s"
+
+msgid "Cette demande a été refusée par %(nom)s."
+msgstr "تم رفض هذا الطلب من طرف %(nom)s."
+
+msgid "Cette demande a été refusée."
+msgstr "تم رفض هذا الطلب."
+
+msgid "Vous avez annulé cette demande."
+msgstr "لقد ألغيت هذا الطلب."
+
+msgid "Détails de la demande"
+msgstr "تفاصيل الطلب"
+
+msgid "réservation"
+msgstr "الحجز:"
+
+msgid "Confirmer la réception de l'aide"
+msgstr "تأكيد استلام المساعدة"
+
+msgid "Aide reçue — merci !"
+msgstr "تم استلام المساعدة — شكرًا!"
+
+msgid "Annuler la demande"
+msgstr "إلغاء الطلب"
+
+msgid "Modifier la demande"
+msgstr "تعديل الطلب"
+
+msgid "Nouvelle demande d'aide"
+msgstr "طلب مساعدة جديد"
+
+msgid "Votre demande sera examinée par une association avant d'être active."
+msgstr "ستدرس جمعية طلبك قبل تفعيله."
+
+msgid "Envoyer la demande"
+msgstr "إرسال الطلب"
+
+msgid "Mes demandes d'aide"
+msgstr "طلبات المساعدة الخاصة بي"
+
+msgid "Historique et suivi de chaque demande."
+msgstr "سجل ومتابعة كل طلب."
+
+msgid "Aucune demande avec ce statut."
+msgstr "لا توجد طلبات بهذه الحالة."
+
+# --- Pages du donateur ---
+
+msgid "Bienvenue, %(nom)s"
+msgstr "مرحبًا، %(nom)s"
+
+msgid "Voici l'état de vos dons."
+msgstr "إليك حالة تبرعاتك."
+
+msgid "Votre impact"
+msgstr "أثرك"
+
+msgid "Un de vos dons est arrivé jusqu'aux bénéficiaires"
+msgstr "وصل أحد تبرعاتك إلى المستفيدين"
+
+msgid "%(n)s de vos dons sont arrivés jusqu'aux bénéficiaires"
+msgstr "وصل من تبرعاتك إلى المستفيدين: %(n)s"
+
+msgid ", et 1 personne a confirmé avoir reçu votre aide"
+msgstr "، وأكّد شخص واحد استلام مساعدتك"
+
+msgid ", et %(n)s personnes ont confirmé avoir reçu votre aide"
+msgstr "، وعدد من أكّدوا استلام مساعدتك: %(n)s"
+
+msgid "Merci !"
+msgstr "شكرًا!"
+
+msgid "Voir l'impact de toute la plateforme"
+msgstr "عرض أثر المنصة بأكملها"
+
+msgid "Mes derniers dons"
+msgstr "آخر تبرعاتي"
+
+msgid "Photo du don"
+msgstr "صورة التبرع"
+
+msgid "Publié le"
+msgstr "تاريخ النشر"
+
+msgid "Date limite"
+msgstr "تاريخ انتهاء الصلاحية"
+
+msgid "expiré"
+msgstr "منتهي الصلاحية"
+
+msgid "Expiré le"
+msgstr "انتهت الصلاحية في"
+
+msgid "Avant le"
+msgstr "قبل"
+
+msgid "Réserver ce don"
+msgstr "حجز هذا التبرع"
+
+msgid "Confirmer la réception"
+msgstr "تأكيد الاستلام"
+
+msgid "Marquer comme distribué"
+msgstr "تحديد كموزَّع"
+
+msgid "Confirmer la remise du don"
+msgstr "تأكيد تسليم التبرع"
+
+msgid "Annuler le don"
+msgstr "إلغاء التبرع"
+
+msgid "Traçabilité & QR Code"
+msgstr "التتبع ورمز QR"
+
+msgid "QR Code du don"
+msgstr "رمز QR للتبرع"
+
+msgid "Présentez ou scannez ce QR code lors de la collecte et de la livraison pour confirmer la traçabilité du don."
+msgstr "قدّم رمز QR هذا أو امسحه عند الجمع والتوصيل لتأكيد تتبع التبرع."
+
+msgid "Télécharger le QR Code"
+msgstr "تنزيل رمز QR"
+
+msgid "Historique des statuts"
+msgstr "سجل الحالات"
+
+msgid "Modifier le don"
+msgstr "تعديل التبرع"
+
+msgid "Indiquez la catégorie, la quantité, l'état et la localisation."
+msgstr "حدد الفئة والكمية والحالة والموقع."
+
+msgid "Photo actuelle du don"
+msgstr "الصورة الحالية للتبرع"
+
+msgid "Publier le don"
+msgstr "نشر التبرع"
+
+msgid "Suivez le statut de chaque don."
+msgstr "تابع حالة كل تبرع."
+
+msgid "Aucun don."
+msgstr "لا توجد تبرعات."
+
+msgid "Réservations de mes dons"
+msgstr "حجوزات تبرعاتي"
+
+msgid "Acceptez ou refusez les demandes des associations."
+msgstr "اقبل طلبات الجمعيات أو ارفضها."
+
+msgid "En attente de votre réponse"
+msgstr "في انتظار ردك"
+
+msgid "Accepter"
+msgstr "قبول"
+
+msgid "Refuser"
+msgstr "رفض"
+
+msgid "Aucune réservation."
+msgstr "لا توجد حجوزات."
+
+# --- Impact, profil, notifications, signalement ---
+
+msgid "Impact social"
+msgstr "الأثر الاجتماعي"
+
+msgid "Ce que Rahma Connect a permis de redistribuer, pour toute la plateforme."
+msgstr "ما ساعدت Rahma Connect على إعادة توزيعه، على مستوى المنصة بأكملها."
+
+msgid "Comment ces chiffres sont calculés"
+msgstr "كيف تُحسب هذه الأرقام"
+
+msgid "personnes ayant confirmé la réception d'une aide."
+msgstr "الأشخاص الذين أكّدوا استلام مساعدة."
+
+msgid "dons distribués par une association, ou livrés pour une demande dont le bénéficiaire a confirmé la réception."
+msgstr "تبرعات وزّعتها جمعية، أو تم توصيلها لطلب أكّد المستفيد استلامه."
+
+msgid "quantités de ces dons, détaillées par catégorie (repas et produits alimentaires, vêtements, fournitures, matériel…)."
+msgstr "كميات هذه التبرعات مفصّلة حسب الفئة (وجبات ومواد غذائية، ملابس، لوازم، معدات…)."
+
+msgid "missions de livraison terminées."
+msgstr "مهام التوصيل المنتهية."
+
+msgid "%(n)s demandes d'aide satisfaites au total."
+msgstr "إجمالي طلبات المساعدة التي تمت تلبيتها: %(n)s."
+
+msgid "%(n)s demande d'aide satisfaite au total."
+msgstr "إجمالي طلبات المساعدة التي تمت تلبيتها: %(n)s."
+
+msgid "Mes notifications"
+msgstr "إشعاراتي"
+
+msgid "Historique de vos alertes et mises à jour en temps réel."
+msgstr "سجل تنبيهاتك وتحديثاتك."
+
+msgid "Non lues"
+msgstr "غير مقروءة"
+
+msgid "Nouvelle"
+msgstr "جديد"
+
+msgid "Ouvrir"
+msgstr "فتح"
+
+msgid "Aucune notification non lue."
+msgstr "لا توجد إشعارات غير مقروءة."
+
+msgid "Aucune notification."
+msgstr "لا توجد إشعارات."
+
+msgid "Lue"
+msgstr "مقروء"
+
+msgid "Reçue le"
+msgstr "تاريخ الاستلام:"
+
+msgid "Don concerné"
+msgstr "التبرع المعني"
+
+msgid "Demande concernée"
+msgstr "الطلب المعني"
+
+msgid "Mission de livraison concernée"
+msgstr "مهمة التوصيل المعنية"
+
+msgid "Collecte"
+msgstr "الجمع"
+
+msgid "Livraison"
+msgstr "التوصيل"
+
+msgid "Voir les détails"
+msgstr "عرض التفاصيل"
+
+msgid "Modifiez vos informations personnelles."
+msgstr "عدّل معلوماتك الشخصية."
+
+msgid "Nom"
+msgstr "الاسم"
+
+msgid "E-mail"
+msgstr "البريد الإلكتروني"
+
+msgid "Position"
+msgstr "الموقع الجغرافي"
+
+msgid "Enregistrée (les distances sont calculées)"
+msgstr "محفوظ (يتم حساب المسافات)"
+
+msgid "Non renseignée : indiquez votre ville ou utilisez « Utiliser ma position »"
+msgstr "غير محدد: اكتب مدينتك أو استعمل «استخدام موقعي»"
+
+msgid "Rôle"
+msgstr "الدور"
+
+msgid "N° d'enregistrement"
+msgstr "رقم التسجيل"
+
+msgid "Vérification"
+msgstr "التحقق"
+
+msgid "Modifier mes informations"
+msgstr "تعديل معلوماتي"
+
+msgid "Informations de l'association"
+msgstr "معلومات الجمعية"
+
+msgid "Changer le mot de passe"
+msgstr "تغيير كلمة المرور"
+
+msgid "facultatif"
+msgstr "اختياري"
+
+msgid "Décrivez le problème rencontré afin que l'équipe d'administration puisse intervenir."
+msgstr "صف المشكلة التي واجهتها حتى يتمكن فريق الإدارة من التدخل."
+
+msgid "Concernant le don :"
+msgstr "بخصوص التبرع:"
+
+msgid "Concernant la demande :"
+msgstr "بخصوص الطلب:"
+
+msgid "Envoyer le signalement"
+msgstr "إرسال البلاغ"

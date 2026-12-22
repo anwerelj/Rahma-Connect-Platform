@@ -3,6 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ..models import Besoin, MouvementStock, Priorite, ProfilAssociation, Stock, Utilisateur
 from ._commun import _exiger_role, _verrouiller
@@ -34,13 +35,13 @@ def creer_stock(association, *, nom, categorie, quantite_actuelle=0, stock_min=0
     _exiger_role(association, Utilisateur.Role.ASSOCIATION)
     nom = nom.strip()
     if not nom:
-        raise ActionRefusee("Le nom de l'article est obligatoire.")
+        raise ActionRefusee(_("Le nom de l'article est obligatoire."))
     if quantite_actuelle < 0 or stock_min < 0 or stock_max < 0:
-        raise ActionRefusee("Les quantités ne peuvent pas être négatives.")
+        raise ActionRefusee(_("Les quantités ne peuvent pas être négatives."))
     if stock_max > 0 and stock_min > stock_max:
-        raise ActionRefusee("Le stock minimum ne peut pas dépasser le stock maximum.")
+        raise ActionRefusee(_("Le stock minimum ne peut pas dépasser le stock maximum."))
     if Stock.objects.filter(association=association, nom__iexact=nom).exists():
-        raise ActionRefusee("Un article avec ce nom existe déjà dans votre stock.")
+        raise ActionRefusee(_("Un article avec ce nom existe déjà dans votre stock."))
     try:
         stock = Stock.objects.create(
             association=association,
@@ -51,7 +52,7 @@ def creer_stock(association, *, nom, categorie, quantite_actuelle=0, stock_min=0
             stock_max=stock_max,
         )
     except IntegrityError:
-        raise ActionRefusee("Un article avec ce nom existe déjà dans votre stock.")
+        raise ActionRefusee(_("Un article avec ce nom existe déjà dans votre stock."))
     if quantite_actuelle > 0:
         MouvementStock.objects.create(
             stock=stock,
@@ -67,26 +68,26 @@ def creer_stock(association, *, nom, categorie, quantite_actuelle=0, stock_min=0
 def enregistrer_mouvement_stock(stock_id, type_mouvement, quantite, acteur):
     _exiger_role(acteur, Utilisateur.Role.ASSOCIATION)
     if type_mouvement not in MouvementStock.Type.values:
-        raise ActionRefusee("Type de mouvement invalide.")
+        raise ActionRefusee(_("Type de mouvement invalide."))
     stock = _verrouiller(Stock, stock_id)
     if not acteur.is_admin and stock.association_id != acteur.id:
-        raise PermissionRefusee("Ce stock appartient à une autre association.")
+        raise PermissionRefusee(_("Ce stock appartient à une autre association."))
 
     if type_mouvement == MouvementStock.Type.ENTREE:
         if quantite <= 0:
-            raise ActionRefusee("La quantité d'entrée doit être positive.")
+            raise ActionRefusee(_("La quantité d'entrée doit être positive."))
         delta = quantite
         stock.quantite_actuelle += quantite
     elif type_mouvement == MouvementStock.Type.SORTIE:
         if quantite <= 0:
-            raise ActionRefusee("La quantité de sortie doit être positive.")
+            raise ActionRefusee(_("La quantité de sortie doit être positive."))
         if quantite > stock.quantite_actuelle:
-            raise ActionRefusee("Quantité insuffisante en stock.")
+            raise ActionRefusee(_("Quantité insuffisante en stock."))
         delta = -quantite
         stock.quantite_actuelle -= quantite
     else:  # AJUSTEMENT : fixe la nouvelle quantité exacte
         if quantite < 0:
-            raise ActionRefusee("La quantité ajustée ne peut pas être négative.")
+            raise ActionRefusee(_("La quantité ajustée ne peut pas être négative."))
         delta = quantite - stock.quantite_actuelle
         stock.quantite_actuelle = quantite
 
@@ -102,12 +103,12 @@ def enregistrer_mouvement_stock(stock_id, type_mouvement, quantite, acteur):
 def modifier_seuils_stock(stock_id, acteur, *, stock_min, stock_max):
     _exiger_role(acteur, Utilisateur.Role.ASSOCIATION)
     if stock_min < 0 or stock_max < 0:
-        raise ActionRefusee("Les seuils ne peuvent pas être négatifs.")
+        raise ActionRefusee(_("Les seuils ne peuvent pas être négatifs."))
     if stock_max > 0 and stock_min > stock_max:
-        raise ActionRefusee("Le stock minimum ne peut pas dépasser le stock maximum.")
+        raise ActionRefusee(_("Le stock minimum ne peut pas dépasser le stock maximum."))
     stock = _verrouiller(Stock, stock_id)
     if not acteur.is_admin and stock.association_id != acteur.id:
-        raise PermissionRefusee("Ce stock appartient à une autre association.")
+        raise PermissionRefusee(_("Ce stock appartient à une autre association."))
     stock.stock_min = stock_min
     stock.stock_max = stock_max
     stock.save(update_fields=["stock_min", "stock_max"])
@@ -191,7 +192,7 @@ def verifier_association(profil_id, acteur, statut):
     """Un administrateur vérifie ou refuse le profil d'une association."""
     _exiger_role(acteur, Utilisateur.Role.ADMIN)
     if statut not in (ProfilAssociation.Verification.VERIFIEE, ProfilAssociation.Verification.REFUSEE):
-        raise ActionRefusee("Statut de vérification invalide.")
+        raise ActionRefusee(_("Statut de vérification invalide."))
 
     profil = _verrouiller(ProfilAssociation, profil_id)
     if profil.statut_verification == statut:

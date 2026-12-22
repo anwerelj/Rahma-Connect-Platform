@@ -14,6 +14,8 @@ from datetime import datetime
 
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Besoin, DemandeAide, Don, Mission, Priorite, Reservation, Stock, Utilisateur
 
@@ -22,8 +24,8 @@ D = Don.Statut
 S = DemandeAide.Statut
 M = Mission.Statut
 
-MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
-               "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+MOIS_COURTS = [gettext_lazy("janv."), gettext_lazy("févr."), gettext_lazy("mars"), gettext_lazy("avr."), gettext_lazy("mai"), gettext_lazy("juin"),
+               gettext_lazy("juil."), gettext_lazy("août"), gettext_lazy("sept."), gettext_lazy("oct."), gettext_lazy("nov."), gettext_lazy("déc.")]
 
 
 # ---------------------------------------------------------------------------
@@ -34,14 +36,15 @@ def _indicateur(cle, label, value):
     return {"cle": cle, "label": label, "value": value}
 
 
-def _graphique(cle, titre, items, type_="barres", vide="Pas encore de données."):
+def _graphique(cle, titre, items, type_="barres", vide=None):
     """Ajoute à chaque élément sa part (en %) de la plus grande valeur, pour dessiner les barres."""
     maximum = max((item["value"] for item in items), default=0)
     for item in items:
         item.setdefault("alerte", False)
         item["pct"] = round(item["value"] * 100 / maximum) if maximum else 0
     total = sum(item["value"] for item in items)
-    return {"cle": cle, "titre": titre, "type": type_, "items": items, "total": total, "vide": vide}
+    return {"cle": cle, "titre": titre, "type": type_, "items": items, "total": total,
+            "vide": vide or _("Pas encore de données.")}
 
 
 def _par_statut(qs, choix):
@@ -55,7 +58,7 @@ def _derniers_mois(nombre=6):
     aujourd_hui = timezone.localdate()
     annee, mois = aujourd_hui.year, aujourd_hui.month
     resultat = []
-    for _ in range(nombre):
+    for _i in range(nombre):
         resultat.append((annee, mois))
         mois -= 1
         if mois == 0:
@@ -120,23 +123,23 @@ def impact(dons=None, demandes=None, missions=None):
         "dons_redistribues": redistribues.count(),
         "unites_distribuees": redistribues.aggregate(total=Sum("quantite"))["total"] or 0,
         "livraisons": missions.filter(statut=M.LIVRE).count(),
-        "par_categorie": [{"label": c["categorie__nom"], "value": c["unites"]} for c in par_categorie],
+        "par_categorie": [{"label": _(c["categorie__nom"]), "value": c["unites"]} for c in par_categorie],
     }
 
 
 def indicateurs_impact(chiffres):
     return [
-        _indicateur("beneficiaires_aides", "Bénéficiaires aidés", chiffres["beneficiaires_aides"]),
-        _indicateur("dons_redistribues", "Dons redistribués", chiffres["dons_redistribues"]),
-        _indicateur("unites_distribuees", "Articles distribués", chiffres["unites_distribuees"]),
-        _indicateur("livraisons", "Livraisons réalisées", chiffres["livraisons"]),
+        _indicateur("beneficiaires_aides", _("Bénéficiaires aidés"), chiffres["beneficiaires_aides"]),
+        _indicateur("dons_redistribues", _("Dons redistribués"), chiffres["dons_redistribues"]),
+        _indicateur("unites_distribuees", _("Articles distribués"), chiffres["unites_distribuees"]),
+        _indicateur("livraisons", _("Livraisons réalisées"), chiffres["livraisons"]),
     ]
 
 
 def graphique_impact(chiffres):
     return _graphique(
-        "par_categorie", "Ressources distribuées par catégorie (articles)", chiffres["par_categorie"],
-        vide="Aucun don n'a encore été distribué.",
+        "par_categorie", _("Ressources distribuées par catégorie (articles)"), chiffres["par_categorie"],
+        vide=_("Aucun don n'a encore été distribué."),
     )
 
 
@@ -149,9 +152,9 @@ def categories_plus_demandees(demandes=None, limite=5):
         .order_by("-n", "categorie__nom")[:limite]
     )
     return _graphique(
-        "categories_demandees", "Catégories les plus demandées",
-        [{"label": ligne["categorie__nom"], "value": ligne["n"]} for ligne in lignes],
-        vide="Aucune demande pour le moment.",
+        "categories_demandees", _("Catégories les plus demandées"),
+        [{"label": _(ligne["categorie__nom"]), "value": ligne["n"]} for ligne in lignes],
+        vide=_("Aucune demande pour le moment."),
     )
 
 
@@ -168,18 +171,18 @@ def _tableau_donateur(user):
     ).values("beneficiaire").distinct().count()
     return {
         "indicateurs": [
-            _indicateur("mes_dons", "Mes dons", mine.count()),
-            _indicateur("en_attente", "En attente", mine.filter(statut__in=(D.DISPONIBLE, D.RESERVE)).count()),
-            _indicateur("en_livraison", "En livraison", mine.filter(statut=D.COLLECTE).count()),
-            _indicateur("distribues", "Distribués", redistribues),
+            _indicateur("mes_dons", _("Mes dons"), mine.count()),
+            _indicateur("en_attente", _("En attente"), mine.filter(statut__in=(D.DISPONIBLE, D.RESERVE)).count()),
+            _indicateur("en_livraison", _("En livraison"), mine.filter(statut=D.COLLECTE).count()),
+            _indicateur("distribues", _("Distribués"), redistribues),
         ],
         "graphiques": [
-            _graphique("par_statut", "Mes dons par statut", _par_statut(mine, D.choices),
-                       vide="Vous n'avez pas encore publié de don."),
-            _graphique("par_categorie", "Mes dons par catégorie", [
-                {"label": c["categorie__nom"], "value": c["n"]}
+            _graphique("par_statut", _("Mes dons par statut"), _par_statut(mine, D.choices),
+                       vide=_("Vous n'avez pas encore publié de don.")),
+            _graphique("par_categorie", _("Mes dons par catégorie"), [
+                {"label": _(c["categorie__nom"]), "value": c["n"]}
                 for c in mine.values("categorie__nom").annotate(n=Count("pk")).order_by("-n", "categorie__nom")
-            ], vide="Vous n'avez pas encore publié de don."),
+            ], vide=_("Vous n'avez pas encore publié de don.")),
         ],
         "impact": {"beneficiaires_aides": aides, "dons_redistribues": redistribues},
     }
@@ -189,15 +192,15 @@ def _tableau_beneficiaire(user):
     mine = DemandeAide.objects.filter(beneficiaire=user)
     return {
         "indicateurs": [
-            _indicateur("mes_demandes", "Mes demandes", mine.count()),
-            _indicateur("validees", "Validées", mine.filter(statut=S.VALIDE).count()),
-            _indicateur("en_cours", "En cours", mine.filter(statut__in=(S.DON_TROUVE, S.EN_LIVRAISON)).count()),
-            _indicateur("aides_recues", "Aides reçues", mine.filter(statut=S.RECU).count()),
+            _indicateur("mes_demandes", _("Mes demandes"), mine.count()),
+            _indicateur("validees", _("Validées"), mine.filter(statut=S.VALIDE).count()),
+            _indicateur("en_cours", _("En cours"), mine.filter(statut__in=(S.DON_TROUVE, S.EN_LIVRAISON)).count()),
+            _indicateur("aides_recues", _("Aides reçues"), mine.filter(statut=S.RECU).count()),
         ],
         "graphiques": [
-            _graphique("par_statut", "Mes demandes par statut",
+            _graphique("par_statut", _("Mes demandes par statut"),
                        _par_statut(mine.exclude(statut=S.CREE), S.choices),
-                       vide="Vous n'avez pas encore fait de demande."),
+                       vide=_("Vous n'avez pas encore fait de demande.")),
         ],
     }
 
@@ -216,19 +219,19 @@ def _tableau_association(user):
     en_attente = demandes_en_attente().count() if association_verifiee(user) else 0
     return {
         "indicateurs": [
-            _indicateur("besoins_actifs", "Besoins actifs",
+            _indicateur("besoins_actifs", _("Besoins actifs"),
                         Besoin.objects.filter(association=user, statut=Besoin.Statut.ACTIF).count()),
-            _indicateur("dons_recus", "Dons reçus", recus.count()),
-            _indicateur("beneficiaires", "Bénéficiaires accompagnés",
+            _indicateur("dons_recus", _("Dons reçus"), recus.count()),
+            _indicateur("beneficiaires", _("Bénéficiaires accompagnés"),
                         suivies.values("beneficiaire").distinct().count()),
-            _indicateur("stock", "Articles en stock", sum(s.quantite_actuelle for s in stocks)),
-            _indicateur("demandes_en_attente", "Demandes en attente", en_attente),
-            _indicateur("stocks_faibles", "Stocks faibles", sum(1 for s in stocks if s.est_faible)),
+            _indicateur("stock", _("Articles en stock"), sum(s.quantite_actuelle for s in stocks)),
+            _indicateur("demandes_en_attente", _("Demandes en attente"), en_attente),
+            _indicateur("stocks_faibles", _("Stocks faibles"), sum(1 for s in stocks if s.est_faible)),
         ],
         "graphiques": [
-            _graphique("niveau_stock", "Niveau de stock", [
+            _graphique("niveau_stock", _("Niveau de stock"), [
                 {"label": s.nom, "value": s.quantite_actuelle, "alerte": s.est_faible} for s in stocks
-            ], vide="Aucun article en stock pour le moment."),
+            ], vide=_("Aucun article en stock pour le moment.")),
             # Chiffres agrégés de toute la plateforme : aucune donnée personnelle.
             categories_plus_demandees(),
         ],
@@ -241,13 +244,13 @@ def _tableau_logistique(user):
     livrees = mine.filter(statut=M.LIVRE, date_livraison__gte=_depuis())
     return {
         "indicateurs": [
-            _indicateur("missions", "Mes missions", mine.count()),
-            _indicateur("terminees", "Terminées", mine.filter(statut=M.LIVRE).count()),
-            _indicateur("en_cours", "En cours", mine.exclude(statut=M.LIVRE).count()),
-            _indicateur("a_venir", "À venir (disponibles)", Mission.objects.filter(livreur__isnull=True).count()),
+            _indicateur("missions", _("Mes missions"), mine.count()),
+            _indicateur("terminees", _("Terminées"), mine.filter(statut=M.LIVRE).count()),
+            _indicateur("en_cours", _("En cours"), mine.exclude(statut=M.LIVRE).count()),
+            _indicateur("a_venir", _("À venir (disponibles)"), Mission.objects.filter(livreur__isnull=True).count()),
         ],
         "graphiques": [
-            _graphique("livraisons_par_mois", "Mes livraisons (6 derniers mois)",
+            _graphique("livraisons_par_mois", _("Mes livraisons (6 derniers mois)"),
                        _par_mois(livrees.values_list("date_livraison", flat=True)), type_="colonnes"),
         ],
     }
@@ -260,25 +263,25 @@ def _tableau_admin(user):
     chiffres = impact()
     return {
         "indicateurs": [
-            _indicateur("utilisateurs", "Utilisateurs", Utilisateur.objects.count()),
-            _indicateur("associations", "Associations", associations.count()),
-            _indicateur("dons", "Dons", Don.objects.count()),
-            _indicateur("besoins_actifs", "Besoins actifs", Besoin.objects.filter(statut=Besoin.Statut.ACTIF).count()),
-            _indicateur("livraisons", "Livraisons réalisées", chiffres["livraisons"]),
-            _indicateur("demandes_urgentes", "Demandes urgentes",
+            _indicateur("utilisateurs", _("Utilisateurs"), Utilisateur.objects.count()),
+            _indicateur("associations", _("Associations"), associations.count()),
+            _indicateur("dons", _("Dons"), Don.objects.count()),
+            _indicateur("besoins_actifs", _("Besoins actifs"), Besoin.objects.filter(statut=Besoin.Statut.ACTIF).count()),
+            _indicateur("livraisons", _("Livraisons réalisées"), chiffres["livraisons"]),
+            _indicateur("demandes_urgentes", _("Demandes urgentes"),
                         DemandeAide.objects.filter(priorite=Priorite.URGENTE,
                                                    statut__in=(S.EN_ATTENTE, S.VALIDE)).count()),
         ],
         "graphiques": [
-            _graphique("activite", "Dons publiés (6 derniers mois)",
+            _graphique("activite", _("Dons publiés (6 derniers mois)"),
                        _par_mois(Don.objects.filter(date_publication__gte=_depuis())
                                  .values_list("date_publication", flat=True)), type_="colonnes"),
-            _graphique("demandes_par_mois", "Demandes d'aide (6 derniers mois)",
+            _graphique("demandes_par_mois", _("Demandes d'aide (6 derniers mois)"),
                        _par_mois(DemandeAide.objects.filter(date_creation__gte=_depuis())
                                  .values_list("date_creation", flat=True)), type_="colonnes"),
             categories_plus_demandees(),
-            _graphique("dons_par_statut", "Dons par statut", _par_statut(Don.objects.all(), D.choices)),
-            _graphique("utilisateurs_par_role", "Utilisateurs par rôle", [
+            _graphique("dons_par_statut", _("Dons par statut"), _par_statut(Don.objects.all(), D.choices)),
+            _graphique("utilisateurs_par_role", _("Utilisateurs par rôle"), [
                 {"label": label, "value": n}
                 for code, label in R.choices
                 if (n := Utilisateur.objects.filter(role=code).count())

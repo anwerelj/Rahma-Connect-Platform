@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ..models import DemandeAide, Priorite, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller, association_verifiee
@@ -157,7 +158,7 @@ def _demande_du_beneficiaire(demande_id, acteur):
     _exiger_role(acteur, R.BENEFICIAIRE)
     demande = _verrouiller(DemandeAide, demande_id)
     if not acteur.is_admin and demande.beneficiaire_id != acteur.id:
-        raise PermissionRefusee("Cette demande ne vous appartient pas.")
+        raise PermissionRefusee(_("Cette demande ne vous appartient pas."))
     return demande
 
 
@@ -166,7 +167,7 @@ def modifier_demande(demande_id, acteur, **champs):
     """Le bénéficiaire modifie sa demande tant qu'elle n'a pas été examinée."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Une demande déjà examinée ne peut plus être modifiée.")
+        raise ActionRefusee(_("Une demande déjà examinée ne peut plus être modifiée."))
     inconnus = set(champs) - set(CHAMPS_DEMANDE_MODIFIABLES)
     if inconnus:
         raise ActionRefusee(f"Champ(s) non modifiable(s) : {', '.join(sorted(inconnus))}")
@@ -182,7 +183,7 @@ def annuler_demande(demande_id, acteur):
     """Le bénéficiaire retire sa demande tant qu'elle n'a pas été examinée."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Seule une demande en attente de validation peut être annulée.")
+        raise ActionRefusee(_("Seule une demande en attente de validation peut être annulée."))
     return changer_statut(demande, S.ANNULEE, acteur, "Annulée par le bénéficiaire")
 
 
@@ -191,7 +192,7 @@ def confirmer_reception_demande(demande_id, acteur):
     """Le bénéficiaire confirme avoir reçu l'aide."""
     demande = _demande_du_beneficiaire(demande_id, acteur)
     if demande.statut != S.EN_LIVRAISON:
-        raise ActionRefusee("La réception ne peut être confirmée qu'une fois la livraison en cours.")
+        raise ActionRefusee(_("La réception ne peut être confirmée qu'une fois la livraison en cours."))
     changer_statut(demande, S.RECU, acteur)
     if demande.association_id:
         notifier(demande.association, "Aide reçue",
@@ -209,13 +210,13 @@ def traiter_demande(demande_id, code, acteur, motif_refus=""):
     """Validation ou refus (avec motif obligatoire) par une association vérifiée."""
     if code not in (S.VALIDE, S.REFUSE):
         raise ActionRefusee()
-    _exiger_association_verifiee(acteur, "examiner des demandes")
+    _exiger_association_verifiee(acteur, _("examiner des demandes"))
     motif_refus = (motif_refus or "").strip()
     if code == S.REFUSE and not motif_refus:
-        raise ActionRefusee("Indiquez le motif du refus : il sera communiqué au bénéficiaire.")
+        raise ActionRefusee(_("Indiquez le motif du refus : il sera communiqué au bénéficiaire."))
     demande = _verrouiller(DemandeAide, demande_id)
     if demande.statut != S.EN_ATTENTE:
-        raise ActionRefusee("Cette demande a déjà été traitée.")
+        raise ActionRefusee(_("Cette demande a déjà été traitée."))
 
     demande.association = acteur if acteur.role == R.ASSOCIATION else None
     demande.date_traitement = timezone.now()
@@ -237,11 +238,11 @@ def traiter_demande(demande_id, code, acteur, motif_refus=""):
 def verifier_demande_pour_reservation(demande, association):
     """Contrôles avant de réserver un don pour une demande (appelé par reserver_don)."""
     if demande.statut != S.VALIDE:
-        raise ActionRefusee("Un don ne peut être réservé que pour une demande validée et sans don trouvé.")
+        raise ActionRefusee(_("Un don ne peut être réservé que pour une demande validée et sans don trouvé."))
     if not association.is_admin and demande.association_id != association.id:
-        raise PermissionRefusee("Cette demande est suivie par une autre association.")
+        raise PermissionRefusee(_("Cette demande est suivie par une autre association."))
     if Reservation.objects.filter(demande=demande, statut__in=Reservation.ACTIVES).exists():
-        raise ActionRefusee("Un don est déjà réservé pour cette demande (en attente de réponse du donateur).")
+        raise ActionRefusee(_("Un don est déjà réservé pour cette demande (en attente de réponse du donateur)."))
 
 
 # ---------------------------------------------------------------------------

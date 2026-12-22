@@ -4,14 +4,19 @@ from django import forms
 from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 from . import data as db
-from .models import Utilisateur
+from .models import Don, Utilisateur
 from .services import ROLES_INSCRIPTION
 from .services.geo import coordonnees_ville
 
 
+class CategorieField(forms.ModelChoiceField):
+    def label_from_instance(self, categorie):
+        return _(categorie.nom)
+
+
 def category_field(label):
     """Liste déroulante des catégories actives (renvoie un objet Categorie)."""
-    return forms.ModelChoiceField(label=label, queryset=db.categories_actives(), empty_label=None)
+    return CategorieField(label=label, queryset=db.categories_actives(), empty_label=None)
 
 
 PRIORITY_CHOICES = [(code, label) for code, (label, _) in db.PRIORITY.items()]
@@ -116,25 +121,25 @@ class ProfilForm(CoordonneesMixin, StyledForm):
     """Formulaire de modification du profil — commun à tous les rôles."""
     champ_lieu = "ville"
 
-    nom = forms.CharField(label="Nom complet", max_length=80)
-    email = forms.EmailField(label="Adresse e-mail")
-    telephone = forms.CharField(label="Téléphone", max_length=20, required=False)
-    ville = forms.CharField(label="Ville", max_length=80, required=False, widget=lieu_widget())
+    nom = forms.CharField(label=_("Nom complet"), max_length=80)
+    email = forms.EmailField(label=_("Adresse e-mail"))
+    telephone = forms.CharField(label=_("Téléphone"), max_length=20, required=False)
+    ville = forms.CharField(label=_("Ville"), max_length=80, required=False, widget=lieu_widget())
 
     # Champs mot de passe facultatifs : on ne change que si l'utilisateur remplit
     mot_de_passe_actuel = forms.CharField(
-        label="Mot de passe actuel",
+        label=_("Mot de passe actuel"),
         widget=forms.PasswordInput,
         required=False,
     )
     nouveau_mot_de_passe = forms.CharField(
-        label="Nouveau mot de passe",
+        label=_("Nouveau mot de passe"),
         widget=forms.PasswordInput,
         min_length=8,
         required=False,
     )
     confirmation_mot_de_passe = forms.CharField(
-        label="Confirmer le nouveau mot de passe",
+        label=_("Confirmer le nouveau mot de passe"),
         widget=forms.PasswordInput,
         required=False,
     )
@@ -145,11 +150,11 @@ class ProfilForm(CoordonneesMixin, StyledForm):
         self._user = user
         if user is not None and user.role == Utilisateur.Role.ASSOCIATION:
             self.fields["numero_enregistrement"] = forms.CharField(
-                label="Numéro d'enregistrement (RNE / JORT)", max_length=50,
+                label=_("Numéro d'enregistrement (RNE / JORT)"), max_length=50,
                 widget=forms.TextInput(attrs={"class": "input"}),
             )
             self.fields["description"] = forms.CharField(
-                label="Présentation de l'association", required=False,
+                label=_("Présentation de l'association"), required=False,
                 widget=forms.Textarea(attrs={"class": "input", "rows": 3}),
             )
 
@@ -158,7 +163,7 @@ class ProfilForm(CoordonneesMixin, StyledForm):
         # Autoriser l'e-mail actuel, refuser un e-mail déjà pris par quelqu'un d'autre
         if self._user and email != self._user.email.lower():
             if Utilisateur.objects.filter(email__iexact=email).exists():
-                raise forms.ValidationError("Cette adresse e-mail est déjà utilisée.")
+                raise forms.ValidationError(_("Cette adresse e-mail est déjà utilisée."))
         return email
 
     def clean(self):
@@ -170,38 +175,32 @@ class ProfilForm(CoordonneesMixin, StyledForm):
         # Si l'utilisateur veut changer son mot de passe
         if nouveau:
             if not actuel:
-                self.add_error("mot_de_passe_actuel", "Entrez votre mot de passe actuel pour le modifier.")
+                self.add_error("mot_de_passe_actuel", _("Entrez votre mot de passe actuel pour le modifier."))
             elif self._user and not self._user.check_password(actuel):
-                self.add_error("mot_de_passe_actuel", "Mot de passe actuel incorrect.")
+                self.add_error("mot_de_passe_actuel", _("Mot de passe actuel incorrect."))
             if nouveau != confirmation:
-                self.add_error("confirmation_mot_de_passe", "Les deux nouveaux mots de passe ne correspondent pas.")
+                self.add_error("confirmation_mot_de_passe", _("Les deux nouveaux mots de passe ne correspondent pas."))
             else:
                 _valider_mot_de_passe(self, "nouveau_mot_de_passe", nouveau, self._user)
         return data
 
 
 class DonationForm(CoordonneesMixin, StyledForm):
-    categorie = category_field("Catégorie")
-    titre = forms.CharField(label="Titre du don", max_length=80)
-    description = forms.CharField(label="Description", widget=forms.Textarea(attrs={"rows": 3}))
-    quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
-    etat = forms.ChoiceField(label="État", choices=[
-        ("Neuf", "Neuf"),
-        ("Très bon", "Très bon état"),
-        ("Bon", "Bon état"),
-        ("Usagé", "Usagé"),
-        ("Frais", "Frais (alimentaire)"),
-        ("Emballé", "Emballé (alimentaire)"),
-    ])
-    localisation = forms.CharField(label="Localisation (ville ou quartier)", max_length=80, widget=lieu_widget())
+    categorie = category_field(_("Catégorie"))
+    titre = forms.CharField(label=_("Titre du don"), max_length=80)
+    description = forms.CharField(label=_("Description"), widget=forms.Textarea(attrs={"rows": 3}))
+    quantite = forms.IntegerField(label=_("Quantité"), min_value=1, initial=1)
+    etat = forms.ChoiceField(label=_("État"), choices=Don.Etat.choices)
+    localisation = forms.CharField(label=_("Localisation (ville ou quartier)"), max_length=80, widget=lieu_widget())
     date_limite = forms.DateField(
-        label="Date limite d'utilisation (facultatif)",
+        label=_("Date limite d'utilisation (facultatif)"),
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        # <input type="date"> exige AAAA-MM-JJ, quelle que soit la langue.
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
     )
     # Validation complète (taille, format, nettoyage EXIF) dans services.photos.
     photo = forms.ImageField(
-        label="Photo (facultatif, JPEG/PNG/WEBP, 5 Mo max)",
+        label=_("Photo (facultatif, JPEG/PNG/WEBP, 5 Mo max)"),
         required=False,
         widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
     )
@@ -209,37 +208,37 @@ class DonationForm(CoordonneesMixin, StyledForm):
     def __init__(self, *args, edition=False, **kwargs):
         super().__init__(*args, **kwargs)
         if edition:
-            self.fields["photo"].label = "Remplacer la photo (facultatif)"
+            self.fields["photo"].label = _("Remplacer la photo (facultatif)")
             self.fields["supprimer_photo"] = forms.BooleanField(
-                label="Supprimer la photo actuelle", required=False,
+                label=_("Supprimer la photo actuelle"), required=False,
                 widget=forms.CheckboxInput(attrs={"class": "checkbox"}),
             )
 
     def clean_date_limite(self):
         value = self.cleaned_data.get("date_limite")
         if value and value < date.today():
-            raise forms.ValidationError("La date limite ne peut pas être dans le passé.")
+            raise forms.ValidationError(_("La date limite ne peut pas être dans le passé."))
         return value
 
 
 class HelpRequestForm(CoordonneesMixin, StyledForm):
-    categorie = category_field("Type de ressource")
-    titre = forms.CharField(label="Ressource souhaitée", max_length=80)
-    description = forms.CharField(label="Détails", widget=forms.Textarea(attrs={"rows": 3}))
-    quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
-    motif = forms.CharField(label="Motif de la demande", max_length=200)
-    priorite = forms.ChoiceField(label="Urgence", choices=PRIORITY_CHOICES, initial="MOYENNE")
-    localisation = forms.CharField(label="Votre ville ou quartier", max_length=80, widget=lieu_widget())
+    categorie = category_field(_("Type de ressource"))
+    titre = forms.CharField(label=_("Ressource souhaitée"), max_length=80)
+    description = forms.CharField(label=_("Détails"), widget=forms.Textarea(attrs={"rows": 3}))
+    quantite = forms.IntegerField(label=_("Quantité"), min_value=1, initial=1)
+    motif = forms.CharField(label=_("Motif de la demande"), max_length=200)
+    priorite = forms.ChoiceField(label=_("Urgence"), choices=PRIORITY_CHOICES, initial="MOYENNE")
+    localisation = forms.CharField(label=_("Votre ville ou quartier"), max_length=80, widget=lieu_widget())
 
 
 
 class NeedForm(StyledForm):
     """Formulaire pour qu'une association déclare un besoin."""
-    categorie = category_field("Catégorie")
-    description = forms.CharField(label="Description du besoin", max_length=200)
-    quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
-    priorite = forms.ChoiceField(label="Priorité", choices=PRIORITY_CHOICES, initial="MOYENNE")
-    localisation = forms.CharField(label="Lieu de livraison", max_length=80)
+    categorie = category_field(_("Catégorie"))
+    description = forms.CharField(label=_("Description du besoin"), max_length=200)
+    quantite = forms.IntegerField(label=_("Quantité"), min_value=1, initial=1)
+    priorite = forms.ChoiceField(label=_("Priorité"), choices=PRIORITY_CHOICES, initial="MOYENNE")
+    localisation = forms.CharField(label=_("Lieu de livraison"), max_length=80)
 
 
 
@@ -269,23 +268,23 @@ class ReinitialisationMotDePasseForm(StyledForm):
 
 class StockForm(StyledForm):
     """Formulaire pour créer un article dans le stock associatif."""
-    nom = forms.CharField(label="Ressource / article", max_length=80)
-    categorie = category_field("Catégorie")
-    quantite_actuelle = forms.IntegerField(label="Quantité initiale", min_value=0, initial=0)
-    stock_min = forms.IntegerField(label="Seuil minimum (alerte)", min_value=0, initial=5)
-    stock_max = forms.IntegerField(label="Capacité maximale (0 = illimité)", min_value=0, initial=100)
+    nom = forms.CharField(label=_("Ressource / article"), max_length=80)
+    categorie = category_field(_("Catégorie"))
+    quantite_actuelle = forms.IntegerField(label=_("Quantité initiale"), min_value=0, initial=0)
+    stock_min = forms.IntegerField(label=_("Seuil minimum (alerte)"), min_value=0, initial=5)
+    stock_max = forms.IntegerField(label=_("Capacité maximale (0 = illimité)"), min_value=0, initial=100)
 
 
 class CategoryForm(StyledForm):
     """Formulaire pour ajouter une catégorie de ressources."""
-    nom = forms.CharField(label="Nom de la catégorie", max_length=80)
-    description = forms.CharField(label="Description (facultatif)", max_length=200, required=False)
+    nom = forms.CharField(label=_("Nom de la catégorie"), max_length=80)
+    description = forms.CharField(label=_("Description (facultatif)"), max_length=200, required=False)
 
 
 class SignalementForm(StyledForm):
     """Formulaire de signalement d'un problème."""
-    motif = forms.CharField(label="Motif du signalement", max_length=120)
+    motif = forms.CharField(label=_("Motif du signalement"), max_length=120)
     description = forms.CharField(
-        label="Détails (facultatif)", required=False,
+        label=_("Détails (facultatif)"), required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )

@@ -5,9 +5,18 @@ data.py — Constantes d'affichage partagées par les vues et les templates.
 les templates reçoivent maintenant directement les objets du modèle.)
 """
 
+from django.utils.translation import gettext_lazy as _
+
 from .models import Categorie, Utilisateur
 
 ROLES = dict(Utilisateur.Role.choices)
+
+
+# Catégories créées par « seed » : leur nom est en base, en français. Il est traduit à
+# l'affichage (filtre `traduit`) ; une catégorie ajoutée par l'administrateur reste telle quelle.
+CATEGORIES_TRADUITES = [
+    _("Alimentation"), _("Vêtements"), _("Éducation"), _("Informatique"), _("Maison"),
+]
 
 
 def categories_actives():
@@ -17,51 +26,51 @@ def categories_actives():
 
 # Statuts et leurs affichages (label, couleur)
 DONATION_STATUS = {
-    "DISPONIBLE": ("Disponible", "green"),
-    "RESERVE": ("Réservé", "amber"),
-    "COLLECTE": ("Collecté", "blue"),
-    "RECU": ("Reçu", "blue"),
-    "DISTRIBUE": ("Distribué", "purple"),
-    "ANNULE": ("Annulé", "red"),
+    "DISPONIBLE": (_("Disponible"), "green"),
+    "RESERVE": (_("Réservé"), "amber"),
+    "COLLECTE": (_("Collecté"), "blue"),
+    "RECU": (_("Reçu"), "blue"),
+    "DISTRIBUE": (_("Distribué"), "purple"),
+    "ANNULE": (_("Annulé"), "red"),
 }
 
 REQUEST_STATUS = {
-    "CREE": ("Créée", "gray"),
-    "EN_ATTENTE": ("En attente de validation", "amber"),
-    "VALIDE": ("Validée par l'association", "green"),
-    "REFUSE": ("Refusée", "red"),
-    "DON_TROUVE": ("Don trouvé", "blue"),
-    "EN_LIVRAISON": ("Livraison en cours", "blue"),
-    "RECU": ("Reçue", "purple"),
-    "ANNULEE": ("Annulée", "gray"),
+    "CREE": (_("Créée"), "gray"),
+    "EN_ATTENTE": (_("En attente de validation"), "amber"),
+    "VALIDE": (_("Validée par l'association"), "green"),
+    "REFUSE": (_("Refusée"), "red"),
+    "DON_TROUVE": (_("Don trouvé"), "blue"),
+    "EN_LIVRAISON": (_("Livraison en cours"), "blue"),
+    "RECU": (_("Reçue"), "purple"),
+    "ANNULEE": (_("Annulée"), "gray"),
 }
 
 DELIVERY_STATUS = {
-    "CREE": ("Créée", "gray"),
-    "ACCEPTE": ("Acceptée", "amber"),
-    "EN_ROUTE": ("En route", "blue"),
-    "RECUPERE": ("Don récupéré", "blue"),
-    "EN_LIVRAISON": ("En livraison", "blue"),
-    "LIVRE": ("Livré", "purple"),
+    "CREE": (_("Créée"), "gray"),
+    "ACCEPTE": (_("Acceptée"), "amber"),
+    "EN_ROUTE": (_("En route"), "blue"),
+    "RECUPERE": (_("Don récupéré"), "blue"),
+    "EN_LIVRAISON": (_("En livraison"), "blue"),
+    "LIVRE": (_("Livré"), "purple"),
 }
 
 PRIORITY = {
-    "FAIBLE": ("Faible", "gray"),
-    "MOYENNE": ("Moyenne", "blue"),
-    "ELEVEE": ("Élevée", "amber"),
-    "URGENTE": ("Urgente", "red"),
+    "FAIBLE": (_("Faible"), "gray"),
+    "MOYENNE": (_("Moyenne"), "blue"),
+    "ELEVEE": (_("Élevée"), "amber"),
+    "URGENTE": (_("Urgente"), "red"),
 }
 
 NEED_STATUS = {
-    "ACTIF": ("Actif", "green"),
-    "SATISFAIT": ("Satisfait", "purple"),
-    "ANNULE": ("Annulé", "gray"),
+    "ACTIF": (_("Actif"), "green"),
+    "SATISFAIT": (_("Satisfait"), "purple"),
+    "ANNULE": (_("Annulé"), "gray"),
 }
 
 REPORT_STATUS = {
-    "OUVERT": ("Ouvert", "red"),
-    "EN_COURS": ("En cours", "amber"),
-    "TRAITE": ("Traité", "green"),
+    "OUVERT": (_("Ouvert"), "red"),
+    "EN_COURS": (_("En cours"), "amber"),
+    "TRAITE": (_("Traité"), "green"),
 }
 
 # Table de correspondance pour les badges dans les templates

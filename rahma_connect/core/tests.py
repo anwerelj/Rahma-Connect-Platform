@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, override
+from django.utils.translation import activate, gettext, override
 from rest_framework.test import APIClient
 
 from . import services
@@ -797,6 +797,10 @@ class NeedTests(BaseTestCase):
 # ---------------------------------------------------------------------------
 
 class LanguageTests(BaseTestCase):
+    def tearDown(self):
+        activate("fr")  # le client de test laisse active la langue de la dernière requête
+        super().tearDown()
+
     def use_arabic(self):
         return self.client.post(reverse("set_language"), {"language": "ar", "next": reverse("login")})
 
@@ -850,6 +854,85 @@ class LanguageTests(BaseTestCase):
             "nom": "Amel", "email": "amel@example.com", "telephone": "20000000", "ville": "Tunis",
             "role": "beneficiaire", "mot_de_passe": PASSWORD, "confirmation": PASSWORD})
         self.assertEqual(Utilisateur.objects.get(email="amel@example.com").role, "beneficiaire")
+
+    def assertAllArabic(self, page):
+        """Aucun mot français connu (msgid traduit) ne reste comme texte de la page."""
+        import re
+        from .management.commands.traductions import chemin_po, lire_po
+        html = re.sub(r"<(script|style|datalist)\b.*?</\1>|<!--.*?-->|<button class=\"lang-btn.*?</button>", "",
+                      page.content.decode(), flags=re.S)
+        textes = {t.strip() for t in re.findall(r">([^<>]+)<", html)}
+        restes = textes & {k for k, v in lire_po(chemin_po("ar")).items() if k and k != v}
+        self.assertEqual(restes, set())
+
+    def test_donor_pages_in_arabic(self):
+        don = self.create_donation()
+        reserve = self.create_donation()
+        services.reserver_don(reserve.pk, self.association)
+        self.client.force_login(self.donor)
+        self.use_arabic()
+        for nom, args, attendu in (
+            ("dashboard", [], "آخر تبرعاتي"), ("mes_dons", [], "متاح"), ("don_nouveau", [], "عنوان التبرع"),
+            ("don_detail", [don.pk], "مواد غذائية"), ("don_detail", [reserve.pk], "الحجز رقم"),
+            ("don_modifier", [don.pk], "حفظ التعديلات"), ("reservations", [], "قبول"), ("impact", [], "الأثر الاجتماعي"),
+            ("profil", [], "كلمة المرور الحالية"), ("notifications_list", [], "إشعاراتي"),
+            ("signalement_nouveau", [], "إرسال البلاغ"),
+        ):
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def test_beneficiary_pages_in_arabic(self):
+        self.client.force_login(self.beneficiary)
+        self.use_arabic()
+        self.assertContains(self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Lait", "description": "Pour bébé", "quantite": 2,
+            "motif": "Naissance", "priorite": "URGENTE", "localisation": "Tunis"}, follow=True), "تم إرسال طلبك")
+        demande = DemandeAide.objects.get(titre="Lait")
+        refusee = self.create_request("REFUSE")
+        for nom, args, attendu in (
+            ("dashboard", [], "طلباتي الأخيرة"), ("mes_demandes", [], "عاجلة"), ("demande_nouvelle", [], "إرسال الطلب"),
+            ("demande_detail", [demande.pk], "تم تقديم الطلب"), ("demande_detail", [refusee.pk], "تم رفض هذا الطلب"),
+            ("demande_modifier", [demande.pk], "حفظ التعديلات"),
+        ):
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def test_refused_action_message_and_stored_history(self):
+        don = self.create_donation("COLLECTE")
+        self.client.force_login(self.donor)
+        self.use_arabic()
+        page = self.client.get(reverse("don_modifier", args=[don.pk]), follow=True)
+        self.assertContains(page, "لا يمكن تعديل تبرع تم حجزه أو جمعه أو إلغاؤه.")
+        # La base garde les commentaires en français, quelle que soit la langue de l'auteur.
+        self.client.post(reverse("don_nouveau"), {
+            "categorie": self.category.pk, "titre": "Pain", "description": "Frais", "quantite": 1, "etat": "Frais",
+            "localisation": "Tunis"})
+        don = Don.objects.get(titre="Pain")
+        self.assertEqual((don.etat, services.historique(don).get().commentaire), ("Frais", "Publication du don"))
+
+    def test_database_texts_are_translated_only_when_known(self):
+        from .templatetags.ui import commentaire, traduit
+        with override("ar"):
+            self.assertEqual(traduit("Vêtements"), "ملابس")
+            self.assertEqual(traduit("Jouets"), "Jouets")
+            self.assertEqual(commentaire("Réservation #12 acceptée"), "تم قبول الحجز رقم 12")
+            self.assertEqual(commentaire("Motif écrit à la main"), "Motif écrit à la main")
+            self.assertEqual(commentaire(""), "")
+        self.assertEqual(commentaire("Réservation #12 acceptée"), "Réservation #12 acceptée")
+
+    def test_edit_form_keeps_the_donation_deadline(self):
+        """<input type="date"> n'accepte que AAAA-MM-JJ : sinon le champ est vide et la date est effacée."""
+        don = self.create_donation()
+        limite = timezone.localdate() + timedelta(days=10)
+        Don.objects.filter(pk=don.pk).update(date_limite=limite)
+        self.client.force_login(self.donor)
+        for langue in ("fr", "ar"):
+            self.client.post(reverse("set_language"), {"language": langue})
+            self.assertContains(self.client.get(reverse("don_modifier", args=[don.pk])), f'value="{limite:%Y-%m-%d}"')
 
     def test_translations_are_complete_and_compiled(self):
         import re

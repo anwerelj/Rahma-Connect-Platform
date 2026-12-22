@@ -1,4 +1,4 @@
-{# Graphique en CSS pur (BF10). `g` vient de services.statistiques. #}
+{% load i18n %}{# Graphique en CSS pur (BF10). `g` vient de services.statistiques. #}
 <div class="{% if cls %}{{ cls }}{% else %}card{% endif %} chart-card">
   <h2>{{ g.titre }}</h2>
   {% if g.total %}
@@ -15,7 +15,7 @@
     {% else %}
       <div role="list">
         {% for i in g.items %}
-        <div class="bar-row" role="listitem" aria-label="{{ i.label }} : {{ i.value }}{% if i.alerte %} (stock faible){% endif %}">
+        <div class="bar-row" role="listitem" aria-label="{{ i.label }} : {{ i.value }}{% if i.alerte %} ({% translate "stock faible" %}){% endif %}">
           <span class="bar-lbl" title="{{ i.label }}">{{ i.label }}</span>
           <div class="bar-track"><div class="bar-fill{% if i.alerte %} danger{% endif %}" style="width: {{ i.pct }}%"></div></div>
           <span class="bar-val">{{ i.value }}</span>

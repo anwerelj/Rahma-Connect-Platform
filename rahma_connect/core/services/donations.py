@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ..models import Don, Utilisateur
 from ._commun import _exiger_role, _verrouiller  # noqa: F401 (réexportés pour reservations)
@@ -50,7 +51,7 @@ def dons_visibles(user):
 
 def _verifier_date_limite(date_limite):
     if date_limite and date_limite < timezone.localdate():
-        raise ActionRefusee("La date limite ne peut pas être dans le passé.")
+        raise ActionRefusee(_("La date limite ne peut pas être dans le passé."))
 
 
 @transaction.atomic
@@ -96,9 +97,9 @@ def modifier_don(don_id, acteur, *, photo=None, supprimer_photo=False, **champs)
     _exiger_role(acteur, R.DONATEUR)
     don = _verrouiller(Don, don_id)
     if not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
     if don.statut != Don.Statut.DISPONIBLE:
-        raise ActionRefusee("Un don réservé, collecté ou annulé ne peut plus être modifié.")
+        raise ActionRefusee(_("Un don réservé, collecté ou annulé ne peut plus être modifié."))
     inconnus = set(champs) - set(CHAMPS_DON_MODIFIABLES)
     if inconnus:
         raise ActionRefusee(f"Champ(s) non modifiable(s) : {', '.join(sorted(inconnus))}")
@@ -140,7 +141,7 @@ def changer_statut_don(don_id, code, acteur):
         raise ActionRefusee()
     _exiger_role(acteur, role_attendu)
     if role_attendu == R.DONATEUR and not acteur.is_admin and don.donateur_id != acteur.id:
-        raise PermissionRefusee("Ce don ne vous appartient pas.")
+        raise PermissionRefusee(_("Ce don ne vous appartient pas."))
     changer_statut(don, code, acteur)
     from ..models import MouvementStock, Reservation
     from .associations import synchroniser_stock_don

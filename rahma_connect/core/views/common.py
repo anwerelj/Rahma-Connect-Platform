@@ -173,7 +173,7 @@ def notifications_mark_all_read(request):
     updated = request.user.notifications.filter(lue=False).update(lue=True)
     target = request.POST.get("next", "")
     if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
-        messages.success(request, "Toutes les notifications ont été marquées comme lues.")
+        messages.success(request, _("Toutes les notifications ont été marquées comme lues."))
         return redirect(target)
     return JsonResponse({"updated": updated})
 
@@ -363,7 +363,7 @@ def profil(request):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Profil mis à jour avec succès.")
+            messages.success(request, _("Profil mis à jour avec succès."))
             return redirect("profil")
 
     return render(request, "core/common/profil.html", {"form": form, "profil_asso": profil_asso})
@@ -393,7 +393,7 @@ def signalement_nouveau(request):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Votre signalement a été transmis à l'administration.")
+            messages.success(request, _("Votre signalement a été transmis à l'administration."))
             if don is not None:
                 return redirect("don_detail", pk=don.pk)
             if demande is not None:
@@ -450,7 +450,7 @@ def change_status(request):
     except services.ActionRefusee as e:
         messages.error(request, e.message)
     else:
-        messages.success(request, "Statut mis à jour.")
+        messages.success(request, _("Statut mis à jour."))
 
     target = request.POST.get("next", "/")
     if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):

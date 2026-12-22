@@ -1,3 +1,6 @@
+from django.utils.translation import gettext_lazy as _
+
+
 class ActionRefusee(Exception):
     """Levée quand une règle métier interdit l'action demandée.
 
@@ -6,16 +9,16 @@ class ActionRefusee(Exception):
     PermissionRefusee).
     """
 
-    default_message = "Cette action n'est pas disponible pour cet élément."
+    default_message = _("Cette action n'est pas disponible pour cet élément.")
 
     def __init__(self, message=None):
-        super().__init__(message or self.default_message)
-        self.message = message or self.default_message
+        self.message = str(message or self.default_message)  # dans la langue active
+        super().__init__(self.message)
 
 
 class PermissionRefusee(ActionRefusee):
-    default_message = "Action non autorisée pour votre rôle."
+    default_message = _("Action non autorisée pour votre rôle.")
 
 
 class Introuvable(ActionRefusee):
-    default_message = "Élément introuvable."
+    default_message = _("Élément introuvable.")

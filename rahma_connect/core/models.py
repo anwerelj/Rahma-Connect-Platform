@@ -109,13 +109,13 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
 
 class ProfilDonateur(models.Model):
     class Type(models.TextChoices):
-        PARTICULIER = "particulier", "Particulier"
-        RESTAURANT = "restaurant", "Restaurant"
-        SUPERMARCHE = "supermarche", "Supermarché"
-        ENTREPRISE = "entreprise", "Entreprise"
-        ECOLE = "ecole", "École"
-        MAGASIN = "magasin", "Magasin"
-        ORGANISATION = "organisation", "Organisation"
+        PARTICULIER = "particulier", _("Particulier")
+        RESTAURANT = "restaurant", _("Restaurant")
+        SUPERMARCHE = "supermarche", _("Supermarché")
+        ENTREPRISE = "entreprise", _("Entreprise")
+        ECOLE = "ecole", _("École")
+        MAGASIN = "magasin", _("Magasin")
+        ORGANISATION = "organisation", _("Organisation")
 
     utilisateur = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil_donateur")
     type_donateur = models.CharField(max_length=20, choices=Type.choices, default=Type.PARTICULIER)
@@ -126,9 +126,9 @@ class ProfilDonateur(models.Model):
 
 class ProfilAssociation(models.Model):
     class Verification(models.TextChoices):
-        EN_ATTENTE = "EN_ATTENTE", "En attente de vérification"
-        VERIFIEE = "VERIFIEE", "Vérifiée"
-        REFUSEE = "REFUSEE", "Refusée"
+        EN_ATTENTE = "EN_ATTENTE", _("En attente de vérification")
+        VERIFIEE = "VERIFIEE", _("Vérifiée")
+        REFUSEE = "REFUSEE", _("Refusée")
 
     utilisateur = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil_association")
     numero_enregistrement = models.CharField(max_length=50, blank=True)
@@ -183,20 +183,20 @@ class Categorie(models.Model):
 
 class Don(models.Model):
     class Etat(models.TextChoices):
-        NEUF = "Neuf", "Neuf"
-        TRES_BON = "Très bon", "Très bon état"
-        BON = "Bon", "Bon état"
-        USAGE = "Usagé", "Usagé"
-        FRAIS = "Frais", "Frais (alimentaire)"
-        EMBALLE = "Emballé", "Emballé (alimentaire)"
+        NEUF = "Neuf", _("Neuf")
+        TRES_BON = "Très bon", _("Très bon état")
+        BON = "Bon", _("Bon état")
+        USAGE = "Usagé", _("Usagé")
+        FRAIS = "Frais", _("Frais (alimentaire)")
+        EMBALLE = "Emballé", _("Emballé (alimentaire)")
 
     class Statut(models.TextChoices):
-        DISPONIBLE = "DISPONIBLE", "Disponible"
-        RESERVE = "RESERVE", "Réservé"
-        COLLECTE = "COLLECTE", "Collecté"
-        RECU = "RECU", "Reçu"
-        DISTRIBUE = "DISTRIBUE", "Distribué"
-        ANNULE = "ANNULE", "Annulé"
+        DISPONIBLE = "DISPONIBLE", _("Disponible")
+        RESERVE = "RESERVE", _("Réservé")
+        COLLECTE = "COLLECTE", _("Collecté")
+        RECU = "RECU", _("Reçu")
+        DISTRIBUE = "DISTRIBUE", _("Distribué")
+        ANNULE = "ANNULE", _("Annulé")
 
     # Identifiant unique lisible, ex. RAHMA-DON-2026-0052 (BF11). Généré à la création.
     ref = models.CharField(max_length=30, unique=True, null=True, blank=True, editable=False)
@@ -243,22 +243,22 @@ class Don(models.Model):
 # ---------------------------------------------------------------------------
 
 class Priorite(models.TextChoices):
-    FAIBLE = "FAIBLE", "Faible"
-    MOYENNE = "MOYENNE", "Moyenne"
-    ELEVEE = "ELEVEE", "Élevée"
-    URGENTE = "URGENTE", "Urgente"
+    FAIBLE = "FAIBLE", _("Faible")
+    MOYENNE = "MOYENNE", _("Moyenne")
+    ELEVEE = "ELEVEE", _("Élevée")
+    URGENTE = "URGENTE", _("Urgente")
 
 
 class DemandeAide(models.Model):
     class Statut(models.TextChoices):
-        CREE = "CREE", "Créée"
-        EN_ATTENTE = "EN_ATTENTE", "En attente de validation"
-        VALIDE = "VALIDE", "Validée"
-        REFUSE = "REFUSE", "Refusée"
-        DON_TROUVE = "DON_TROUVE", "Don trouvé"
-        EN_LIVRAISON = "EN_LIVRAISON", "Livraison en cours"
-        RECU = "RECU", "Reçue"
-        ANNULEE = "ANNULEE", "Annulée par le bénéficiaire"
+        CREE = "CREE", _("Créée")
+        EN_ATTENTE = "EN_ATTENTE", _("En attente de validation")
+        VALIDE = "VALIDE", _("Validée")
+        REFUSE = "REFUSE", _("Refusée")
+        DON_TROUVE = "DON_TROUVE", _("Don trouvé")
+        EN_LIVRAISON = "EN_LIVRAISON", _("Livraison en cours")
+        RECU = "RECU", _("Reçue")
+        ANNULEE = "ANNULEE", _("Annulée par le bénéficiaire")
 
     beneficiaire = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="demandes")
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="demandes")
@@ -291,9 +291,9 @@ class DemandeAide(models.Model):
 
 class Besoin(models.Model):
     class Statut(models.TextChoices):
-        ACTIF = "ACTIF", "Actif"
-        SATISFAIT = "SATISFAIT", "Satisfait"
-        ANNULE = "ANNULE", "Annulé"
+        ACTIF = "ACTIF", _("Actif")
+        SATISFAIT = "SATISFAIT", _("Satisfait")
+        ANNULE = "ANNULE", _("Annulé")
 
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="besoins",
@@ -322,10 +322,10 @@ class Besoin(models.Model):
 
 class Reservation(models.Model):
     class Statut(models.TextChoices):
-        EN_ATTENTE = "EN_ATTENTE", "En attente"
-        CONFIRMEE = "CONFIRMEE", "Confirmée"
-        REFUSEE = "REFUSEE", "Refusée"
-        ANNULEE = "ANNULEE", "Annulée"
+        EN_ATTENTE = "EN_ATTENTE", _("En attente")
+        CONFIRMEE = "CONFIRMEE", _("Confirmée")
+        REFUSEE = "REFUSEE", _("Refusée")
+        ANNULEE = "ANNULEE", _("Annulée")
 
     ACTIVES = (Statut.EN_ATTENTE, Statut.CONFIRMEE)
 
@@ -388,9 +388,9 @@ class Stock(models.Model):
 
 class MouvementStock(models.Model):
     class Type(models.TextChoices):
-        ENTREE = "ENTREE", "Entrée (réception)"
-        SORTIE = "SORTIE", "Sortie (distribution)"
-        AJUSTEMENT = "AJUSTEMENT", "Ajustement"
+        ENTREE = "ENTREE", _("Entrée (réception)")
+        SORTIE = "SORTIE", _("Sortie (distribution)")
+        AJUSTEMENT = "AJUSTEMENT", _("Ajustement")
 
     stock = models.ForeignKey(Stock, on_delete=models.CASCADE, related_name="mouvements")
     type = models.CharField(max_length=20, choices=Type.choices)
@@ -413,12 +413,12 @@ class MouvementStock(models.Model):
 
 class Mission(models.Model):
     class Statut(models.TextChoices):
-        CREE = "CREE", "Créée"
-        ACCEPTE = "ACCEPTE", "Acceptée"
-        EN_ROUTE = "EN_ROUTE", "En route"
-        RECUPERE = "RECUPERE", "Don récupéré"
-        EN_LIVRAISON = "EN_LIVRAISON", "En livraison"
-        LIVRE = "LIVRE", "Livré"
+        CREE = "CREE", _("Créée")
+        ACCEPTE = "ACCEPTE", _("Acceptée")
+        EN_ROUTE = "EN_ROUTE", _("En route")
+        RECUPERE = "RECUPERE", _("Don récupéré")
+        EN_LIVRAISON = "EN_LIVRAISON", _("En livraison")
+        LIVRE = "LIVRE", _("Livré")
 
     don = models.ForeignKey(Don, on_delete=models.CASCADE, related_name="missions")
     reservation = models.ForeignKey(Reservation, on_delete=models.SET_NULL, null=True, blank=True, related_name="missions")
@@ -453,10 +453,10 @@ class HistoriqueStatut(models.Model):
     """Trace chaque changement de statut (BF11)."""
 
     class Objet(models.TextChoices):
-        DON = "don", "Don"
-        DEMANDE = "demande", "Demande d'aide"
-        RESERVATION = "reservation", "Réservation"
-        MISSION = "mission", "Mission"
+        DON = "don", _("Don")
+        DEMANDE = "demande", _("Demande d'aide")
+        RESERVATION = "reservation", _("Réservation")
+        MISSION = "mission", _("Mission")
 
     objet_type = models.CharField(max_length=20, choices=Objet.choices)
     objet_id = models.PositiveBigIntegerField()
@@ -492,9 +492,9 @@ class Notification(models.Model):
 
 class Signalement(models.Model):
     class Statut(models.TextChoices):
-        OUVERT = "OUVERT", "Ouvert"
-        EN_COURS = "EN_COURS", "En cours de traitement"
-        TRAITE = "TRAITE", "Traité"
+        OUVERT = "OUVERT", _("Ouvert")
+        EN_COURS = "EN_COURS", _("En cours de traitement")
+        TRAITE = "TRAITE", _("Traité")
 
     auteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="signalements")
     don = models.ForeignKey(Don, on_delete=models.SET_NULL, null=True, blank=True, related_name="signalements")

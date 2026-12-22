@@ -2,8 +2,11 @@
 Custom template tags and filters for Rahma Connect.
 """
 
+import re
+
 from django import template
 from django.utils.html import format_html
+from django.utils.translation import gettext as _
 
 from .. import data as db
 
@@ -21,6 +24,41 @@ def badge(code, kind):
 def status_label(code, kind):
     """Return just the status label without HTML."""
     return db.STATUS_TABLES[kind].get(code, (code, "gray"))[0]
+
+
+@register.filter
+def traduit(texte):
+    """Traduit un texte de la base s'il est connu (ex. nom de catégorie), sinon le laisse tel quel."""
+    return _(str(texte)) if texte else texte
+
+
+# Commentaires d'historique écrits par les services : enregistrés en français, traduits ici.
+# Les autres (motif d'un refus...) sont écrits par les utilisateurs et restent inchangés.
+def _commentaire_fixe(texte):
+    return {
+        "Demande soumise": _("Demande soumise"),
+        "Demande modifiée": _("Demande modifiée"),
+        "Annulée par le bénéficiaire": _("Annulée par le bénéficiaire"),
+        "Publication du don": _("Publication du don"),
+        "Don modifié": _("Don modifié"),
+        "Réservation refusée par le donateur": _("Réservation refusée par le donateur"),
+    }.get(texte)
+
+
+@register.filter
+def commentaire(texte):
+    """Commentaire d'historique dans la langue active."""
+    if fixe := _commentaire_fixe(texte):
+        return fixe
+    if m := re.fullmatch(r"Réservation #(\d+)", texte):
+        return _("Réservation #%(numero)s") % {"numero": m[1]}
+    if m := re.fullmatch(r"Réservation #(\d+) acceptée", texte):
+        return _("Réservation #%(numero)s acceptée") % {"numero": m[1]}
+    if m := re.fullmatch(r"Mission #(\d+)", texte):
+        return _("Mission #%(numero)s") % {"numero": m[1]}
+    if m := re.fullmatch(r"Don (RAHMA-DON-[\d-]+) distribué", texte):
+        return _("Don %(ref)s distribué") % {"ref": m[1]}
+    return texte
 
 
 @register.inclusion_tag("core/partials/stepper.html")

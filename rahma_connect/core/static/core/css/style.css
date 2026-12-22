@@ -730,7 +730,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 /* E-mails, mots de passe et téléphones se lisent toujours de gauche à droite. */
 [dir="rtl"] input[type="email"], [dir="rtl"] input[type="password"], [dir="rtl"] input[name="telephone"] { direction: ltr; text-align: right; }
 /* Textes encore en français ou saisis en français : ponctuation au bon endroit. */
-[dir="rtl"] .flash, [dir="rtl"] .notif-text { unicode-bidi: plaintext; }
+[dir="rtl"] .flash, [dir="rtl"] .notif-text, [dir="rtl"] .saisi { unicode-bidi: plaintext; text-align: right; }
 /* Téléphone : menu, marque, notifications, langue et thème tiennent sur une ligne. */
 @media (max-width: 560px) {
   .topbar { gap: .4rem; padding: .7rem .8rem; }

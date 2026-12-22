@@ -1,7 +1,7 @@
-{% load ui %}
+{% load i18n ui %}
 <div class="list-item">
 
-  <span class="tag">{{ r.categorie.nom }}</span>
+  <span class="tag">{{ r.categorie.nom|traduit }}</span>
 
   <div class="grow">
     <strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong>
