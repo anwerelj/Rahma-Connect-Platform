@@ -5,6 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from . import data as db
 from .models import Utilisateur
 from .services import ROLES_INSCRIPTION
+from .services.geo import coordonnees_ville
 
 
 def category_field(label):
@@ -30,15 +31,51 @@ class StyledForm(forms.Form):
             field.widget.attrs.setdefault("class", "input")
 
 
+def lieu_widget(**attrs):
+    """Champ texte « ville / lieu » : app.js y ajoute le bouton « Utiliser ma position »."""
+    return forms.TextInput(attrs={"data-geo": "1", "list": "villes-tn", "autocomplete": "off", **attrs})
+
+
+class CoordonneesMixin(forms.Form):
+    """
+    Latitude / longitude cachées (BF9), remplies par le bouton « Utiliser ma position ».
+    Sans GPS, on les déduit du nom de ville saisi (cf. services.geo.VILLES_TN).
+    `champ_lieu` : nom du champ texte qui décrit le lieu.
+    """
+
+    champ_lieu = "localisation"
+
+    latitude = forms.DecimalField(required=False, max_digits=9, decimal_places=6,
+                                  min_value=-90, max_value=90, widget=forms.HiddenInput)
+    longitude = forms.DecimalField(required=False, max_digits=9, decimal_places=6,
+                                   min_value=-180, max_value=180, widget=forms.HiddenInput)
+
+    def clean(self):
+        data = super().clean()
+        lat, lon = data.get("latitude"), data.get("longitude")
+        if lat is None or lon is None:
+            lat, lon = coordonnees_ville(data.get(self.champ_lieu)) or (None, None)
+        data["latitude"], data["longitude"] = lat, lon
+        return data
+
+    def coordonnees(self):
+        """{latitude, longitude} si elles sont connues, sinon {} (pour ne pas effacer l'existant)."""
+        lat, lon = self.cleaned_data.get("latitude"), self.cleaned_data.get("longitude")
+        return {} if lat is None or lon is None else {"latitude": lat, "longitude": lon}
+
+
 class LoginForm(StyledForm):
     email = forms.EmailField(label="Adresse e-mail")
     mot_de_passe = forms.CharField(label="Mot de passe", widget=forms.PasswordInput)
 
 
-class RegisterForm(StyledForm):
+class RegisterForm(CoordonneesMixin, StyledForm):
+    champ_lieu = "ville"
+
     nom = forms.CharField(label="Nom complet ou de l'organisme", max_length=80)
     email = forms.EmailField(label="Adresse e-mail")
     telephone = forms.CharField(label="Téléphone", max_length=20)
+    ville = forms.CharField(label="Ville", max_length=80, widget=lieu_widget(placeholder="Ex. Tunis, Sfax, La Marsa"))
     role = forms.ChoiceField(
         label="Je m'inscris comme",
         choices=ROLES_INSCRIPTION,
@@ -74,12 +111,14 @@ class RegisterForm(StyledForm):
         return email
 
 
-class ProfilForm(StyledForm):
+class ProfilForm(CoordonneesMixin, StyledForm):
     """Formulaire de modification du profil — commun à tous les rôles."""
+    champ_lieu = "ville"
+
     nom = forms.CharField(label="Nom complet", max_length=80)
     email = forms.EmailField(label="Adresse e-mail")
     telephone = forms.CharField(label="Téléphone", max_length=20, required=False)
-    ville = forms.CharField(label="Ville", max_length=80, required=False)
+    ville = forms.CharField(label="Ville", max_length=80, required=False, widget=lieu_widget())
 
     # Champs mot de passe facultatifs : on ne change que si l'utilisateur remplit
     mot_de_passe_actuel = forms.CharField(
@@ -140,7 +179,7 @@ class ProfilForm(StyledForm):
         return data
 
 
-class DonationForm(StyledForm):
+class DonationForm(CoordonneesMixin, StyledForm):
     categorie = category_field("Catégorie")
     titre = forms.CharField(label="Titre du don", max_length=80)
     description = forms.CharField(label="Description", widget=forms.Textarea(attrs={"rows": 3}))
@@ -153,7 +192,7 @@ class DonationForm(StyledForm):
         ("Frais", "Frais (alimentaire)"),
         ("Emballé", "Emballé (alimentaire)"),
     ])
-    localisation = forms.CharField(label="Localisation (ville ou quartier)", max_length=80)
+    localisation = forms.CharField(label="Localisation (ville ou quartier)", max_length=80, widget=lieu_widget())
     date_limite = forms.DateField(
         label="Date limite d'utilisation (facultatif)",
         required=False,
@@ -182,14 +221,14 @@ class DonationForm(StyledForm):
         return value
 
 
-class HelpRequestForm(StyledForm):
+class HelpRequestForm(CoordonneesMixin, StyledForm):
     categorie = category_field("Type de ressource")
     titre = forms.CharField(label="Ressource souhaitée", max_length=80)
     description = forms.CharField(label="Détails", widget=forms.Textarea(attrs={"rows": 3}))
     quantite = forms.IntegerField(label="Quantité", min_value=1, initial=1)
     motif = forms.CharField(label="Motif de la demande", max_length=200)
     priorite = forms.ChoiceField(label="Urgence", choices=PRIORITY_CHOICES, initial="MOYENNE")
-    localisation = forms.CharField(label="Votre ville ou quartier", max_length=80)
+    localisation = forms.CharField(label="Votre ville ou quartier", max_length=80, widget=lieu_widget())
 
 
 

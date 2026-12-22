@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core import mail
 from django.core.cache import cache
@@ -95,7 +96,7 @@ class AccountTests(BaseTestCase):
         response = self.client.post(reverse("register"), {
             "nom": "Nouvelle personne",
             "email": "New@Example.com",
-            "telephone": "12345678",
+            "telephone": "12345678", "ville": "Tunis",
             "role": "beneficiaire",
             "mot_de_passe": PASSWORD,
             "confirmation": PASSWORD,
@@ -266,6 +267,99 @@ class FormTests(BaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual([d.titre for d in response.context["donations"]], ["Colis alimentaire"])
+
+
+# ---------------------------------------------------------------------------
+# BF9 — position sur les formulaires web (GPS ou nom de ville)
+# ---------------------------------------------------------------------------
+
+class GeolocationFormTests(BaseTestCase):
+    SFAX = (Decimal("34.7406"), Decimal("10.7603"))
+
+    def coords(self, obj):
+        obj.refresh_from_db()
+        return obj.latitude, obj.longitude
+
+    def donation_data(self, **extra):
+        data = {"categorie": self.category.pk, "titre": "Couvertures", "description": "Lot",
+                "quantite": 2, "etat": "Bon", "localisation": "Tunis"}
+        data.update(extra)
+        return data
+
+    def test_city_lookup(self):
+        from .services.geo import coordonnees_ville
+        self.assertEqual(coordonnees_ville("sfax"), self.SFAX)
+        self.assertEqual(coordonnees_ville("La Marsa, Tunis"), (Decimal("36.8782"), Decimal("10.3247")))
+        self.assertEqual(coordonnees_ville("GABES centre"), coordonnees_ville("Gabès"))
+        self.assertEqual(coordonnees_ville("El Kef"), coordonnees_ville("Le Kef"))
+        self.assertIsNone(coordonnees_ville("Tunisie"))  # mot entier seulement
+        self.assertIsNone(coordonnees_ville("Quelque part"))
+        self.assertIsNone(coordonnees_ville(""))
+        self.assertIsNone(coordonnees_ville(None))
+
+    def test_registration_uses_city_or_gps(self):
+        base = {"telephone": "1", "role": "donateur", "mot_de_passe": PASSWORD, "confirmation": PASSWORD}
+        self.client.post(reverse("register"), {**base, "nom": "A", "email": "a@example.com", "ville": "Sfax"})
+        user = Utilisateur.objects.get(email="a@example.com")
+        self.assertEqual((user.ville, user.latitude, user.longitude), ("Sfax",) + self.SFAX)
+
+        self.client.logout()
+        self.client.post(reverse("register"), {**base, "nom": "B", "email": "b@example.com", "ville": "Sfax",
+                                               "latitude": "36.5", "longitude": "10.25"})
+        user = Utilisateur.objects.get(email="b@example.com")
+        self.assertEqual((user.latitude, user.longitude), (Decimal("36.5"), Decimal("10.25")))
+
+    def test_registration_requires_city_and_rejects_bad_coordinates(self):
+        base = {"nom": "C", "email": "c@example.com", "telephone": "1", "role": "donateur",
+                "mot_de_passe": PASSWORD, "confirmation": PASSWORD}
+        self.assertEqual(self.client.post(reverse("register"), base).status_code, 200)
+        r = self.client.post(reverse("register"), {**base, "ville": "Sfax", "latitude": "999", "longitude": "10"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(email="c@example.com").exists())
+
+    def test_donation_coordinates_gps_then_city_then_donor(self):
+        Utilisateur.objects.filter(pk=self.donor.pk).update(latitude=36.8, longitude=10.17)
+        self.client.force_login(self.donor)
+        self.client.post(reverse("don_nouveau"), self.donation_data(latitude="35.1", longitude="9.5"))
+        self.client.post(reverse("don_nouveau"), self.donation_data(localisation="Sfax"))
+        self.client.post(reverse("don_nouveau"), self.donation_data(localisation="Mon quartier"))
+        gps, ville, repli = Don.objects.order_by("pk")
+        self.assertEqual(self.coords(gps), (Decimal("35.1"), Decimal("9.5")))
+        self.assertEqual(self.coords(ville), self.SFAX)
+        self.assertEqual(self.coords(repli), (Decimal("36.8"), Decimal("10.17")))
+
+    def test_editing_without_position_keeps_existing_coordinates(self):
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(latitude=35.5, longitude=11.0)
+        self.client.force_login(self.donor)
+        self.client.post(reverse("don_modifier", args=[don.pk]), self.donation_data(localisation="Chez moi"))
+        self.assertEqual(self.coords(don), (Decimal("35.5"), Decimal("11.0")))
+        self.client.post(reverse("don_modifier", args=[don.pk]), self.donation_data(localisation="Sfax"))
+        self.assertEqual(self.coords(don), self.SFAX)
+
+    def test_help_request_and_profile_get_coordinates(self):
+        self.client.force_login(self.beneficiary)
+        self.client.post(reverse("demande_nouvelle"), {
+            "categorie": self.category.pk, "titre": "Couches", "description": "Bébé", "quantite": 1,
+            "motif": "Naissance", "priorite": "MOYENNE", "localisation": "Sfax",
+        })
+        self.assertEqual(self.coords(DemandeAide.objects.get()), self.SFAX)
+
+        self.client.force_login(self.association)
+        self.client.post(reverse("profil"), {
+            "nom": "Asso", "email": self.association.email, "telephone": "", "ville": "Sfax",
+            "numero_enregistrement": "RNE-1", "description": "",
+        })
+        self.assertEqual(self.coords(self.association), self.SFAX)
+
+    def test_forms_show_position_button_hooks(self):
+        self.client.force_login(self.donor)
+        html = self.client.get(reverse("don_nouveau")).content.decode()
+        self.assertIn('data-geo="1"', html)
+        self.assertIn('id="villes-tn"', html)
+        self.assertIn('type="hidden" name="latitude"', html)
+        html = self.client.get(reverse("profil")).content.decode()
+        self.assertIn('type="hidden" name="longitude"', html)
 
 
 class WorkflowTests(BaseTestCase):
@@ -714,7 +808,7 @@ class RateLimitTests(BaseTestCase):
 class AssociationAccountTests(BaseTestCase):
     def register_association(self, **extra):
         data = {
-            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000",
+            "nom": "Asso Tunis", "email": "asso.tunis@example.com", "telephone": "71000000", "ville": "Tunis",
             "role": "association", "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
         }
         data.update(extra)
@@ -735,7 +829,7 @@ class AssociationAccountTests(BaseTestCase):
 
     def test_donor_registration_ignores_association_fields(self):
         response = self.client.post(reverse("register"), {
-            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "role": "donateur",
+            "nom": "Donor2", "email": "donor2@example.com", "telephone": "1", "ville": "Sfax", "role": "donateur",
             "mot_de_passe": "Strong-Pass-2026", "confirmation": "Strong-Pass-2026",
             "numero_enregistrement": "X",
         })

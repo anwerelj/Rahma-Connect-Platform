@@ -45,6 +45,7 @@ def don_nouveau(request):
                 localisation=data["localisation"],
                 date_limite=data["date_limite"],
                 photo=data.get("photo"),
+                **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
@@ -73,6 +74,7 @@ def don_modifier(request, pk):
                 quantite=data["quantite"], etat=data["etat"], localisation=data["localisation"],
                 date_limite=data["date_limite"],
                 photo=data.get("photo"), supprimer_photo=data.get("supprimer_photo", False),
+                **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)

@@ -33,7 +33,8 @@ def demande_nouvelle(request):
     """Formulaire pour soumettre une nouvelle demande d'aide."""
     form = HelpRequestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        services.soumettre_demande(request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE})
+        services.soumettre_demande(request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE},
+                                   **form.coordonnees())
         messages.success(request, "Votre demande a été envoyée. Une association va l'examiner.")
         return redirect("mes_demandes")
     return render(request, "core/beneficiaire/demande_form.html", {"form": form})
@@ -49,7 +50,8 @@ def demande_modifier(request, pk):
     form = HelpRequestForm(request.POST or None, initial={c: getattr(demande, c) for c in CHAMPS_FORMULAIRE})
     if request.method == "POST" and form.is_valid():
         try:
-            services.modifier_demande(demande.pk, request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE})
+            services.modifier_demande(demande.pk, request.user, **{c: form.cleaned_data[c] for c in CHAMPS_FORMULAIRE},
+                                      **form.coordonnees())
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:

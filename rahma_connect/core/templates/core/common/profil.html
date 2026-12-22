@@ -19,6 +19,7 @@
       <dt>E-mail</dt>   <dd>{{ current_user.email }}</dd>
       <dt>Téléphone</dt><dd>{{ current_user.telephone|default:"—" }}</dd>
       <dt>Ville</dt>    <dd>{{ current_user.ville|default:"—" }}</dd>
+      <dt>Position</dt> <dd>{% if current_user.latitude is not None %}Enregistrée (les distances sont calculées){% else %}Non renseignée : indiquez votre ville ou utilisez « Utiliser ma position »{% endif %}</dd>
       <dt>Rôle</dt>     <dd>{{ role_label }}</dd>
       {% if profil_asso %}
       <dt>N° d'enregistrement</dt><dd>{{ profil_asso.numero_enregistrement|default:"—" }}</dd>
@@ -32,6 +33,7 @@
     <h2>Modifier mes informations</h2>
     <form method="post" novalidate>
       {% csrf_token %}
+      {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
 
       {# Infos de base #}
       {% for field in form %}

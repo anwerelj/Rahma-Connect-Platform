@@ -82,9 +82,11 @@ def register_view(request):
                 nom=data["nom"],
                 email=data["email"],
                 telephone=data["telephone"],
+                ville=data["ville"],
                 role=data["role"],
                 password=data["mot_de_passe"],
                 profil=profil,
+                **form.coordonnees(),
             )
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
@@ -361,6 +363,7 @@ def profil(request):
             services.mettre_a_jour_profil(
                 actor, nom=data["nom"], email=data["email"],
                 telephone=data["telephone"], ville=data["ville"], profil=profil,
+                **form.coordonnees(),
             )
             if data.get("nouveau_mot_de_passe"):
                 services.changer_mot_de_passe(actor, data["mot_de_passe_actuel"], data["nouveau_mot_de_passe"])
