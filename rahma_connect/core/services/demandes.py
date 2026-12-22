@@ -21,6 +21,7 @@ from ..models import DemandeAide, Priorite, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller, association_verifiee
 from .errors import ActionRefusee, PermissionRefusee
 from .geo import distance_entre
+from .matching import evaluer_don
 from .tracking import changer_statut, enregistrer_historique, notifier
 
 R = Utilisateur.Role
@@ -75,13 +76,25 @@ def demandes_en_attente():
 
 
 def dons_compatibles(demande):
-    """Dons disponibles de la même catégorie, du plus proche au plus éloigné."""
+    """
+    Dons disponibles de la même catégorie, du meilleur score au moins bon (§8.2).
+
+    Chaque don reçoit `score` (sur 100), `criteres` (détail du score) et `distance_km`,
+    mesurée depuis l'association qui suit la demande ; tant qu'il n'y en a pas (ou si
+    elle n'a pas de position), depuis le lieu de la demande.
+    """
     from .donations import dons_disponibles  # import local : évite un import circulaire
 
     dons = list(dons_disponibles().filter(categorie=demande.categorie).select_related("categorie", "donateur"))
+    association = demande.association
+    if association is not None and association.latitude is not None and association.longitude is not None:
+        origine, repere = association, "l'association"
+    else:
+        origine, repere = demande, "la demande"
     for don in dons:
-        don.distance_km = distance_entre(demande, don)
-    dons.sort(key=lambda d: (d.distance_km is None, d.distance_km or 0, -d.pk))
+        don.distance_km = distance_entre(origine, don)
+        don.score, don.criteres = evaluer_don(demande, don, don.distance_km, repere)
+    dons.sort(key=lambda d: (-d.score, d.distance_km is None, d.distance_km or 0, -d.pk))
     return dons
 
 

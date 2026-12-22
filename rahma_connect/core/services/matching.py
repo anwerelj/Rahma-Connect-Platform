@@ -1,0 +1,126 @@
+"""
+Matching par score (cahier des charges §8.2) : note sur 100 d'un don pour une demande d'aide.
+
+C'est une formule pondérée, pas du Machine Learning. Chaque critère reçoit une note
+entre 0 et 1, multipliée par son poids. Les points affichés sont des entiers et le
+score est exactement leur somme : l'association peut vérifier chaque recommandation.
+Le score ne décide de rien : c'est toujours l'association qui réserve.
+
+L'urgence et l'ancienneté viennent de la demande : elles sont identiques pour tous les
+dons proposés à une même demande. L'ordre des dons dépend donc de la compatibilité,
+de la distance, de la quantité et de la date limite.
+"""
+
+from django.utils import timezone
+
+from ..models import Priorite
+from .geo import _normaliser
+
+# Poids sur 100, à ajuster ici pendant les tests.
+POIDS = {
+    "compatibilite": 35,
+    "urgence": 25,
+    "distance": 20,
+    "quantite": 10,
+    "historique": 10,
+}
+
+LABELS = {
+    "compatibilite": "Compatibilité",
+    "urgence": "Urgence",
+    "distance": "Distance",
+    "quantite": "Quantité",
+    "historique": "Ancienneté / date limite",
+}
+
+NOTE_URGENCE = {
+    Priorite.FAIBLE: 0.25,
+    Priorite.MOYENNE: 0.5,
+    Priorite.ELEVEE: 0.75,
+    Priorite.URGENTE: 1,
+}
+
+DISTANCE_MAX_KM = 100    # au-delà : 0 point
+ANCIENNETE_MAX_JOURS = 30  # demande en attente depuis 30 jours ou plus : note maximale
+DATE_LIMITE_JOURS = 30   # date limite dans moins de 30 jours : la note monte (anti-gaspillage, §8.4)
+
+# Mots trop généraux pour dire que deux articles se ressemblent.
+_MOTS_VIDES = set(
+    "les des une pour mes mon ma ses son nos notre votre vos leur leurs avec sans dans sur par "
+    "aux est sont qui que pas plus tres bon etat neuf lot don dons aide besoin besoins demande "
+    "urgent urgente recherche cherche famille personne personnes".split()
+)
+
+
+def _mots(texte):
+    """Mots utiles d'un texte : sans accents, sans pluriel, sans mots vides."""
+    mots = {m for m in _normaliser(texte).split() if len(m) >= 3 and m not in _MOTS_VIDES}
+    return {m[:-1] if len(m) > 3 and m[-1] in "sx" else m for m in mots}
+
+
+def _compatibilite(demande, don):
+    # Le nom de la catégorie est déjà commun à tous les dons proposés : il ne distingue rien.
+    recherches = _mots(demande.titre) - _mots(demande.categorie.nom)
+    communs = recherches & _mots(don.titre)
+    if communs:
+        return 1, f"Même catégorie, produit proche (« {', '.join(sorted(communs))} »)"
+    communs = recherches & _mots(don.description)
+    if communs:
+        return 0.8, f"Même catégorie, description proche (« {', '.join(sorted(communs))} »)"
+    return 0.6, "Même catégorie"
+
+
+def _urgence(demande):
+    return NOTE_URGENCE[demande.priorite], f"Demande de priorité {demande.get_priorite_display().lower()}"
+
+
+def _distance(km, repere):
+    if km is None:
+        return 0, "Distance inconnue"
+    texte = "moins de 1" if km < 1 else str(km).replace(".", ",")
+    return max(0, 1 - km / DISTANCE_MAX_KM), f"À {texte} km de {repere}"
+
+
+def _quantite(demande, don):
+    if don.quantite >= demande.quantite:
+        return 1, f"Quantité suffisante ({don.quantite} pour {demande.quantite} demandé(s))"
+    return don.quantite / demande.quantite, f"Quantité partielle ({don.quantite} sur {demande.quantite})"
+
+
+def _historique(demande, don):
+    """Le plus fort des deux : ancienneté de la demande ou date limite proche du don."""
+    aujourd_hui = timezone.localdate()
+    attente = max(0, (aujourd_hui - timezone.localdate(demande.date_creation)).days)
+    note = min(1, attente / ANCIENNETE_MAX_JOURS)
+    explication = f"Demande déposée il y a {attente} jour(s)" if attente else "Demande déposée aujourd'hui"
+    if don.date_limite:
+        restants = max(0, (don.date_limite - aujourd_hui).days)
+        note_limite = max(0, 1 - restants / DATE_LIMITE_JOURS)
+        if note_limite > note:
+            return note_limite, f"À utiliser avant le {don.date_limite:%d/%m/%Y} (éviter le gaspillage)"
+    return note, explication
+
+
+def evaluer_don(demande, don, distance_km, repere="l'association"):
+    """
+    (score, critères) d'un don de la même catégorie que la demande.
+
+    `repere` : le lieu depuis lequel la distance est mesurée, pour l'explication.
+    critères = [{cle, label, poids, points, pct, explication}], dans l'ordre des poids.
+    """
+    notes = {
+        "compatibilite": _compatibilite(demande, don),
+        "urgence": _urgence(demande),
+        "distance": _distance(distance_km, repere),
+        "quantite": _quantite(demande, don),
+        "historique": _historique(demande, don),
+    }
+    criteres = []
+    for cle, poids in POIDS.items():
+        note, explication = notes[cle]
+        points = round(poids * note)
+        criteres.append({
+            "cle": cle, "label": LABELS[cle], "poids": poids, "points": points,
+            "pct": round(points * 100 / poids), "explication": explication,
+        })
+    return sum(c["points"] for c in criteres), criteres

@@ -11,12 +11,12 @@
 {% if not peut_reserver %}
   <div class="flash flash-error">Cette demande n'attend plus de don (statut : {{ demande.get_statut_display }}), ou un don est déjà réservé pour elle.</div>
 {% else %}
-  <p class="muted">Dons disponibles de la catégorie « {{ demande.categorie.nom }} », du plus proche au plus éloigné de la demande.
+  <p class="muted">Dons disponibles de la catégorie « {{ demande.categorie.nom }} », du meilleur score au moins bon. Le score est une aide : c'est vous qui choisissez.
   Le donateur devra confirmer la réservation ; la demande passera alors à « Don trouvé ».</p>
   <div class="cards">
   {% for d in donations %}
     <div>
-      {% include "core/partials/donation_card.html" %}
+      {% include "core/partials/donation_card.html" with meilleur=forloop.first %}
       <form method="post" class="reserve-for">
         {% csrf_token %}
         <input type="hidden" name="don" value="{{ d.id }}">

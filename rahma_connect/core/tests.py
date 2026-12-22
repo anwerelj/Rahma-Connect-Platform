@@ -384,6 +384,116 @@ class GeolocationFormTests(BaseTestCase):
 
 
 # ---------------------------------------------------------------------------
+# IA — matching par score (§8.2)
+# ---------------------------------------------------------------------------
+
+class MatchingScoreTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.informatique = Categorie.objects.create(nom="Informatique")
+        self.place(self.association, "36.8065", "10.1815")  # Tunis
+        self.demande = DemandeAide.objects.create(
+            beneficiaire=self.beneficiary, association=self.association, categorie=self.informatique,
+            titre="Ordinateur pour mes études", description="Études", quantite=1, motif="Études",
+            priorite="ELEVEE", localisation="Sfax", latitude=Decimal("34.7406"), longitude=Decimal("10.7603"),
+            statut="VALIDE",
+        )
+
+    def place(self, obj, lat, lon):
+        obj.latitude, obj.longitude = Decimal(lat), Decimal(lon)
+        obj.save(update_fields=["latitude", "longitude"])
+
+    def don(self, titre, lat="36.8065", lon="10.1815", **extra):
+        champs = {"description": "Bon matériel", "quantite": 1, "etat": "Bon", "localisation": "Tunis",
+                  "categorie": self.informatique, "donateur": self.donor, **extra}
+        return Don.objects.create(
+            titre=titre, latitude=lat and Decimal(lat), longitude=lon and Decimal(lon), **champs)
+
+    def evaluer(self, don):
+        trouve = next(d for d in services.dons_compatibles(self.demande) if d.pk == don.pk)
+        return trouve, {c["cle"]: c for c in trouve.criteres}
+
+    def test_weights_match_the_spec(self):
+        from .services.matching import POIDS
+        self.assertEqual(POIDS, {"compatibilite": 35, "urgence": 25, "distance": 20, "quantite": 10, "historique": 10})
+
+    def test_exact_score_is_the_sum_of_its_criteria(self):
+        don, c = self.evaluer(self.don("Ordinateurs portables Dell"))
+        points = {cle: critere["points"] for cle, critere in c.items()}
+        self.assertEqual(points, {"compatibilite": 35, "urgence": 19, "distance": 20, "quantite": 10, "historique": 0})
+        self.assertEqual(don.score, 84)
+
+    def test_perfect_match_scores_100(self):
+        DemandeAide.objects.filter(pk=self.demande.pk).update(
+            priorite="URGENTE", date_creation=timezone.now() - timedelta(days=45))
+        self.demande.refresh_from_db()
+        self.assertEqual(self.evaluer(self.don("Ordinateur"))[0].score, 100)
+
+    def test_ranking_best_first(self):
+        tablette = self.don("Tablette")
+        loin = self.don("Ordinateur fixe", "36.4561", "10.7376")  # Nabeul
+        proche = self.don("Ordinateur portable")
+        autre = self.create_donation()  # autre catégorie : jamais proposée
+        ids = [d.pk for d in services.dons_compatibles(self.demande)]
+        self.assertEqual(ids, [proche.pk, loin.pk, tablette.pk])
+        self.assertNotIn(autre.pk, ids)
+
+    def test_distance_is_measured_from_the_association(self):
+        don, c = self.evaluer(self.don("Ordinateur"))
+        self.assertEqual(don.distance_km, 0)  # l'association est à Tunis, la demande à Sfax
+        self.assertIn("l'association", c["distance"]["explication"])
+
+    def test_distance_falls_back_to_the_request(self):
+        Utilisateur.objects.filter(pk=self.association.pk).update(latitude=None, longitude=None)
+        self.demande = DemandeAide.objects.get(pk=self.demande.pk)
+        don, c = self.evaluer(self.don("Ordinateur", "34.7406", "10.7603"))
+        self.assertEqual((don.distance_km, c["distance"]["points"]), (0, 20))
+        self.assertIn("la demande", c["distance"]["explication"])
+
+    def test_far_or_unknown_distance_gives_no_points(self):
+        _, loin = self.evaluer(self.don("Ordinateur", "33.8815", "10.0982"))  # Gabès
+        _, inconnue = self.evaluer(self.don("Ordinateur", None, None))
+        self.assertEqual(loin["distance"]["points"], 0)
+        self.assertEqual(inconnue["distance"]["points"], 0)
+        self.assertEqual(inconnue["distance"]["explication"], "Distance inconnue")
+
+    def test_partial_quantity(self):
+        self.demande.quantite = 4
+        _, c = self.evaluer(self.don("Ordinateur", quantite=2))
+        self.assertEqual(c["quantite"]["points"], 5)
+
+    def test_close_expiry_date_raises_the_score(self):
+        self.don("Ordinateur A", date_limite=timezone.localdate() + timedelta(days=90))
+        bientot = self.don("Ordinateur B", date_limite=timezone.localdate() + timedelta(days=3))
+        self.assertEqual(services.dons_compatibles(self.demande)[0].pk, bientot.pk)
+        self.assertIn("gaspillage", self.evaluer(bientot)[1]["historique"]["explication"])
+
+    def test_category_name_and_common_words_do_not_count_as_similar(self):
+        self.demande.titre = "Besoin de matériel informatique pour ma famille"
+        _, c = self.evaluer(self.don("Lot informatique pour famille", description="Divers"))
+        self.assertEqual(c["compatibilite"]["points"], 21)
+
+    def test_web_page_shows_score_and_reasons(self):
+        self.don("Ordinateur portable")
+        self.don("Tablette")
+        self.client.force_login(self.association)
+        page = self.client.get(reverse("asso_demande_dons", args=[self.demande.pk]))
+        self.assertContains(page, "<strong>84</strong> / 100", html=False)
+        self.assertContains(page, "Pourquoi ce score ?", count=2)
+        self.assertContains(page, "Meilleur score", count=1)
+        # La liste générale des dons n'a pas de demande de référence : pas de score.
+        self.assertNotContains(self.client.get(reverse("dons_liste")), "Pourquoi ce score ?")
+
+    def test_api_returns_score_and_criteria(self):
+        don = self.don("Ordinateur portable")
+        api = APIClient()
+        api.force_authenticate(self.association)
+        r = api.get(reverse("api:demande_dons_compatibles", args=[self.demande.pk]))
+        self.assertEqual((r.data[0]["id"], r.data[0]["score"]), (don.pk, 84))
+        self.assertEqual(sum(c["points"] for c in r.data[0]["criteres"]), 84)
+
+
+# ---------------------------------------------------------------------------
 # BF10 — tableaux de bord, BF13 — impact social
 # ---------------------------------------------------------------------------
 
