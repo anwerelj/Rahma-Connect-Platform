@@ -44,18 +44,22 @@ DISTANCE_MAX_KM = 100    # au-delà : 0 point
 ANCIENNETE_MAX_JOURS = 30  # demande en attente depuis 30 jours ou plus : note maximale
 DATE_LIMITE_JOURS = 30   # date limite dans moins de 30 jours : la note monte (anti-gaspillage, §8.4)
 
+
+def _singulier(mot):
+    return mot[:-1] if len(mot) > 3 and mot[-1] in "sx" else mot
+
+
 # Mots trop généraux pour dire que deux articles se ressemblent.
-_MOTS_VIDES = set(
+_MOTS_VIDES = {_singulier(mot) for mot in (
     "les des une pour mes mon ma ses son nos notre votre vos leur leurs avec sans dans sur par "
     "aux est sont qui que pas plus tres bon etat neuf lot don dons aide besoin besoins demande "
-    "urgent urgente recherche cherche famille personne personnes".split()
-)
+    "urgent urgente recherche cherche famille personne".split()
+)}
 
 
 def _mots(texte):
     """Mots utiles d'un texte : sans accents, sans pluriel, sans mots vides."""
-    mots = {m for m in _normaliser(texte).split() if len(m) >= 3 and m not in _MOTS_VIDES}
-    return {m[:-1] if len(m) > 3 and m[-1] in "sx" else m for m in mots}
+    return {_singulier(m) for m in _normaliser(texte).split() if len(m) >= 3} - _MOTS_VIDES
 
 
 def _compatibilite(demande, don):

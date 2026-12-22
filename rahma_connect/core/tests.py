@@ -472,6 +472,9 @@ class MatchingScoreTests(BaseTestCase):
         self.demande.titre = "Besoin de matériel informatique pour ma famille"
         _, c = self.evaluer(self.don("Lot informatique pour famille", description="Divers"))
         self.assertEqual(c["compatibilite"]["points"], 21)
+        self.demande.titre = "Aides urgentes pour familles"  # au pluriel aussi
+        _, c = self.evaluer(self.don("Sacs pour familles", description="Divers"))
+        self.assertEqual(c["compatibilite"]["points"], 21)
 
     def test_web_page_shows_score_and_reasons(self):
         self.don("Ordinateur portable")
