@@ -697,3 +697,9 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .match-val strong { font-size: 1.35rem; }
 .match-list { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .5rem; font-size: .88rem; }
 .match-line { display: flex; justify-content: space-between; gap: .6rem; }
+
+/* Prévision des besoins (§8.3) : libellés sur deux lignes, barres alignées */
+.previsions .col-lbl { min-height: 3em; }
+.previsions .cols { gap: .5rem; }
+.previsions .table-wrap { margin: .8rem 0; }
+@media (max-width: 480px) { .previsions .col-lbl { min-height: 4.5em; } }

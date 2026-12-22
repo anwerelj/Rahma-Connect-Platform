@@ -4,6 +4,7 @@
 <div class="page-head"><div><h1>Administration</h1><p class="muted">Vue globale de l'activité de la plateforme.</p></div></div>
 {% include "core/partials/stat_cards.html" %}
 {% include "core/partials/charts.html" %}
+{% include "core/partials/previsions.html" with p=previsions %}
 <div class="card">
   <div class="row-between"><h2>Impact social</h2><a href="{% url 'impact' %}">Détails →</a></div>
   <div class="stats">

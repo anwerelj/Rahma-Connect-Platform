@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -494,6 +494,104 @@ class MatchingScoreTests(BaseTestCase):
         r = api.get(reverse("api:demande_dons_compatibles", args=[self.demande.pk]))
         self.assertEqual((r.data[0]["id"], r.data[0]["score"]), (don.pk, 84))
         self.assertEqual(sum(c["points"] for c in r.data[0]["criteres"]), 84)
+
+
+# ---------------------------------------------------------------------------
+# IA — prévision des besoins (§8.3)
+# ---------------------------------------------------------------------------
+
+@override_settings(PREVISIONS_DEMO=False)
+class ForecastTests(BaseTestCase):
+    def demandes(self, il_y_a, nombre, categorie=None, quantite=2, statut="EN_ATTENTE"):
+        """`nombre` demandes datées du 15 du mois, `il_y_a` mois avant le mois en cours."""
+        jour = timezone.localtime()
+        total = jour.year * 12 + jour.month - 1 - il_y_a
+        date = jour.replace(year=total // 12, month=total % 12 + 1, day=15, hour=12)
+        for _ in range(nombre):
+            demande = self.create_request(statut)
+            DemandeAide.objects.filter(pk=demande.pk).update(
+                date_creation=date, quantite=quantite, categorie=categorie or self.category)
+
+    def historique(self, valeurs, **extra):
+        """Une demande il y a 8 mois (début de la plateforme), puis `valeurs` jusqu'au mois dernier."""
+        self.demandes(8, 1)
+        for i, n in enumerate(valeurs):
+            self.demandes(len(valeurs) - i, n, **extra)
+
+    def test_follows_a_straight_trend(self):
+        self.historique([2, 3, 4, 5, 6, 7])
+        p = services.prevoir_besoins()
+        self.assertTrue(p["disponible"])
+        self.assertFalse(p["demo"])
+        alimentation, = p["categories"]
+        # Dernier mois complet : 7 ; mois en cours : 8 ; mois prochain : 9.
+        self.assertEqual((alimentation["prevu"], alimentation["unites_prevues"]), (9, 18))
+        self.assertEqual(alimentation["tendance"], "hausse")
+        self.assertEqual(p["erreur_moyenne"], 0)
+
+    def test_current_month_is_shown_but_not_used(self):
+        self.historique([4, 4, 4, 4, 4, 4])
+        self.demandes(0, 1)
+        p = services.prevoir_besoins()
+        self.assertEqual((p["categories"][0]["prevu"], p["categories"][0]["tendance"]), (4, "stable"))
+        self.assertEqual([i["value"] for i in p["graphique"]["items"]], [4, 4, 4, 4, 4, 4, 1, 4])
+        self.assertEqual([bool(i.get("prevision")) for i in p["graphique"]["items"]], [False] * 7 + [True])
+
+    def test_never_negative(self):
+        self.historique([6, 5, 4, 3, 1, 0])
+        c = services.prevoir_besoins()["categories"][0]
+        self.assertEqual((c["prevu"], c["unites_prevues"], c["tendance"]), (0, 0, "baisse"))
+
+    def test_error_compares_with_real_months(self):
+        # [1,2,3] annonce 5 (réel : 9) ; [1,2,3,4] annonce 6 (réel : 6) : écart moyen 2.
+        self.historique([1, 2, 3, 4, 9, 6])
+        self.assertEqual(services.prevoir_besoins()["erreur_moyenne"], 2)
+
+    def test_categories_are_separate_and_cancelled_requests_ignored(self):
+        autre = Categorie.objects.create(nom="Vêtements")
+        self.historique([3, 3, 3])
+        self.demandes(1, 5, statut="ANNULEE")
+        for i in (1, 2, 3):
+            self.demandes(i, 1, categorie=autre)
+        prevu = {c["nom"]: c["prevu"] for c in services.prevoir_besoins()["categories"]}
+        self.assertEqual(prevu["Vêtements"], 2)  # 0,0,0,1,1,1 : la tendance monte
+        self.assertEqual(list(prevu), ["Alimentation", "Vêtements"])
+
+    def test_first_partial_month_is_ignored(self):
+        for i, n in ((4, 1), (3, 5), (2, 5), (1, 5)):
+            self.demandes(i, n)
+        p = services.prevoir_besoins()
+        self.assertEqual((p["nb_mois"], p["categories"][0]["prevu"]), (3, 5))
+
+    def test_not_enough_history(self):
+        self.assertFalse(services.prevoir_besoins()["disponible"])
+        for i in (3, 2, 1):  # le premier mois ne compte pas : 2 mois complets seulement
+            self.demandes(i, 2)
+        self.assertFalse(services.prevoir_besoins()["disponible"])
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("dashboard")), "Pas encore assez de demandes récentes")
+
+    def test_demo_data_is_labelled_and_gives_way_to_real_data(self):
+        with override_settings(PREVISIONS_DEMO=True):
+            p = services.prevoir_besoins()
+            self.assertTrue(p["demo"] and p["disponible"])
+            self.assertEqual(len(p["categories"]), 5)
+            self.client.force_login(self.association)
+            self.assertContains(self.client.get(reverse("dashboard")), "Données de démonstration")
+            self.historique([2, 2, 2])
+            self.assertFalse(services.prevoir_besoins()["demo"])
+
+    def test_only_associations_and_admins_get_it(self):
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        api = APIClient()
+        for user, attendu in ((self.association, True), (admin, True), (self.donor, False),
+                              (self.beneficiary, False), (self.logistician, False)):
+            api.force_authenticate(user)
+            r = api.get(reverse("api:tableau_de_bord"))
+            self.assertEqual("previsions" in r.json(), attendu)
+            self.client.force_login(user)
+            page = self.client.get(reverse("dashboard"))
+            self.assertEqual("Prévision des besoins" in page.content.decode(), attendu)
 
 
 # ---------------------------------------------------------------------------

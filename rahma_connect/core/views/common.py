@@ -272,7 +272,8 @@ def dashboard(request):
     user = request.user
     role = user.role
     tableau = services.tableau_de_bord(user)
-    ctx = {"stats": tableau["indicateurs"], "charts": tableau["graphiques"], "impact": tableau.get("impact")}
+    ctx = {"stats": tableau["indicateurs"], "charts": tableau["graphiques"], "impact": tableau.get("impact"),
+           "previsions": tableau.get("previsions")}
 
     if role == "donateur":
         ctx["recent"] = Don.objects.filter(donateur=user).select_related("categorie")[:5]
