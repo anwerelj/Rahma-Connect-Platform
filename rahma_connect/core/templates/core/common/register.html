@@ -1,10 +1,11 @@
 {% extends "core/common/base.html" %}
-{% block title %}Inscription{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Inscription" %}{% endblock %}
 {% block content %}
 <div class="auth-wrap">
   <div class="card auth-card wide">
-    <h1>Créer un compte</h1>
-    <p class="muted">Choisissez votre rôle : donateur, association, bénéficiaire ou partenaire logistique.</p>
+    <h1>{% translate "Créer un compte" %}</h1>
+    <p class="muted">{% translate "Choisissez votre rôle : donateur, association, bénéficiaire ou partenaire logistique." %}</p>
     <form method="post" novalidate>
       {% csrf_token %}
       <div class="grid-2">
@@ -13,9 +14,9 @@
       {% if form.non_field_errors %}
         <div class="flash flash-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
       {% endif %}
-      <button class="btn btn-primary btn-block" type="submit">S'inscrire</button>
+      <button class="btn btn-primary btn-block" type="submit">{% translate "S'inscrire" %}</button>
     </form>
-    <p class="muted center">Déjà inscrit ? <a href="{% url 'login' %}">Connexion</a></p>
+    <p class="muted center">{% translate "Déjà inscrit ?" %} <a href="{% url 'login' %}">{% translate "Connexion" %}</a></p>
   </div>
 </div>
 <script>

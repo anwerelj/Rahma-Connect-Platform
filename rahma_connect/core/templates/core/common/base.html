@@ -1,10 +1,10 @@
-{% load static ui %}<!DOCTYPE html>
-<html lang="fr">
+{% load static i18n ui %}{% get_current_language as LANGUE %}{% get_current_language_bidi as RTL %}<!DOCTYPE html>
+<html lang="{{ LANGUE }}" dir="{% if RTL %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Rahma Connect{% endblock %} · Rahma Connect</title>
-  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.14">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.16">
   <!--
     Ce script s'exécute avant le premier rendu de la page.
     Il applique le thème sauvegardé (ou la préférence système) pour éviter
@@ -38,71 +38,73 @@
         </a>
       {% endfor %}
       {% if menu_extra %}
-        <p class="nav-title">Administration</p>
+        <p class="nav-title">{% translate "Administration" %}</p>
         {% for item in menu_extra %}
           <a href="{% url item.url %}" class="{% if item.active %}active{% endif %}">{{ item.label }}</a>
         {% endfor %}
       {% endif %}
     </nav>
-    <a class="logout" href="{% url 'logout' %}">Déconnexion</a>
+    <a class="logout" href="{% url 'logout' %}">{% translate "Déconnexion" %}</a>
   </aside>
   {% endif %}
 
   <div class="main">
     {% if role %}
     <header class="topbar">
-      <button class="menu-btn" id="menu-btn" aria-label="Menu">Menu</button>
+      <button class="menu-btn" id="menu-btn" aria-label="{% translate "Menu" %}">{% translate "Menu" %}</button>
       <!-- "Rahma Connect" cliquable → ramène toujours au dashboard -->
       <a class="topbar-brand" href="{% url 'dashboard' %}">Rahma Connect</a>
       <!-- Menu notifications avec dropdown interactif -->
       <div class="notif-wrapper" style="margin-inline-start:auto">
         <form id="notif-csrf" hidden>{% csrf_token %}</form>
-        <button type="button" class="notif-btn" id="notif-btn" aria-label="Notifications" aria-expanded="false">
+        <button type="button" class="notif-btn" id="notif-btn" aria-label="{% translate "Notifications" %}" aria-expanded="false">
           🔔
           <span class="notif-badge{% if notifications_unread == 0 %} hidden{% endif %}"
                 id="notif-badge" data-latest-id="{{ notifications_latest_id }}">{{ notifications_unread }}</span>
         </button>
         <div class="notif-dropdown" id="notif-dropdown">
           <div class="notif-header">
-            <strong>Notifications</strong>
-            <button type="button" class="notif-clear-btn" id="notif-clear">Tout marquer comme lu</button>
+            <strong>{% translate "Notifications" %}</strong>
+            <button type="button" class="notif-clear-btn" id="notif-clear">{% translate "Tout marquer comme lu" %}</button>
           </div>
           <div class="notif-list" id="notif-list">
             {% for notif in notifications %}
                 <a class="notif-item{% if not notif.lue %} unread{% endif %}"
                    href="{% url 'notification_open' notif.pk %}"
                    target="_blank" rel="noopener noreferrer"
-                   aria-label="Ouvrir la notification : {{ notif.titre }}">
+                   aria-label="{% translate "Ouvrir la notification :" %} {{ notif.titre }}">
                   {% if not notif.lue %}<span class="notif-dot"></span>{% endif %}
                   <div>
                     <p class="notif-text"><strong>{{ notif.titre }}</strong>{% if notif.message %}<br>{{ notif.message }}{% endif %}</p>
-                    <small class="notif-time">{{ notif.date|date:"d/m/Y H:i" }} · {{ notif.date|timesince }} auparavant</small>
+                    <small class="notif-time">{{ notif.date|date:"d/m/Y H:i" }} · {% blocktranslate with duree=notif.date|timesince %}{{ duree }} auparavant{% endblocktranslate %}</small>
                   </div>
                 </a>
             {% empty %}
-              <p class="notif-empty">Aucune notification</p>
+              <p class="notif-empty">{% translate "Aucune notification" %}</p>
             {% endfor %}
           </div>
           <div class="notif-footer">
-            <a href="{% url 'notifications_list' %}">Voir toutes les notifications</a>
+            <a href="{% url 'notifications_list' %}">{% translate "Voir toutes les notifications" %}</a>
           </div>
         </div>
       </div>
-      <button class="theme-btn" id="theme-btn" aria-label="Passer en mode sombre">🌙</button>
+      {% include "core/partials/langue.html" %}
+      <button class="theme-btn" id="theme-btn" aria-label="{% translate "Passer en mode sombre" %}">🌙</button>
     </header>
     {% else %}
     <header class="pubbar">
-      <a class="brand" href="{% url 'home' %}" aria-label="Rahma Connect, accueil">
+      <a class="brand" href="{% url 'home' %}" aria-label="{% translate "Rahma Connect, accueil" %}">
         <span class="brand-mark" aria-hidden="true">R</span>
         <span>Rahma <span class="brand-light">Connect</span></span>
       </a>
-      <nav aria-label="Navigation principale">
-        <a href="{% url 'home' %}">Accueil</a>
-        <a href="{% url 'home' %}#about">À propos</a>
-        <a href="{% url 'home' %}#contact">Contact</a>
-        <a href="{% url 'login' %}">Connexion</a>
-        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Nous rejoindre</a>
-        <button class="theme-btn" id="theme-btn" aria-label="Passer en mode sombre">🌙</button>
+      <nav aria-label="{% translate "Navigation principale" %}">
+        <a href="{% url 'home' %}">{% translate "Accueil" %}</a>
+        <a href="{% url 'home' %}#about">{% translate "À propos" %}</a>
+        <a href="{% url 'home' %}#contact">{% translate "Contact" %}</a>
+        <a href="{% url 'login' %}">{% translate "Connexion" %}</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'register' %}">{% translate "Nous rejoindre" %}</a>
+        {% include "core/partials/langue.html" %}
+        <button class="theme-btn" id="theme-btn" aria-label="{% translate "Passer en mode sombre" %}">🌙</button>
       </nav>
     </header>
     {% endif %}
@@ -120,6 +122,7 @@
   </div>
 </div>
 {% villes_tn as villes %}<datalist id="villes-tn">{% for v in villes %}<option value="{{ v }}">{% endfor %}</datalist>
-<script src="{% static 'core/js/app.js' %}?v=1.8"></script>
+{% if textes_js %}{{ textes_js|json_script:"textes-js" }}{% endif %}
+<script src="{% static 'core/js/app.js' %}?v=1.9"></script>
 </body>
 </html>

@@ -1,0 +1,378 @@
+# Traduction arabe de Rahma Connect (BF12).
+# Après modification : python manage.py traductions
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+# --- Navigation et mise en page ---
+
+msgid "Tableau de bord"
+msgstr "لوحة التحكم"
+
+msgid "Mes dons"
+msgstr "تبرعاتي"
+
+msgid "Publier un don"
+msgstr "نشر تبرع"
+
+msgid "Réservations"
+msgstr "الحجوزات"
+
+msgid "Impact"
+msgstr "الأثر الاجتماعي"
+
+msgid "Mon profil"
+msgstr "ملفي الشخصي"
+
+msgid "Nouvelle demande"
+msgstr "طلب جديد"
+
+msgid "Mes demandes"
+msgstr "طلباتي"
+
+msgid "Demandes à valider"
+msgstr "طلبات في انتظار الموافقة"
+
+msgid "Besoins"
+msgstr "الاحتياجات"
+
+msgid "Dons disponibles"
+msgstr "التبرعات المتاحة"
+
+msgid "Stock"
+msgstr "المخزون"
+
+msgid "Collecte et distribution"
+msgstr "الجمع والتوزيع"
+
+msgid "Missions"
+msgstr "مهام التوصيل"
+
+msgid "Utilisateurs"
+msgstr "المستخدمون"
+
+msgid "Catégories"
+msgstr "الفئات"
+
+msgid "Signalements"
+msgstr "البلاغات"
+
+msgid "Administration"
+msgstr "الإدارة"
+
+msgid "Déconnexion"
+msgstr "تسجيل الخروج"
+
+msgid "Menu"
+msgstr "القائمة"
+
+msgid "Accueil"
+msgstr "الرئيسية"
+
+msgid "À propos"
+msgstr "من نحن"
+
+msgid "Contact"
+msgstr "اتصل بنا"
+
+msgid "Connexion"
+msgstr "تسجيل الدخول"
+
+msgid "Nous rejoindre"
+msgstr "انضم إلينا"
+
+msgid "Rahma Connect, accueil"
+msgstr "Rahma Connect، الصفحة الرئيسية"
+
+msgid "Navigation principale"
+msgstr "التنقل الرئيسي"
+
+msgid "Passer en mode sombre"
+msgstr "التبديل إلى الوضع الداكن"
+
+msgid "Passer en mode clair"
+msgstr "التبديل إلى الوضع الفاتح"
+
+# --- Notifications ---
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Tout marquer comme lu"
+msgstr "تحديد الكل كمقروء"
+
+msgid "Aucune notification"
+msgstr "لا توجد إشعارات"
+
+msgid "Voir toutes les notifications"
+msgstr "عرض كل الإشعارات"
+
+msgid "Ouvrir la notification :"
+msgstr "فتح الإشعار:"
+
+msgid "%(duree)s auparavant"
+msgstr "منذ %(duree)s"
+
+# --- Rôles ---
+
+msgid "Donateur"
+msgstr "متبرع"
+
+msgid "Association"
+msgstr "جمعية"
+
+msgid "Bénéficiaire"
+msgstr "مستفيد"
+
+msgid "Partenaire logistique"
+msgstr "شريك لوجستي"
+
+msgid "Administrateur"
+msgstr "مدير المنصة"
+
+msgid "Donateurs"
+msgstr "المتبرعون"
+
+msgid "Associations"
+msgstr "الجمعيات"
+
+msgid "Bénéficiaires"
+msgstr "المستفيدون"
+
+msgid "Partenaires logistiques"
+msgstr "الشركاء اللوجستيون"
+
+# --- Page d'accueil ---
+
+msgid "La solidarité, simplement"
+msgstr "التضامن، بكل بساطة"
+
+msgid "Chaque geste compte."
+msgstr "كل مبادرة لها قيمتها."
+
+msgid "Chaque don trouve sa place."
+msgstr "وكل تبرع يصل إلى من يحتاجه."
+
+msgid "Rahma Connect rapproche les donateurs, les associations et les personnes qui en ont besoin. Une plateforme simple pour transformer la générosité en aide concrète."
+msgstr "تقرّب Rahma Connect بين المتبرعين والجمعيات والأشخاص المحتاجين. منصة بسيطة تحوّل الكرم إلى مساعدة ملموسة."
+
+msgid "Rejoindre la communauté"
+msgstr "انضم إلى مجتمعنا"
+
+msgid "Découvrir notre mission"
+msgstr "اكتشف مهمتنا"
+
+msgid "Une démarche locale, humaine et transparente"
+msgstr "مبادرة محلية وإنسانية وشفافة"
+
+msgid "Un don passe du donateur à l'association, puis au bénéficiaire"
+msgstr "ينتقل التبرع من المتبرع إلى الجمعية، ثم إلى المستفيد"
+
+msgid "La chaîne de solidarité"
+msgstr "سلسلة التضامن"
+
+msgid "Un geste"
+msgstr "مبادرة"
+
+msgid "qui rapproche"
+msgstr "تقرّب بيننا"
+
+msgid "La solidarité en mouvement"
+msgstr "التضامن في حركة"
+
+msgid "Je partage"
+msgstr "أشارك"
+
+msgid "Elle accompagne"
+msgstr "ترافق وتنظّم"
+
+msgid "Il reçoit une aide"
+msgstr "يتلقى المساعدة"
+
+msgid "Les acteurs de Rahma Connect"
+msgstr "الأطراف الفاعلة في Rahma Connect"
+
+msgid "Une même plateforme pour faire le lien entre"
+msgstr "منصة واحدة تربط بين"
+
+msgid "À PROPOS"
+msgstr "من نحن"
+
+msgid "La solidarité mérite un lien simple et fiable."
+msgstr "التضامن يستحق رابطًا بسيطًا وموثوقًا."
+
+msgid "Les besoins sont là. Les dons aussi. Rahma Connect facilite leur rencontre et accompagne chaque étape, du partage à la distribution."
+msgstr "الاحتياجات موجودة، والتبرعات أيضًا. تسهّل Rahma Connect التقاءها وترافق كل مرحلة، من المشاركة إلى التوزيع."
+
+msgid "Donner facilement"
+msgstr "تبرّع بسهولة"
+
+msgid "Publiez un don et rendez-le visible auprès des associations qui peuvent en avoir besoin."
+msgstr "انشر تبرعًا واجعله ظاهرًا للجمعيات التي قد تحتاج إليه."
+
+msgid "Agir au bon endroit"
+msgstr "المساعدة في المكان المناسب"
+
+msgid "Les associations repèrent les dons et les besoins pour organiser une aide adaptée."
+msgstr "تتعرف الجمعيات على التبرعات والاحتياجات لتنظيم مساعدة ملائمة."
+
+msgid "Suivre chaque étape"
+msgstr "متابعة كل مرحلة"
+
+msgid "Les demandes, réservations et livraisons sont suivies sur une même plateforme."
+msgstr "تتم متابعة الطلبات والحجوزات وعمليات التوصيل على منصة واحدة."
+
+msgid "CONTACT"
+msgstr "اتصل بنا"
+
+msgid "Envie de faire partie du mouvement&nbsp;?"
+msgstr "هل ترغب في أن تكون جزءًا من هذه المبادرة؟"
+
+msgid "Créez votre compte pour proposer un don, exprimer un besoin ou agir avec votre association."
+msgstr "أنشئ حسابك لتقديم تبرع أو التعبير عن احتياج أو العمل مع جمعيتك."
+
+msgid "Créer un compte"
+msgstr "إنشاء حساب"
+
+msgid "J'ai déjà un compte"
+msgstr "لدي حساب بالفعل"
+
+# --- Connexion et inscription ---
+
+msgid "Se connecter"
+msgstr "تسجيل الدخول"
+
+msgid "Mot de passe oublié ?"
+msgstr "هل نسيت كلمة المرور؟"
+
+msgid "Mot de passe oublié"
+msgstr "نسيت كلمة المرور"
+
+msgid "Pas encore de compte ?"
+msgstr "ليس لديك حساب بعد؟"
+
+msgid "Inscription"
+msgstr "إنشاء حساب"
+
+msgid "Choisissez votre rôle : donateur, association, bénéficiaire ou partenaire logistique."
+msgstr "اختر دورك: متبرع أو جمعية أو مستفيد أو شريك لوجستي."
+
+msgid "S'inscrire"
+msgstr "إنشاء الحساب"
+
+msgid "Déjà inscrit ?"
+msgstr "لديك حساب بالفعل؟"
+
+msgid "Adresse e-mail"
+msgstr "البريد الإلكتروني"
+
+msgid "Votre adresse e-mail"
+msgstr "بريدك الإلكتروني"
+
+msgid "Mot de passe"
+msgstr "كلمة المرور"
+
+msgid "Nom complet ou de l'organisme"
+msgstr "الاسم الكامل أو اسم المؤسسة"
+
+msgid "Téléphone"
+msgstr "الهاتف"
+
+msgid "Ville"
+msgstr "المدينة"
+
+msgid "Ex. Tunis, Sfax, La Marsa"
+msgstr "مثال: Tunis أو Sfax أو La Marsa"
+
+msgid "Je m'inscris comme"
+msgstr "أسجّل بصفتي"
+
+msgid "Numéro d'enregistrement (RNE / JORT)"
+msgstr "رقم التسجيل (RNE / JORT)"
+
+msgid "Présentation de l'association"
+msgstr "تقديم الجمعية"
+
+msgid "Confirmer le mot de passe"
+msgstr "تأكيد كلمة المرور"
+
+msgid "Le numéro d'enregistrement est obligatoire pour une association."
+msgstr "رقم التسجيل إلزامي بالنسبة إلى الجمعيات."
+
+msgid "Les deux mots de passe ne sont pas identiques."
+msgstr "كلمتا المرور غير متطابقتين."
+
+msgid "Les deux mots de passe ne correspondent pas."
+msgstr "كلمتا المرور غير متطابقتين."
+
+msgid "Cette adresse e-mail est déjà utilisée."
+msgstr "هذا البريد الإلكتروني مستخدم بالفعل."
+
+msgid "Adresse e-mail ou mot de passe incorrect."
+msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+
+msgid "Bienvenue %(nom)s !"
+msgstr "مرحبًا %(nom)s!"
+
+msgid "Trop de tentatives. Veuillez réessayer dans quelques minutes."
+msgstr "محاولات كثيرة جدًا. يرجى المحاولة مجددًا بعد بضع دقائق."
+
+msgid "Connectez-vous pour accéder à cette page."
+msgstr "سجّل الدخول للوصول إلى هذه الصفحة."
+
+msgid "Votre rôle n'a pas accès à cette page."
+msgstr "دورك لا يسمح لك بالوصول إلى هذه الصفحة."
+
+# --- Réinitialisation du mot de passe ---
+
+msgid "Saisissez l'adresse e-mail de votre compte. Un lien de réinitialisation vous sera envoyé par e-mail."
+msgstr "أدخل البريد الإلكتروني الخاص بحسابك، وسنرسل إليك رابطًا لإعادة تعيين كلمة المرور."
+
+msgid "Envoyer le lien de réinitialisation"
+msgstr "إرسال رابط إعادة التعيين"
+
+msgid "Retour à la connexion"
+msgstr "العودة إلى تسجيل الدخول"
+
+msgid "Nouveau mot de passe"
+msgstr "كلمة المرور الجديدة"
+
+msgid "Confirmer le nouveau mot de passe"
+msgstr "تأكيد كلمة المرور الجديدة"
+
+msgid "Définissez votre nouveau mot de passe (au moins 8 caractères)."
+msgstr "اختر كلمة مرور جديدة (8 أحرف على الأقل)."
+
+msgid "Valider le nouveau mot de passe"
+msgstr "حفظ كلمة المرور الجديدة"
+
+msgid "Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé."
+msgstr "إذا كان هناك حساب نشط مرتبط بهذا البريد الإلكتروني، فقد أُرسلت إليه رسالة لإعادة تعيين كلمة المرور."
+
+msgid "Ce lien de réinitialisation est invalide ou a expiré."
+msgstr "رابط إعادة التعيين غير صالح أو انتهت صلاحيته."
+
+msgid "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter."
+msgstr "تم تغيير كلمة المرور. يمكنك الآن تسجيل الدخول."
+
+# --- Localisation (app.js) ---
+
+msgid "Utiliser ma position"
+msgstr "استخدام موقعي"
+
+msgid "Position enregistrée"
+msgstr "تم حفظ الموقع"
+
+msgid "La géolocalisation n'est pas disponible : indiquez votre ville."
+msgstr "خدمة تحديد الموقع غير متاحة: اكتب اسم مدينتك."
+
+msgid "Recherche de votre position…"
+msgstr "جارٍ تحديد موقعك…"
+
+msgid "Accès refusé : indiquez simplement votre ville."
+msgstr "تم رفض الوصول: يكفي أن تكتب اسم مدينتك."
+
+msgid "Position introuvable : indiquez simplement votre ville."
+msgstr "تعذّر تحديد الموقع: يكفي أن تكتب اسم مدينتك."

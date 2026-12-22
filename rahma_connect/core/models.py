@@ -18,6 +18,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 def _chemin_photo_don(instance, filename):
@@ -62,11 +63,11 @@ class UtilisateurManager(BaseUserManager):
 
 class Utilisateur(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
-        DONATEUR = "donateur", "Donateur"
-        ASSOCIATION = "association", "Association"
-        BENEFICIAIRE = "beneficiaire", "Bénéficiaire"
-        LOGISTIQUE = "logistique", "Partenaire logistique"
-        ADMIN = "admin", "Administrateur"
+        DONATEUR = "donateur", _("Donateur")
+        ASSOCIATION = "association", _("Association")
+        BENEFICIAIRE = "beneficiaire", _("Bénéficiaire")
+        LOGISTIQUE = "logistique", _("Partenaire logistique")
+        ADMIN = "admin", _("Administrateur")
 
     email = models.EmailField("adresse e-mail", unique=True)
     nom = models.CharField(max_length=100)

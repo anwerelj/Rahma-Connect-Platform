@@ -11,6 +11,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from .. import ratelimit, services
@@ -56,7 +57,7 @@ def login_view(request):
                 target = reverse("dashboard")
             return redirect(target)
         ratelimit.enregistrer_tentative(request, "login")  # seuls les échecs comptent
-        form.add_error(None, "Adresse e-mail ou mot de passe incorrect.")
+        form.add_error(None, _("Adresse e-mail ou mot de passe incorrect."))
     return render(request, "core/common/login.html", {"form": form})
 
 
@@ -93,7 +94,7 @@ def register_view(request):
         else:
             ratelimit.enregistrer_tentative(request, "register")
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            messages.success(request, f"Bienvenue {data['nom']} !")
+            messages.success(request, _("Bienvenue %(nom)s !") % {"nom": data["nom"]})
             return redirect("dashboard")
     return render(request, "core/common/register.html", {"form": form})
 
@@ -118,7 +119,7 @@ def mot_de_passe_oublie(request):
         # Même message que l'adresse existe ou non (pas d'énumération des comptes).
         messages.success(
             request,
-            "Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé.",
+            _("Si un compte actif correspond à cette adresse, un e-mail de réinitialisation vient d'être envoyé."),
         )
         return redirect("login")
     return render(request, "core/common/mot_de_passe_oublie.html", {"form": form})
@@ -130,7 +131,7 @@ def reinitialiser_mot_de_passe(request, uidb64, token):
         return redirect("dashboard")
     user = services.utilisateur_du_lien(uidb64, token)
     if user is None:
-        messages.error(request, "Ce lien de réinitialisation est invalide ou a expiré.")
+        messages.error(request, _("Ce lien de réinitialisation est invalide ou a expiré."))
         return redirect("mot_de_passe_oublie")
 
     form = ReinitialisationMotDePasseForm(request.POST or None, user=user)
@@ -140,7 +141,7 @@ def reinitialiser_mot_de_passe(request, uidb64, token):
         except services.ActionRefusee as exc:
             messages.error(request, exc.message)
             return redirect("mot_de_passe_oublie")
-        messages.success(request, "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter.")
+        messages.success(request, _("Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter."))
         return redirect("login")
 
     return render(request, "core/common/mot_de_passe_reinit.html", {"form": form})

@@ -2,6 +2,7 @@
 from datetime import date
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.utils.translation import gettext_lazy as _
 from . import data as db
 from .models import Utilisateur
 from .services import ROLES_INSCRIPTION
@@ -65,40 +66,40 @@ class CoordonneesMixin(forms.Form):
 
 
 class LoginForm(StyledForm):
-    email = forms.EmailField(label="Adresse e-mail")
-    mot_de_passe = forms.CharField(label="Mot de passe", widget=forms.PasswordInput)
+    email = forms.EmailField(label=_("Adresse e-mail"))
+    mot_de_passe = forms.CharField(label=_("Mot de passe"), widget=forms.PasswordInput)
 
 
 class RegisterForm(CoordonneesMixin, StyledForm):
     champ_lieu = "ville"
 
-    nom = forms.CharField(label="Nom complet ou de l'organisme", max_length=80)
-    email = forms.EmailField(label="Adresse e-mail")
-    telephone = forms.CharField(label="Téléphone", max_length=20)
-    ville = forms.CharField(label="Ville", max_length=80, widget=lieu_widget(placeholder="Ex. Tunis, Sfax, La Marsa"))
+    nom = forms.CharField(label=_("Nom complet ou de l'organisme"), max_length=80)
+    email = forms.EmailField(label=_("Adresse e-mail"))
+    telephone = forms.CharField(label=_("Téléphone"), max_length=20)
+    ville = forms.CharField(label=_("Ville"), max_length=80, widget=lieu_widget(placeholder=_("Ex. Tunis, Sfax, La Marsa")))
     role = forms.ChoiceField(
-        label="Je m'inscris comme",
+        label=_("Je m'inscris comme"),
         choices=ROLES_INSCRIPTION,
     )
     # Champs propres aux associations (affichés seulement si rôle = association,
     # cf. data-role dans register.html). L'admin s'en sert pour vérifier l'association.
     numero_enregistrement = forms.CharField(
-        label="Numéro d'enregistrement (RNE / JORT)", max_length=50, required=False,
+        label=_("Numéro d'enregistrement (RNE / JORT)"), max_length=50, required=False,
         widget=forms.TextInput(attrs={"data-role": "association"}),
     )
     description = forms.CharField(
-        label="Présentation de l'association", required=False,
+        label=_("Présentation de l'association"), required=False,
         widget=forms.Textarea(attrs={"rows": 3, "data-role": "association"}),
     )
-    mot_de_passe = forms.CharField(label="Mot de passe", min_length=8, widget=forms.PasswordInput)
-    confirmation = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput)
+    mot_de_passe = forms.CharField(label=_("Mot de passe"), min_length=8, widget=forms.PasswordInput)
+    confirmation = forms.CharField(label=_("Confirmer le mot de passe"), widget=forms.PasswordInput)
 
     def clean(self):
         data = super().clean()
         if data.get("role") == Utilisateur.Role.ASSOCIATION and not data.get("numero_enregistrement", "").strip():
-            self.add_error("numero_enregistrement", "Le numéro d'enregistrement est obligatoire pour une association.")
+            self.add_error("numero_enregistrement", _("Le numéro d'enregistrement est obligatoire pour une association."))
         if data.get("mot_de_passe") != data.get("confirmation"):
-            self.add_error("confirmation", "Les deux mots de passe ne sont pas identiques.")
+            self.add_error("confirmation", _("Les deux mots de passe ne sont pas identiques."))
         elif data.get("mot_de_passe"):
             candidat = Utilisateur(email=data.get("email", ""), nom=data.get("nom", ""))
             _valider_mot_de_passe(self, "mot_de_passe", data["mot_de_passe"], candidat)
@@ -107,7 +108,7 @@ class RegisterForm(CoordonneesMixin, StyledForm):
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if Utilisateur.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("Cette adresse e-mail est déjà utilisée.")
+            raise forms.ValidationError(_("Cette adresse e-mail est déjà utilisée."))
         return email
 
 
@@ -245,13 +246,13 @@ class NeedForm(StyledForm):
 class MotDePasseOublieForm(StyledForm):
     """Formulaire pour demander la réinitialisation de mot de passe."""
     # Pas de vérification d'existence : on ne révèle pas quels e-mails sont inscrits.
-    email = forms.EmailField(label="Votre adresse e-mail")
+    email = forms.EmailField(label=_("Votre adresse e-mail"))
 
 
 class ReinitialisationMotDePasseForm(StyledForm):
     """Formulaire pour saisir un nouveau mot de passe."""
-    nouveau_mot_de_passe = forms.CharField(label="Nouveau mot de passe", min_length=8, widget=forms.PasswordInput)
-    confirmation = forms.CharField(label="Confirmer le nouveau mot de passe", widget=forms.PasswordInput)
+    nouveau_mot_de_passe = forms.CharField(label=_("Nouveau mot de passe"), min_length=8, widget=forms.PasswordInput)
+    confirmation = forms.CharField(label=_("Confirmer le nouveau mot de passe"), widget=forms.PasswordInput)
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -260,7 +261,7 @@ class ReinitialisationMotDePasseForm(StyledForm):
     def clean(self):
         data = super().clean()
         if data.get("nouveau_mot_de_passe") != data.get("confirmation"):
-            self.add_error("confirmation", "Les deux mots de passe ne correspondent pas.")
+            self.add_error("confirmation", _("Les deux mots de passe ne correspondent pas."))
         elif data.get("nouveau_mot_de_passe"):
             _valider_mot_de_passe(self, "nouveau_mot_de_passe", data["nouveau_mot_de_passe"], self._user)
         return data

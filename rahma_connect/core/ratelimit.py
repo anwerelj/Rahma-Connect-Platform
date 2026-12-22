@@ -9,6 +9,7 @@ processus, configurer un cache partagé (Redis, base de données...).
 
 from django.conf import settings
 from django.core.cache import cache
+from django.utils.translation import gettext_lazy as _
 
 
 def _cle(request, scope):
@@ -42,4 +43,4 @@ def reinitialiser(request, scope):
     cache.delete(_cle(request, scope))
 
 
-MESSAGE = "Trop de tentatives. Veuillez réessayer dans quelques minutes."
+MESSAGE = _("Trop de tentatives. Veuillez réessayer dans quelques minutes.")

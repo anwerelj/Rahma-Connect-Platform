@@ -1,0 +1,11 @@
+{% load i18n %}{# Sélecteur de langue (BF12) : propose l'autre langue, dans sa propre écriture. #}
+{% get_current_language as LANGUE %}
+<form method="post" action="{% url 'set_language' %}" class="inline-form">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% if LANGUE == "ar" %}
+    <button class="lang-btn" type="submit" name="language" value="fr" lang="fr" dir="ltr">Français</button>
+  {% else %}
+    <button class="lang-btn" type="submit" name="language" value="ar" lang="ar" dir="rtl">العربية</button>
+  {% endif %}
+</form>

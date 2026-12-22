@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.translation import gettext as _
 
 from ..models import ProfilAssociation, ProfilBeneficiaire, ProfilDonateur, Utilisateur
 from .errors import ActionRefusee
@@ -68,7 +69,7 @@ def inscrire_utilisateur(*, nom, email, password, role, telephone="", ville="", 
         raise ActionRefusee(f"Rôle d'inscription invalide : {role}")
     email = email.strip().lower()
     if not email_disponible(email):
-        raise ActionRefusee("Cette adresse e-mail est déjà utilisée.")
+        raise ActionRefusee(_("Cette adresse e-mail est déjà utilisée."))
     validate_password(password, Utilisateur(email=email, nom=nom))
 
     user = Utilisateur.objects.create_user(
@@ -90,7 +91,7 @@ def mettre_a_jour_profil(user, *, profil=None, **champs):
     if "email" in champs:
         champs["email"] = champs["email"].strip().lower()
         if not email_disponible(champs["email"], sauf=user):
-            raise ActionRefusee("Cette adresse e-mail est déjà utilisée.")
+            raise ActionRefusee(_("Cette adresse e-mail est déjà utilisée."))
     for nom, valeur in champs.items():
         setattr(user, nom, valeur)
     if champs:
@@ -183,6 +184,6 @@ def reinitialiser_mot_de_passe(uidb64, token, nouveau):
     """Définit le nouveau mot de passe à partir d'un lien reçu par e-mail."""
     user = utilisateur_du_lien(uidb64, token)
     if user is None:
-        raise ActionRefusee("Ce lien de réinitialisation est invalide ou a expiré.")
+        raise ActionRefusee(_("Ce lien de réinitialisation est invalide ou a expiré."))
     _definir_mot_de_passe(user, nouveau)
     return user

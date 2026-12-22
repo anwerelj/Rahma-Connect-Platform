@@ -7,6 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, override
 from rest_framework.test import APIClient
 
 from . import services
@@ -789,6 +790,85 @@ class NeedTests(BaseTestCase):
             self.assertEqual(api.get(reverse(f"api:{nom}", args=[self.need.pk])).status_code, 404)
         for nom in ("besoin_statut", "besoin_reserver"):
             self.assertEqual(api.post(reverse(f"api:{nom}", args=[self.need.pk]), {}, format="json").status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# BF12 — interface en français et en arabe
+# ---------------------------------------------------------------------------
+
+class LanguageTests(BaseTestCase):
+    def use_arabic(self):
+        return self.client.post(reverse("set_language"), {"language": "ar", "next": reverse("login")})
+
+    def test_french_by_default(self):
+        page = self.client.get(reverse("login"), headers={"accept-language": "en-US,en"})
+        self.assertContains(page, '<html lang="fr" dir="ltr">')
+        self.assertContains(page, "Se connecter")
+        self.assertNotContains(page, 'id="textes-js"')
+
+    def test_switch_to_arabic_and_back(self):
+        self.assertRedirects(self.use_arabic(), reverse("login"))
+        page = self.client.get(reverse("login"))
+        self.assertContains(page, '<html lang="ar" dir="rtl">')
+        self.assertContains(page, "كلمة المرور")
+        self.assertContains(page, 'id="textes-js"')
+        self.assertNotContains(page, "Se connecter")
+        self.client.post(reverse("set_language"), {"language": "fr", "next": "/"})
+        self.assertContains(self.client.get(reverse("login")), "Se connecter")
+
+    def test_switch_never_redirects_to_another_site(self):
+        r = self.client.post(reverse("set_language"), {"language": "ar", "next": "https://evil.example/"})
+        self.assertEqual(r.url, "/")
+
+    def test_browser_language_is_used_without_a_choice(self):
+        page = self.client.get(reverse("home"), headers={"accept-language": "ar-TN,ar;q=0.9"})
+        self.assertContains(page, 'dir="rtl"')
+
+    def test_choice_survives_login_and_translates_the_menu(self):
+        self.use_arabic()
+        self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": PASSWORD})
+        page = self.client.get(reverse("dashboard"))
+        for texte in ("لوحة التحكم", "تبرعاتي", "متبرع", "تسجيل الخروج"):
+            self.assertContains(page, texte)
+
+    def test_public_pages_and_errors_in_arabic(self):
+        self.use_arabic()
+        for nom in ("home", "register", "mot_de_passe_oublie"):
+            self.assertContains(self.client.get(reverse(nom)), 'dir="rtl"')
+        self.assertContains(self.client.get(reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))),
+                            "كلمة المرور الجديدة")
+        page = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "faux"})
+        self.assertContains(page, "البريد الإلكتروني أو كلمة المرور غير صحيحة.")
+        with override("ar"):
+            obligatoire = gettext("This field is required.")  # texte fourni par Django
+        self.assertNotEqual(obligatoire, "This field is required.")
+        self.assertContains(self.client.post(reverse("login"), {"email": ""}), obligatoire)
+
+    def test_registration_in_arabic_stores_the_role_code(self):
+        self.use_arabic()
+        self.client.post(reverse("register"), {
+            "nom": "Amel", "email": "amel@example.com", "telephone": "20000000", "ville": "Tunis",
+            "role": "beneficiaire", "mot_de_passe": PASSWORD, "confirmation": PASSWORD})
+        self.assertEqual(Utilisateur.objects.get(email="amel@example.com").role, "beneficiaire")
+
+    def test_translations_are_complete_and_compiled(self):
+        import re
+        from .context_processors import TEXTES_JS
+        from .management.commands.traductions import CORE, LANGUES, chemin_po, compiler, lire_po, textes_du_code
+        textes = textes_du_code()
+        self.assertIn("Se connecter", textes)       # template
+        self.assertIn("Bienvenue %(nom)s !", textes)  # Python
+        for langue in LANGUES:
+            entrees = lire_po(chemin_po(langue))
+            self.assertEqual([t for t in textes if not entrees.get(t)], [], "Textes sans traduction")
+            for source, traduction in entrees.items():
+                if source:
+                    self.assertEqual(sorted(re.findall(r"%\(\w+\)s", source)),
+                                     sorted(re.findall(r"%\(\w+\)s", traduction)), source)
+            self.assertEqual(chemin_po(langue).with_suffix(".mo").read_bytes(), compiler(entrees),
+                             "Lancer : python manage.py traductions")
+        js = (CORE / "static/core/js/app.js").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'\bt\("([^"]+)"\)', js)) - {"texte français"}, {str(t) for t in TEXTES_JS})
 
 
 # ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import redirect
+from django.utils.translation import gettext as _
 
 
 def role_required(*roles):
@@ -12,11 +13,11 @@ def role_required(*roles):
         def wrapper(request, *args, **kwargs):
             user = request.user
             if not user.is_authenticated:
-                messages.info(request, "Connectez-vous pour accéder à cette page.")
+                messages.info(request, _("Connectez-vous pour accéder à cette page."))
                 return redirect_to_login(request.get_full_path())
 
             if not user.has_role(*roles):
-                messages.error(request, "Votre rôle n'a pas accès à cette page.")
+                messages.error(request, _("Votre rôle n'a pas accès à cette page."))
                 return redirect("dashboard")
 
             return view_function(request, *args, **kwargs)

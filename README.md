@@ -29,6 +29,24 @@ Tests : `python manage.py test core`
 
 Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
 
+## Langues : français et arabe (BF12)
+
+Le bouton « العربية / Français » change la langue (cookie d'un an) ; sans choix, celle du navigateur est utilisée,
+et le français par défaut. En arabe, la page passe de droite à gauche (`dir="rtl"`).
+
+Pour l'instant : menu, accueil, connexion, inscription et mot de passe oublié. Le reste s'affiche encore en français.
+
+Ajouter un texte traduit (le texte français sert d'identifiant) :
+
+1. Le marquer : `{% translate "Texte" %}` dans un template (avec `{% load i18n %}`), `_("Texte")` en Python ;
+   pour `app.js`, `t("Texte")` et l'ajouter à `TEXTES_JS` (`core/context_processors.py`).
+2. Ajouter `msgid` / `msgstr` dans `core/locale/ar/LC_MESSAGES/django.po`.
+3. Lancer `python manage.py traductions` (liste les textes manquants et compile le `.mo`, sans GNU gettext),
+   redémarrer le serveur, puis versionner le `.po` **et** le `.mo`.
+
+Un test échoue si un texte marqué n'est pas traduit ou si le `.mo` n'est pas à jour.
+En CSS, utiliser `margin-inline-start`, `inset-inline-end`, etc. plutôt que `left` / `right`.
+
 ## API REST (application mobile)
 
 Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
