@@ -46,7 +46,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
 | POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
-| GET | `/api/tableau-de-bord/` | — | `{indicateurs, graphiques, impact?}` du rôle connecté (mêmes chiffres que le web) |
+| GET | `/api/tableau-de-bord/` | — | `{indicateurs, graphiques, impact?, previsions?}` du rôle connecté (mêmes chiffres que le web) |
 | GET | `/api/impact/` | — | impact de la plateforme : `beneficiaires_aides`, `dons_redistribues`, `unites_distribuees`, `livraisons`, `par_categorie`, + `indicateurs`, `graphique` |
 | GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
 | POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
@@ -102,6 +102,14 @@ Matching par score (§8.2) : `criteres` = `[{cle, label, poids, points, pct, exp
 Poids : compatibilité 35, urgence 25, distance (don ↔ association) 20, quantité 10, ancienneté de la demande ou date
 limite proche du don 10. L'urgence et l'ancienneté sont celles de la demande, donc communes à tous les dons proposés.
 Les poids se règlent dans `core/services/matching.py`. Le score est une proposition : l'association choisit toujours.
+
+Prévision des besoins (§8.3) : `previsions` (association et administrateur) =
+`{mois, disponible, demo, nb_mois, erreur_moyenne, categories, graphique}` avec
+`categories` = `[{nom, historique, prevu, unites_prevues, tendance, erreur_moyenne}]` (`tendance` : `hausse`, `baisse`, `stable`).
+Régression linéaire simple par catégorie sur les 6 derniers mois complets au maximum (3 au minimum) ; `erreur_moyenne` est la MAE
+mesurée sur les mois passés. Dans `graphique`, l'élément `prevision: true` est la valeur prévue. Si `disponible` est faux,
+l'historique est trop court. Si `demo` est vrai, les chiffres sont fictifs : il faut l'indiquer à l'écran
+(réglage `PREVISIONS_DEMO`, actif par défaut seulement avec `DEBUG=True`).
 
 Stock (BF5) : quand une association confirme la réception d'un don (ou qu'une mission le livre), il entre dans
 l'article « <Catégorie> (dons reçus) » de son stock ; quand elle le distribue, il en sort. Ces articles ne sont jamais

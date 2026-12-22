@@ -1,0 +1,27 @@
+{# Prévision des demandes du mois prochain (§8.3). `p` vient de services.previsions. #}
+<div class="card previsions">
+  <div class="row-between">
+    <h2>Prévision des besoins : {{ p.mois }}</h2>
+    {% if p.demo %}<span class="badge badge-amber">Données de démonstration</span>{% endif %}
+  </div>
+  {% if p.disponible %}
+    {% if p.demo %}<p class="muted small">L'historique réel est encore trop court : cet exemple montre le fonctionnement et ne reflète pas l'activité de la plateforme.</p>{% endif %}
+    {% include "core/partials/chart.html" with g=p.graphique cls="plain" %}
+    <div class="table-wrap">
+    <table class="table compact">
+      <thead><tr><th>Catégorie</th><th>Demandes prévues</th><th>Articles à prévoir</th><th>Tendance</th></tr></thead>
+      <tbody>
+      {% for c in p.categories %}
+        <tr>
+          <td>{{ c.nom }}</td><td><strong>{{ c.prevu }}</strong></td><td>{{ c.unites_prevues }}</td>
+          <td>{% if c.tendance == "hausse" %}<span class="badge badge-amber">En hausse</span>{% elif c.tendance == "baisse" %}<span class="badge badge-blue">En baisse</span>{% else %}<span class="badge badge-gray">Stable</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="muted small">Estimation pour toute la plateforme, d'après la tendance des {{ p.nb_mois }} derniers mois complets.{% if p.erreur_moyenne is not None %} Sur les mois passés, l'écart moyen entre prévision et réalité est de {{ p.erreur_moyenne }} demande(s) par catégorie.{% endif %}</p>
+  {% else %}
+    <p class="empty">Pas encore assez d'historique : la prévision s'affichera après 3 mois complets d'activité.</p>
+  {% endif %}
+</div>

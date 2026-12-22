@@ -203,6 +203,7 @@ def _tableau_beneficiaire(user):
 
 
 def _tableau_association(user):
+    from .previsions import previsions
     from .demandes import demandes_en_attente
     from ._commun import association_verifiee
 
@@ -231,6 +232,7 @@ def _tableau_association(user):
             # Chiffres agrégés de toute la plateforme : aucune donnée personnelle.
             categories_plus_demandees(),
         ],
+        "previsions": previsions(),
     }
 
 
@@ -252,6 +254,8 @@ def _tableau_logistique(user):
 
 
 def _tableau_admin(user):
+    from .previsions import previsions
+
     associations = Utilisateur.objects.filter(role=R.ASSOCIATION)
     chiffres = impact()
     return {
@@ -281,6 +285,7 @@ def _tableau_admin(user):
             ]),
         ],
         "impact": chiffres,
+        "previsions": previsions(),
     }
 
 

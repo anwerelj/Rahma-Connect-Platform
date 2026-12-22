@@ -25,6 +25,10 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me-rahma-connect")
 # Mode développement (mettre DEBUG=False dans .env en production)
 DEBUG = env_bool("DEBUG", True)
 
+# Prévision des besoins : tant que l'historique réel est trop court, montrer un jeu de
+# données de démonstration (signalé comme tel). Désactivé par défaut en production.
+PREVISIONS_DEMO = env_bool("PREVISIONS_DEMO", DEBUG)
+
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
 
 
