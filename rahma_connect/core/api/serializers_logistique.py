@@ -24,12 +24,13 @@ class ReservationSerializer(serializers.ModelSerializer):
     donateur = serializers.SerializerMethodField()
     association = serializers.SerializerMethodField()
     demande = serializers.SerializerMethodField()
+    besoin = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
         fields = [
             "id", "statut", "statut_label", "quantite", "don", "donateur", "association",
-            "demande", "date_creation", "date_reponse",
+            "demande", "besoin", "date_creation", "date_reponse",
         ]
         read_only_fields = fields
 
@@ -45,6 +46,10 @@ class ReservationSerializer(serializers.ModelSerializer):
     def get_demande(self, reservation):
         demande = reservation.demande
         return None if demande is None else {"id": demande.id, "titre": demande.titre}
+
+    def get_besoin(self, reservation):
+        besoin = reservation.besoin
+        return None if besoin is None else {"id": besoin.id, "description": besoin.description}
 
 
 class ReponseReservationSerializer(serializers.Serializer):

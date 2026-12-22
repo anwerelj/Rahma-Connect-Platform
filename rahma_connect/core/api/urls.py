@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import views, views_demandes, views_dons, views_gestion, views_logistique
+from . import views, views_besoins, views_demandes, views_dons, views_gestion, views_logistique
 
 app_name = "api"
 
@@ -38,6 +38,14 @@ urlpatterns = [
     path("demandes/<int:pk>/dons-compatibles/", views_demandes.DemandeDonsCompatiblesView.as_view(),
          name="demande_dons_compatibles"),
     path("demandes/<int:pk>/reserver/", views_demandes.DemandeReserverView.as_view(), name="demande_reserver"),
+
+    # Besoins des associations (BF4)
+    path("besoins/", views_besoins.BesoinListCreateView.as_view(), name="besoins"),
+    path("besoins/<int:pk>/", views_besoins.BesoinDetailView.as_view(), name="besoin_detail"),
+    path("besoins/<int:pk>/statut/", views_besoins.BesoinStatutView.as_view(), name="besoin_statut"),
+    path("besoins/<int:pk>/dons-compatibles/", views_besoins.BesoinDonsCompatiblesView.as_view(),
+         name="besoin_dons_compatibles"),
+    path("besoins/<int:pk>/reserver/", views_besoins.BesoinReserverView.as_view(), name="besoin_reserver"),
 
     # Réservations (BF4)
     path("reservations/", views_logistique.ReservationListView.as_view(), name="reservations"),

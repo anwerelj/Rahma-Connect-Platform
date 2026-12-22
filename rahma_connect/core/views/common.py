@@ -425,6 +425,8 @@ def _action(kind, code, pk, user, motif=""):
         return services.repondre_reservation(pk, code, user)
     if kind == "mission" and code == "CREE":
         return services.creer_mission(pk, user)
+    if kind == "need":
+        return services.changer_statut_besoin(pk, code, user)
     if kind == "delivery":
         return services.avancer_mission(pk, code, user)
     raise services.ActionRefusee()

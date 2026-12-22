@@ -61,8 +61,15 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
 | GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du meilleur `score` (sur 100) au moins bon, avec `criteres` |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/besoins/` | `?statut=ACTIF\|SATISFAIT\|ANNULE` | besoins de l'association connectée, actifs et prioritaires d'abord |
+| POST | `/api/besoins/` | `{description, categorie, quantite, priorite?, localisation}` | 201, besoin déclaré (associations) |
+| GET | `/api/besoins/<id>/` | — | détail + `reservations` liées |
+| PATCH | `/api/besoins/<id>/` | champs partiels | besoin modifié (tant qu'il est actif) |
+| POST | `/api/besoins/<id>/statut/` | `{statut}` : `SATISFAIT`, `ANNULE`, `ACTIF` (rouvrir) | besoin mis à jour |
+| GET | `/api/besoins/<id>/dons-compatibles/` | — | dons disponibles de la catégorie, avec `score` et `criteres` |
+| POST | `/api/besoins/<id>/reserver/` | `{don}` | 201, réservation liée au besoin (association vérifiée) |
 | GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
-| GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`) + `historique` |
+| GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`, `besoin`) + `historique` |
 | POST | `/api/reservations/<id>/reponse/` | `{statut}` : `CONFIRMEE`, `REFUSEE` | réservation mise à jour (donateur du don, une seule réponse) |
 | GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles |
 | POST | `/api/missions/` | `{don}` | 201, mission créée (association, réservation confirmée, une mission par don) |
@@ -90,6 +97,10 @@ Suivi d'une demande : `EN_ATTENTE` → `VALIDE` (ou `REFUSE` avec motif, ou `ANN
 → `RECU` (confirmé par le bénéficiaire). Les étapes `DON_TROUVE` et `EN_LIVRAISON` sont automatiques.
 
 Réservation (BF4) : `EN_ATTENTE` → `CONFIRMEE` ou `REFUSEE` (réponse du donateur ; un refus remet le don `DISPONIBLE`).
+
+Besoin (BF4) : `quantite_reservee` (dons réservés, reçus compris), `quantite_recue`, `quantite_restante` (à trouver).
+Il passe à `SATISFAIT` automatiquement quand la quantité reçue suffit. Un don est toujours réservé en entier :
+le surplus reste dans le stock de l'association.
 
 Mission (BF6) : `CREE` → `ACCEPTE` → `EN_ROUTE` → `RECUPERE` (don `COLLECTE`) → `EN_LIVRAISON` → `LIVRE` (don `RECU`).
 Un livreur voit les missions libres et les siennes, jamais celles assignées à un autre livreur.

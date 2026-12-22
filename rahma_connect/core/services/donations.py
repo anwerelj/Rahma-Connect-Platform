@@ -144,6 +144,7 @@ def changer_statut_don(don_id, code, acteur):
     changer_statut(don, code, acteur)
     from ..models import MouvementStock, Reservation
     from .associations import synchroniser_stock_don
+    from .besoins import actualiser_besoin_du_don
 
     res = (
         Reservation.objects.filter(don=don, statut=Reservation.Statut.CONFIRMEE)
@@ -161,6 +162,7 @@ def changer_statut_don(don_id, code, acteur):
         )
     elif code == Don.Statut.RECU:
         synchroniser_stock_don(don, MouvementStock.Type.ENTREE, association, acteur)
+        actualiser_besoin_du_don(don)
         notifier(
             don.donateur,
             f"Don reçu : {don.titre}",

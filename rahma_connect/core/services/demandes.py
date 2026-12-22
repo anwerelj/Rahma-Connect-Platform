@@ -20,8 +20,7 @@ from django.utils import timezone
 from ..models import DemandeAide, Priorite, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller, association_verifiee
 from .errors import ActionRefusee, PermissionRefusee
-from .geo import distance_entre
-from .matching import evaluer_don
+from .matching import classer_dons
 from .tracking import changer_statut, enregistrer_historique, notifier
 
 R = Utilisateur.Role
@@ -85,17 +84,13 @@ def dons_compatibles(demande):
     """
     from .donations import dons_disponibles  # import local : évite un import circulaire
 
-    dons = list(dons_disponibles().filter(categorie=demande.categorie).select_related("categorie", "donateur"))
+    dons = dons_disponibles().filter(categorie=demande.categorie).select_related("categorie", "donateur")
     association = demande.association
     if association is not None and association.latitude is not None and association.longitude is not None:
         origine, repere = association, "l'association"
     else:
         origine, repere = demande, "la demande"
-    for don in dons:
-        don.distance_km = distance_entre(origine, don)
-        don.score, don.criteres = evaluer_don(demande, don, don.distance_km, repere)
-    dons.sort(key=lambda d: (-d.score, d.distance_km is None, d.distance_km or 0, -d.pk))
-    return dons
+    return classer_dons(dons, demande, origine, repere)
 
 
 def demande_liee_au_don(don):

@@ -1,5 +1,6 @@
 """
-Matching par score (cahier des charges §8.2) : note sur 100 d'un don pour une demande d'aide.
+Matching par score (cahier des charges §8.2) : note sur 100 d'un don pour une demande d'aide
+ou pour un besoin d'association (mêmes critères ; `demande` désigne l'un ou l'autre).
 
 C'est une formule pondérée, pas du Machine Learning. Chaque critère reçoit une note
 entre 0 et 1, multipliée par son poids. Les points affichés sont des entiers et le
@@ -14,7 +15,7 @@ de la distance, de la quantité et de la date limite.
 from django.utils import timezone
 
 from ..models import Priorite
-from .geo import _normaliser
+from .geo import _normaliser, distance_entre
 
 # Poids sur 100, à ajuster ici pendant les tests.
 POIDS = {
@@ -64,7 +65,8 @@ def _mots(texte):
 
 def _compatibilite(demande, don):
     # Le nom de la catégorie est déjà commun à tous les dons proposés : il ne distingue rien.
-    recherches = _mots(demande.titre) - _mots(demande.categorie.nom)
+    texte = getattr(demande, "titre", "") or demande.description  # un besoin n'a pas de titre
+    recherches = _mots(texte) - _mots(demande.categorie.nom)
     communs = recherches & _mots(don.titre)
     if communs:
         return 1, f"Même catégorie, produit proche (« {', '.join(sorted(communs))} »)"
@@ -75,7 +77,7 @@ def _compatibilite(demande, don):
 
 
 def _urgence(demande):
-    return NOTE_URGENCE[demande.priorite], f"Demande de priorité {demande.get_priorite_display().lower()}"
+    return NOTE_URGENCE[demande.priorite], f"Priorité {demande.get_priorite_display().lower()}"
 
 
 def _distance(km, repere):
@@ -85,10 +87,10 @@ def _distance(km, repere):
     return max(0, 1 - km / DISTANCE_MAX_KM), f"À {texte} km de {repere}"
 
 
-def _quantite(demande, don):
-    if don.quantite >= demande.quantite:
-        return 1, f"Quantité suffisante ({don.quantite} pour {demande.quantite} demandé(s))"
-    return don.quantite / demande.quantite, f"Quantité partielle ({don.quantite} sur {demande.quantite})"
+def _quantite(voulue, don):
+    if don.quantite >= voulue:
+        return 1, f"Quantité suffisante ({don.quantite} pour {voulue} demandé(s))"
+    return don.quantite / voulue, f"Quantité partielle ({don.quantite} sur {voulue})"
 
 
 def _historique(demande, don):
@@ -96,7 +98,7 @@ def _historique(demande, don):
     aujourd_hui = timezone.localdate()
     attente = max(0, (aujourd_hui - timezone.localdate(demande.date_creation)).days)
     note = min(1, attente / ANCIENNETE_MAX_JOURS)
-    explication = f"Demande déposée il y a {attente} jour(s)" if attente else "Demande déposée aujourd'hui"
+    explication = f"En attente depuis {attente} jour(s)" if attente else "Déposé aujourd'hui"
     if don.date_limite:
         restants = max(0, (don.date_limite - aujourd_hui).days)
         note_limite = max(0, 1 - restants / DATE_LIMITE_JOURS)
@@ -105,10 +107,11 @@ def _historique(demande, don):
     return note, explication
 
 
-def evaluer_don(demande, don, distance_km, repere="l'association"):
+def evaluer_don(demande, don, distance_km, repere="l'association", quantite=None):
     """
     (score, critères) d'un don de la même catégorie que la demande.
 
+    `quantite` : quantité recherchée (par défaut, celle de la demande).
     `repere` : le lieu depuis lequel la distance est mesurée, pour l'explication.
     critères = [{cle, label, poids, points, pct, explication}], dans l'ordre des poids.
     """
@@ -116,7 +119,7 @@ def evaluer_don(demande, don, distance_km, repere="l'association"):
         "compatibilite": _compatibilite(demande, don),
         "urgence": _urgence(demande),
         "distance": _distance(distance_km, repere),
-        "quantite": _quantite(demande, don),
+        "quantite": _quantite(demande.quantite if quantite is None else quantite, don),
         "historique": _historique(demande, don),
     }
     criteres = []
@@ -128,3 +131,16 @@ def evaluer_don(demande, don, distance_km, repere="l'association"):
             "pct": round(points * 100 / poids), "explication": explication,
         })
     return sum(c["points"] for c in criteres), criteres
+
+
+def classer_dons(dons, demande, origine, repere, quantite=None):
+    """
+    Liste des dons, du meilleur score au moins bon. Chaque don reçoit `score`, `criteres`
+    et `distance_km`, mesurée depuis `origine` (objet avec latitude / longitude).
+    """
+    dons = list(dons)
+    for don in dons:
+        don.distance_km = distance_entre(origine, don)
+        don.score, don.criteres = evaluer_don(demande, don, don.distance_km, repere, quantite)
+    dons.sort(key=lambda d: (-d.score, d.distance_km is None, d.distance_km or 0, -d.pk))
+    return dons

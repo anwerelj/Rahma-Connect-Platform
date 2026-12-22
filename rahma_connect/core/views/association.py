@@ -88,11 +88,13 @@ def asso_demande_dons(request, pk):
     })
 
 
+CHAMPS_BESOIN = services.CHAMPS_BESOIN_MODIFIABLES
+
+
 @role_required("association")
 def asso_besoins(request):
-    """Liste des besoins déclarés par l'association."""
-    needs = _scope(Besoin.objects.select_related("categorie"), request.user)
-    return render(request, "core/association/besoins.html", {"needs": needs})
+    """Liste des besoins déclarés par l'association (BF4)."""
+    return render(request, "core/association/besoins.html", {"needs": services.besoins_visibles(request.user)})
 
 
 @role_required("association")
@@ -103,18 +105,65 @@ def asso_besoin_nouveau(request):
         if request.user.is_admin:
             messages.error(request, "Un besoin doit être déclaré depuis un compte association.")
         else:
-            data = form.cleaned_data
-            services.creer_besoin(
-                request.user,
-                categorie=data["categorie"],
-                description=data["description"],
-                quantite=data["quantite"],
-                priorite=data["priorite"],
-                localisation=data["localisation"],
-            )
+            services.creer_besoin(request.user, **{c: form.cleaned_data[c] for c in CHAMPS_BESOIN})
             messages.success(request, "Besoin enregistré.")
             return redirect("asso_besoins")
     return render(request, "core/association/besoin_form.html", {"form": form})
+
+
+@role_required("association")
+def asso_besoin_detail(request, pk):
+    """Détail d'un besoin : quantités couvertes et dons réservés."""
+    besoin = get_object_or_404(services.besoins_visibles(request.user), pk=pk)
+    return render(request, "core/association/besoin_detail.html", {
+        "besoin": besoin,
+        "reservations": besoin.reservations.select_related("don", "don__donateur"),
+    })
+
+
+@role_required("association")
+def asso_besoin_modifier(request, pk):
+    """Modification d'un besoin actif."""
+    besoin = get_object_or_404(services.besoins_visibles(request.user), pk=pk)
+    if besoin.statut != Besoin.Statut.ACTIF:
+        messages.error(request, "Seul un besoin actif peut être modifié. Rouvrez-le d'abord.")
+        return redirect("asso_besoin_detail", pk=pk)
+    form = NeedForm(request.POST or None, initial={c: getattr(besoin, c) for c in CHAMPS_BESOIN})
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.modifier_besoin(pk, request.user, **{c: form.cleaned_data[c] for c in CHAMPS_BESOIN})
+        except services.ActionRefusee as exc:
+            form.add_error(None, exc.message)
+        else:
+            messages.success(request, "Besoin modifié.")
+            return redirect("asso_besoin_detail", pk=pk)
+    return render(request, "core/association/besoin_form.html", {"form": form, "besoin": besoin})
+
+
+@role_required("association")
+def asso_besoin_dons(request, pk):
+    """Trouver un don pour un besoin actif, puis le réserver."""
+    besoin = get_object_or_404(services.besoins_visibles(request.user), pk=pk)
+    if request.method == "POST":
+        try:
+            services.reserver_don(int(request.POST.get("don", "")), request.user, besoin=besoin)
+        except ValueError:
+            messages.error(request, "Don invalide.")
+        except services.Introuvable:
+            messages.error(request, "Ce don n'existe plus.")
+        except services.ActionRefusee as exc:
+            messages.error(request, exc.message)
+        else:
+            messages.success(request, "Don réservé pour ce besoin. Le donateur doit maintenant confirmer.")
+            return redirect("asso_besoin_detail", pk=pk)
+    peut_reserver = (
+        besoin.statut == Besoin.Statut.ACTIF and besoin.quantite_restante > 0
+        and besoin.association_id == request.user.id
+    )
+    return render(request, "core/association/besoin_dons.html", {
+        "besoin": besoin, "peut_reserver": peut_reserver,
+        "donations": services.dons_pour_besoin(besoin) if peut_reserver else [],
+    })
 
 
 @role_required("association")

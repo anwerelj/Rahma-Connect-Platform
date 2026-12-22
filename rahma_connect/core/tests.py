@@ -595,6 +595,203 @@ class ForecastTests(BaseTestCase):
 
 
 # ---------------------------------------------------------------------------
+# BF4 — besoins des associations
+# ---------------------------------------------------------------------------
+
+class NeedTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.need = self.create_need()
+
+    def create_need(self, association=None, **extra):
+        champs = {"categorie": self.category, "description": "Colis pour 5 familles", "quantite": 5,
+                  "priorite": "ELEVEE", "localisation": "Tunis", **extra}
+        return services.creer_besoin(association or self.association, **champs)
+
+    def other_association(self):
+        autre = self.create_user("association", "asso2@example.com")
+        ProfilAssociation.objects.filter(utilisateur=autre).update(statut_verification="VERIFIEE")
+        return autre
+
+    def reserve(self, need=None, quantite=3, accept=True):
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(quantite=quantite)
+        reservation = services.reserver_don(don.pk, self.association, besoin=need or self.need)
+        if accept:
+            services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return don
+
+    def receive(self, don):
+        services.changer_statut_don(don.pk, "COLLECTE", self.donor)
+        services.changer_statut_don(don.pk, "RECU", self.association)
+
+    def cover(self, need=None):
+        n = services.besoins_visibles(self.association).get(pk=(need or self.need).pk)
+        return n.quantite_reservee, n.quantite_recue, n.quantite_restante, n.statut
+
+    # --- couverture ---------------------------------------------------------
+    def test_need_is_met_once_enough_is_received(self):
+        self.assertEqual(self.cover(), (0, 0, 5, "ACTIF"))
+        first = self.reserve()
+        self.assertEqual(self.cover(), (3, 0, 2, "ACTIF"))
+        self.receive(first)
+        self.assertEqual(self.cover(), (3, 3, 2, "ACTIF"))
+        self.receive(self.reserve())
+        self.assertEqual(self.cover(), (6, 6, 0, "SATISFAIT"))
+        notification = Notification.objects.get(destinataire=self.association, titre="Besoin satisfait")
+        self.assertEqual(notification.lien, reverse("asso_besoin_detail", args=[self.need.pk]))
+        services.changer_statut_don(first.pk, "DISTRIBUE", self.association)
+        self.assertEqual(self.cover(), (6, 6, 0, "SATISFAIT"))
+
+    def test_need_is_met_by_a_delivery_mission(self):
+        don = self.reserve(quantite=5)
+        mission = services.creer_mission(don.pk, self.association)
+        for etape in ("ACCEPTE", "EN_ROUTE", "RECUPERE", "EN_LIVRAISON"):
+            services.avancer_mission(mission.pk, etape, self.logistician)
+        self.assertEqual(self.cover()[3], "ACTIF")
+        services.avancer_mission(mission.pk, "LIVRE", self.logistician)
+        self.assertEqual(self.cover(), (5, 5, 0, "SATISFAIT"))
+
+    def test_refused_reservation_frees_the_need(self):
+        don = self.reserve(quantite=5, accept=False)
+        self.assertEqual(self.cover(), (5, 0, 0, "ACTIF"))
+        services.repondre_reservation(don.reservations.get().pk, "REFUSEE", self.donor)
+        self.assertEqual(self.cover(), (0, 0, 5, "ACTIF"))
+
+    # --- règles de réservation ----------------------------------------------
+    def test_reservation_rules(self):
+        don = self.create_donation()
+        autre_categorie = self.create_need(categorie=Categorie.objects.create(nom="Vêtements"))
+        annule = self.create_need()
+        services.changer_statut_besoin(annule.pk, "ANNULE", self.association)
+        couvert = self.create_need()
+        self.reserve(couvert, quantite=5, accept=False)
+        for besoin in (autre_categorie, annule, couvert):
+            with self.assertRaises(services.ActionRefusee):
+                services.reserver_don(don.pk, self.association, besoin=besoin)
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.other_association(), besoin=self.need)
+        self.set_pending(self.association)
+        with self.assertRaises(services.PermissionRefusee):
+            services.reserver_don(don.pk, self.association, besoin=self.need)
+        don.refresh_from_db()
+        self.assertEqual(don.statut, "DISPONIBLE")
+
+    # --- modification et statut ---------------------------------------------
+    def test_edit_rules(self):
+        services.modifier_besoin(self.need.pk, self.association, quantite=8, priorite="URGENTE")
+        self.need.refresh_from_db()
+        self.assertEqual((self.need.quantite, self.need.priorite), (8, "URGENTE"))
+        with self.assertRaises(services.PermissionRefusee):
+            services.modifier_besoin(self.need.pk, self.other_association(), quantite=1)
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, statut="SATISFAIT")
+        self.reserve()
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, categorie=Categorie.objects.create(nom="Maison"))
+        services.changer_statut_besoin(self.need.pk, "ANNULE", self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_besoin(self.need.pk, self.association, quantite=2)
+
+    def test_lowering_the_quantity_can_complete_the_need(self):
+        self.receive(self.reserve())
+        services.modifier_besoin(self.need.pk, self.association, quantite=3)
+        self.assertEqual(self.cover()[3], "SATISFAIT")
+
+    def test_status_changes(self):
+        for code in ("SATISFAIT", "ACTIF", "ANNULE", "ACTIF"):
+            self.assertEqual(services.changer_statut_besoin(self.need.pk, code, self.association).statut, code)
+        services.changer_statut_besoin(self.need.pk, "ANNULE", self.association)
+        with self.assertRaises(services.ActionRefusee):
+            services.changer_statut_besoin(self.need.pk, "SATISFAIT", self.association)
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_besoin(self.need.pk, "ACTIF", self.other_association())
+        with self.assertRaises(services.PermissionRefusee):
+            services.changer_statut_besoin(self.need.pk, "ACTIF", self.donor)
+
+    # --- classement des dons ------------------------------------------------
+    def test_donations_are_scored_for_the_remaining_quantity(self):
+        self.reserve()  # reste 2 à trouver
+        don = self.create_donation()
+        Don.objects.filter(pk=don.pk).update(quantite=2)
+        propose, = services.dons_pour_besoin(self.need)
+        criteres = {c["cle"]: c["points"] for c in propose.criteres}
+        self.assertEqual(propose.pk, don.pk)
+        self.assertEqual((criteres["compatibilite"], criteres["quantite"]), (35, 10))  # « colis » en commun
+        self.assertEqual(propose.score, sum(criteres.values()))
+
+    # --- pages web ----------------------------------------------------------
+    def test_web_pages(self):
+        don = self.create_donation()
+        self.client.force_login(self.association)
+        self.assertContains(self.client.get(reverse("asso_besoins")), "0 / 5")
+        url = reverse("asso_besoin_dons", args=[self.need.pk])
+        self.assertContains(self.client.get(url), "Pourquoi ce score ?")
+        detail = reverse("asso_besoin_detail", args=[self.need.pk])
+        self.assertRedirects(self.client.post(url, {"don": don.pk}), detail)
+        self.assertEqual(don.reservations.get().besoin, self.need)
+        self.assertContains(self.client.get(detail), "En attente du donateur")
+        self.assertRedirects(self.client.post(reverse("asso_besoin_modifier", args=[self.need.pk]), {
+            "categorie": self.category.pk, "description": "Colis", "quantite": 3, "priorite": "FAIBLE",
+            "localisation": "Sfax"}), detail)
+        self.assertContains(self.client.get(url), "n'attend plus de don", html=False)  # 3 réservés sur 3
+        self.post_action(self.association, "need", self.need.pk, "ANNULE")
+        self.assertEqual(self.cover()[3], "ANNULE")
+        self.assertRedirects(self.client.get(reverse("asso_besoin_modifier", args=[self.need.pk])), detail)
+
+    def test_web_pages_are_private(self):
+        noms = ("asso_besoin_detail", "asso_besoin_modifier", "asso_besoin_dons")
+        self.client.force_login(self.other_association())
+        for nom in noms:
+            self.assertEqual(self.client.get(reverse(nom, args=[self.need.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("asso_besoins")), self.need.description)
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.client.force_login(admin)
+        for nom in noms:
+            page = self.client.get(reverse(nom, args=[self.need.pk]))
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, "Réserver pour ce besoin")
+
+    # --- API ----------------------------------------------------------------
+    def test_api_full_journey(self):
+        api = APIClient()
+        api.force_authenticate(self.association)
+        r = api.post(reverse("api:besoins"), {"description": "Lait", "categorie": self.category.pk, "quantite": 3,
+                                              "localisation": "Tunis", "priorite": "URGENTE"}, format="json")
+        self.assertEqual((r.status_code, r.data["quantite_restante"], r.data["statut"]), (201, 3, "ACTIF"), r.data)
+        pk = r.data["id"]
+        liste = api.get(reverse("api:besoins"), {"statut": "ACTIF"}).data["results"]
+        self.assertEqual([b["id"] for b in liste], [pk, self.need.pk])  # urgent d'abord
+        r = api.patch(reverse("api:besoin_detail", args=[pk]), {"localisation": "Sfax"}, format="json")
+        self.assertEqual((r.data["localisation"], r.data["priorite"]), ("Sfax", "URGENTE"))
+        don = self.create_donation()
+        r = api.get(reverse("api:besoin_dons_compatibles", args=[pk]))
+        self.assertEqual(r.data[0]["id"], don.pk)
+        self.assertIn("score", r.data[0])
+        url = reverse("api:besoin_reserver", args=[pk])
+        self.assertEqual(api.post(url, {"don": 999999}, format="json").status_code, 404)
+        self.assertEqual(api.post(url, {"don": don.pk}, format="json").status_code, 201)
+        self.assertEqual(api.post(url, {"don": self.create_donation().pk}, format="json").status_code, 400)
+        detail = api.get(reverse("api:besoin_detail", args=[pk])).data
+        self.assertEqual(detail["reservations"][0]["besoin"], {"id": pk, "description": "Lait"})
+        r = api.post(reverse("api:besoin_statut", args=[pk]), {"statut": "SATISFAIT"}, format="json")
+        self.assertEqual(r.data["statut"], "SATISFAIT")
+        self.assertEqual(api.patch(reverse("api:besoin_detail", args=[pk]), {"quantite": 9}, format="json").status_code, 400)
+
+    def test_api_is_private(self):
+        api = APIClient()
+        self.assertEqual(api.get(reverse("api:besoins")).status_code, 401)
+        api.force_authenticate(self.donor)
+        self.assertEqual(api.get(reverse("api:besoins")).status_code, 403)
+        api.force_authenticate(self.other_association())
+        self.assertEqual(api.get(reverse("api:besoins")).data["count"], 0)
+        for nom in ("besoin_detail", "besoin_dons_compatibles"):
+            self.assertEqual(api.get(reverse(f"api:{nom}", args=[self.need.pk])).status_code, 404)
+        for nom in ("besoin_statut", "besoin_reserver"):
+            self.assertEqual(api.post(reverse(f"api:{nom}", args=[self.need.pk]), {}, format="json").status_code, 404)
+
+
+# ---------------------------------------------------------------------------
 # BF10 — tableaux de bord, BF13 — impact social
 # ---------------------------------------------------------------------------
 
