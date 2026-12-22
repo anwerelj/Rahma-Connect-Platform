@@ -17,7 +17,7 @@
   <div class="row-between"><h2>{% translate "Mes derniers dons" %}</h2><a href="{% url 'mes_dons' %}">{% translate "Tout voir" %} <span class="arrow" aria-hidden="true">→</span></a></div>
   <div class="list">
     {% for d in recent %}
-      <div class="list-item"><div class="grow"><strong><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></strong><small class="muted block">{{ d.ref }} · {{ d.date_publication|date:"d/m/Y" }}</small></div>
+      <div class="list-item"><div class="grow"><strong><a href="{% url 'don_detail' d.id %}"><bdi>{{ d.titre }}</bdi></a></strong><small class="muted block"><bdi>{{ d.ref }}</bdi> · {{ d.date_publication|date:"d/m/Y" }}</small></div>
         {{ d.statut|badge:"donation" }}</div>
     {% empty %}<p class="empty">{% translate "Vous n'avez pas encore publié de don." %}</p>{% endfor %}
   </div>

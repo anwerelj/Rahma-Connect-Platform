@@ -1,21 +1,22 @@
 ﻿{% extends "core/common/base.html" %}
-{% block title %}Tableau de bord{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Tableau de bord" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Administration</h1><p class="muted">Vue globale de l'activité de la plateforme.</p></div></div>
+<div class="page-head"><div><h1>{% translate "Administration" %}</h1><p class="muted">{% translate "Vue globale de l'activité de la plateforme." %}</p></div></div>
 {% include "core/partials/stat_cards.html" %}
 {% include "core/partials/charts.html" %}
 {% include "core/partials/previsions.html" with p=previsions %}
 <div class="card">
-  <div class="row-between"><h2>Impact social</h2><a href="{% url 'impact' %}">Détails →</a></div>
+  <div class="row-between"><h2>{% translate "Impact social" %}</h2><a href="{% url 'impact' %}">{% translate "Détails" %} <span class="arrow" aria-hidden="true">→</span></a></div>
   <div class="stats">
-    <div class="stat"><div><strong>{{ impact.beneficiaires_aides }}</strong><small>Bénéficiaires aidés</small></div></div>
-    <div class="stat"><div><strong>{{ impact.dons_redistribues }}</strong><small>Dons redistribués</small></div></div>
-    <div class="stat"><div><strong>{{ impact.unites_distribuees }}</strong><small>Articles distribués</small></div></div>
-    <div class="stat"><div><strong>{{ impact.demandes_satisfaites }}</strong><small>Demandes satisfaites</small></div></div>
+    <div class="stat"><div><strong>{{ impact.beneficiaires_aides }}</strong><small>{% translate "Bénéficiaires aidés" %}</small></div></div>
+    <div class="stat"><div><strong>{{ impact.dons_redistribues }}</strong><small>{% translate "Dons redistribués" %}</small></div></div>
+    <div class="stat"><div><strong>{{ impact.unites_distribuees }}</strong><small>{% translate "Articles distribués" %}</small></div></div>
+    <div class="stat"><div><strong>{{ impact.demandes_satisfaites }}</strong><small>{% translate "Demandes satisfaites" %}</small></div></div>
   </div>
 </div>
 <div class="card">
-  <h2>Demandes urgentes</h2>
-  <div class="list">{% for r in urgent %}{% include "core/partials/request_row.html" %}{% empty %}<p class="empty">Aucune demande urgente.</p>{% endfor %}</div>
+  <h2>{% translate "Demandes urgentes" %}</h2>
+  <div class="list">{% for r in urgent %}{% include "core/partials/request_row.html" %}{% empty %}<p class="empty">{% translate "Aucune demande urgente." %}</p>{% endfor %}</div>
 </div>
 {% endblock %}

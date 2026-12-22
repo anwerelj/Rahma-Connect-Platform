@@ -2,7 +2,7 @@
 {% load i18n ui %}
 {% block title %}{{ req.titre }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">{% translate "Retour" %}</a></p><h1>{{ req.titre }}</h1><p class="muted">{% blocktranslate with numero=req.id %}Demande #{{ numero }}{% endblocktranslate %} · {{ req.date_creation|date:"d/m/Y" }}</p></div>{{ req.statut|badge:"request" }}</div>
+<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">{% translate "Retour" %}</a></p><h1><bdi>{{ req.titre }}</bdi></h1><p class="muted">{% blocktranslate with numero=req.id %}Demande #{{ numero }}{% endblocktranslate %} · {{ req.date_creation|date:"d/m/Y" }}</p></div>{{ req.statut|badge:"request" }}</div>
 {% if req.statut == "REFUSE" %}
   <div class="flash flash-error">{% if req.association %}{% blocktranslate with nom=req.association.nom %}Cette demande a été refusée par {{ nom }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Cette demande a été refusée.{% endblocktranslate %}{% endif %}{% if req.motif_refus %} {% translate "Motif :" %} {{ req.motif_refus }}{% endif %}</div>
 {% elif req.statut == "ANNULEE" %}
@@ -42,7 +42,7 @@
 <div class="card">
   <h2>{% translate "Historique" %}</h2>
   <ul class="timeline">
-    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"request" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · {{ h.acteur.nom }}{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
+    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"request" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · <bdi>{{ h.acteur.nom }}</bdi>{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
     {% empty %}<li><div class="muted">{% translate "Aucun historique." %}</div></li>{% endfor %}
   </ul>
 </div>

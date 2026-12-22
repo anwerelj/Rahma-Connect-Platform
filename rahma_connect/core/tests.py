@@ -901,6 +901,63 @@ class LanguageTests(BaseTestCase):
                 self.assertContains(page, attendu)
                 self.assertAllArabic(page)
 
+    def check_arabic_pages(self, pages):
+        for nom, args, attendu in pages:
+            with self.subTest(page=nom, args=args):
+                page = self.client.get(reverse(nom, args=args))
+                self.assertContains(page, attendu)
+                self.assertAllArabic(page)
+
+    def test_association_pages_in_arabic(self):
+        self.create_donation()
+        demande = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=demande.pk).update(association=self.association)
+        self.create_request("EN_ATTENTE")
+        besoin = services.creer_besoin(
+            self.association, categorie=self.category, description="Colis", quantite=5, priorite="ELEVEE",
+            localisation="Tunis")
+        reserve = self.create_donation()
+        services.reserver_don(reserve.pk, self.association, besoin=besoin)
+        recu = self.create_donation("COLLECTE")
+        Reservation.objects.create(don=recu, association=self.association, quantite=3, statut="CONFIRMEE")
+        services.changer_statut_don(recu.pk, "RECU", self.association)
+        self.client.force_login(self.association)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "توقعات الاحتياجات"), ("asso_demandes", [], "تأكيد الرفض"),
+            ("asso_demande_dons", [demande.pk], "لماذا هذه النتيجة"), ("asso_besoins", [], "احتياج جديد"),
+            ("asso_besoin_nouveau", [], "وصف الاحتياج"), ("asso_besoin_detail", [besoin.pk], "في انتظار المتبرع"),
+            ("asso_besoin_modifier", [besoin.pk], "تعديل الاحتياج"), ("asso_besoin_dons", [besoin.pk], "حجز لهذا الاحتياج"),
+            ("dons_liste", [], "كل الفئات"), ("asso_stock", [], "مواد غذائية (تبرعات مستلمة)"),
+            ("asso_distribution", [], "في انتظار تأكيد المتبرع"),
+        ))
+
+    def test_logistics_pages_in_arabic(self):
+        don = self.create_donation()
+        reservation = services.reserver_don(don.pk, self.association)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        mission = services.creer_mission(don.pk, self.association)
+        self.client.force_login(self.logistician)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "المهام المتاحة"), ("missions", [], "المهمة رقم"),
+            ("mission_detail", [mission.pk], "قبول المهمة"),
+        ))
+
+    def test_admin_pages_in_arabic(self):
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.set_pending(self.association)
+        Signalement.objects.create(auteur=self.donor, motif="Colis abîmé", don=self.create_donation())
+        self.client.force_login(admin)
+        self.use_arabic()
+        self.check_arabic_pages((
+            ("dashboard", [], "نظرة عامة على نشاط المنصة"), ("admin_utilisateurs", [], "حظر"),
+            ("admin_associations", [], "تأكيد التحقق"), ("admin_categories", [], "إضافة فئة"),
+            ("admin_signalements", [], "تولّي المعالجة"),
+        ))
+        page = self.client.post(reverse("admin_toggle_categorie", args=[self.category.pk]), follow=True)
+        self.assertContains(page, "تم تعطيل فئة «مواد غذائية».")
+
     def test_refused_action_message_and_stored_history(self):
         don = self.create_donation("COLLECTE")
         self.client.force_login(self.donor)

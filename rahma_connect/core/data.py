@@ -5,7 +5,7 @@ data.py — Constantes d'affichage partagées par les vues et les templates.
 les templates reçoivent maintenant directement les objets du modèle.)
 """
 
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from .models import Categorie, Utilisateur
 
@@ -16,7 +16,20 @@ ROLES = dict(Utilisateur.Role.choices)
 # l'affichage (filtre `traduit`) ; une catégorie ajoutée par l'administrateur reste telle quelle.
 CATEGORIES_TRADUITES = [
     _("Alimentation"), _("Vêtements"), _("Éducation"), _("Informatique"), _("Maison"),
+    _("Repas, produits alimentaires, produits emballés"), _("Vêtements, chaussures, couvertures"),
+    _("Livres, cahiers, stylos, sacs, fournitures"), _("Ordinateurs, écrans, claviers, imprimantes"),
+    _("Meubles, équipements, literie"),
 ]
+SUFFIXE_DONS_RECUS = " (dons reçus)"  # article de stock créé par les services pour les dons reçus
+
+
+def traduire_nom(texte):
+    """Texte de la base dans la langue active s'il est connu, sinon tel quel."""
+    if not texte:
+        return texte
+    if texte.endswith(SUFFIXE_DONS_RECUS):
+        return gettext("%(categorie)s (dons reçus)") % {"categorie": gettext(texte.removesuffix(SUFFIXE_DONS_RECUS))}
+    return gettext(texte)
 
 
 def categories_actives():

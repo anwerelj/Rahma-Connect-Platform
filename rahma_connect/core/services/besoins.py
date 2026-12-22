@@ -76,7 +76,7 @@ def dons_pour_besoin(besoin):
 
     dons = dons_disponibles().filter(categorie=besoin.categorie).select_related("categorie", "donateur")
     restante = _couverture(besoin).quantite_restante
-    return classer_dons(dons, besoin, besoin.association, "l'association", quantite=restante)
+    return classer_dons(dons, besoin, besoin.association, _("l'association"), quantite=restante)
 
 
 # ---------------------------------------------------------------------------

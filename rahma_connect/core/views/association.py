@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django.utils.translation import gettext as _
 
 from .. import data as db
 from .. import services
@@ -71,13 +72,13 @@ def asso_demande_dons(request, pk):
             don_id = int(request.POST.get("don", ""))
             services.reserver_don(don_id, request.user, demande=demande)
         except ValueError:
-            messages.error(request, "Don invalide.")
+            messages.error(request, _("Don invalide."))
         except services.Introuvable:
-            messages.error(request, "Ce don n'existe plus.")
+            messages.error(request, _("Ce don n'existe plus."))
         except services.ActionRefusee as exc:
             messages.error(request, exc.message)
         else:
-            messages.success(request, "Don réservé pour cette demande. Le donateur doit maintenant confirmer.")
+            messages.success(request, _("Don réservé pour cette demande. Le donateur doit maintenant confirmer."))
             return redirect("demande_detail", pk=demande.pk)
     peut_reserver = demande.statut == DemandeAide.Statut.VALIDE and not Reservation.objects.filter(
         demande=demande, statut__in=Reservation.ACTIVES).exists()
@@ -103,10 +104,10 @@ def asso_besoin_nouveau(request):
     form = NeedForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         if request.user.is_admin:
-            messages.error(request, "Un besoin doit être déclaré depuis un compte association.")
+            messages.error(request, _("Un besoin doit être déclaré depuis un compte association."))
         else:
             services.creer_besoin(request.user, **{c: form.cleaned_data[c] for c in CHAMPS_BESOIN})
-            messages.success(request, "Besoin enregistré.")
+            messages.success(request, _("Besoin enregistré."))
             return redirect("asso_besoins")
     return render(request, "core/association/besoin_form.html", {"form": form})
 
@@ -126,7 +127,7 @@ def asso_besoin_modifier(request, pk):
     """Modification d'un besoin actif."""
     besoin = get_object_or_404(services.besoins_visibles(request.user), pk=pk)
     if besoin.statut != Besoin.Statut.ACTIF:
-        messages.error(request, "Seul un besoin actif peut être modifié. Rouvrez-le d'abord.")
+        messages.error(request, _("Seul un besoin actif peut être modifié. Rouvrez-le d'abord."))
         return redirect("asso_besoin_detail", pk=pk)
     form = NeedForm(request.POST or None, initial={c: getattr(besoin, c) for c in CHAMPS_BESOIN})
     if request.method == "POST" and form.is_valid():
@@ -135,7 +136,7 @@ def asso_besoin_modifier(request, pk):
         except services.ActionRefusee as exc:
             form.add_error(None, exc.message)
         else:
-            messages.success(request, "Besoin modifié.")
+            messages.success(request, _("Besoin modifié."))
             return redirect("asso_besoin_detail", pk=pk)
     return render(request, "core/association/besoin_form.html", {"form": form, "besoin": besoin})
 
@@ -148,13 +149,13 @@ def asso_besoin_dons(request, pk):
         try:
             services.reserver_don(int(request.POST.get("don", "")), request.user, besoin=besoin)
         except ValueError:
-            messages.error(request, "Don invalide.")
+            messages.error(request, _("Don invalide."))
         except services.Introuvable:
-            messages.error(request, "Ce don n'existe plus.")
+            messages.error(request, _("Ce don n'existe plus."))
         except services.ActionRefusee as exc:
             messages.error(request, exc.message)
         else:
-            messages.success(request, "Don réservé pour ce besoin. Le donateur doit maintenant confirmer.")
+            messages.success(request, _("Don réservé pour ce besoin. Le donateur doit maintenant confirmer."))
             return redirect("asso_besoin_detail", pk=pk)
     peut_reserver = (
         besoin.statut == Besoin.Statut.ACTIF and besoin.quantite_restante > 0
@@ -172,7 +173,7 @@ def asso_stock(request):
     form = StockForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         if request.user.is_admin:
-            messages.error(request, "Un article de stock doit être créé depuis un compte association.")
+            messages.error(request, _("Un article de stock doit être créé depuis un compte association."))
         else:
             data = form.cleaned_data
             try:
@@ -187,7 +188,7 @@ def asso_stock(request):
             except services.ActionRefusee as exc:
                 form.add_error(None, exc.message)
             else:
-                messages.success(request, "Article ajouté au stock.")
+                messages.success(request, _("Article ajouté au stock."))
                 return redirect("asso_stock")
 
     items = list(_scope(Stock.objects.select_related("categorie"), request.user))
@@ -215,11 +216,11 @@ def asso_stock_mouvement(request, pk):
         quantite = int(request.POST.get("quantite", ""))
         services.enregistrer_mouvement_stock(pk, type_mvt, quantite, request.user)
     except ValueError:
-        messages.error(request, "Quantité invalide.")
+        messages.error(request, _("Quantité invalide."))
     except (services.Introuvable, services.ActionRefusee) as exc:
-        messages.error(request, getattr(exc, "message", "Article introuvable."))
+        messages.error(request, getattr(exc, "message", _("Article introuvable.")))
     else:
-        messages.success(request, "Mouvement de stock enregistré.")
+        messages.success(request, _("Mouvement de stock enregistré."))
     return redirect("asso_stock")
 
 
@@ -232,11 +233,11 @@ def asso_stock_seuils(request, pk):
         stock_max = int(request.POST.get("stock_max", ""))
         services.modifier_seuils_stock(pk, request.user, stock_min=stock_min, stock_max=stock_max)
     except ValueError:
-        messages.error(request, "Seuils invalides.")
+        messages.error(request, _("Seuils invalides."))
     except (services.Introuvable, services.ActionRefusee) as exc:
-        messages.error(request, getattr(exc, "message", "Article introuvable."))
+        messages.error(request, getattr(exc, "message", _("Article introuvable.")))
     else:
-        messages.success(request, "Seuils de stock mis à jour.")
+        messages.success(request, _("Seuils de stock mis à jour."))
     return redirect("asso_stock")
 
 
@@ -255,8 +256,8 @@ def asso_distribution(request):
     for d in donations:
         d.reservation_confirmee = d.pk in confirmed
     board = [
-        ("Réservés", "RESERVE"), ("Collectés", "COLLECTE"),
-        ("Reçus", "RECU"), ("Distribués", "DISTRIBUE"),
+        (_("Réservés"), "RESERVE"), (_("Collectés"), "COLLECTE"),
+        (_("Reçus"), "RECU"), (_("Distribués"), "DISTRIBUE"),
     ]
     columns = [
         {"title": title, "code": code, "items": [d for d in donations if d.statut == code]}

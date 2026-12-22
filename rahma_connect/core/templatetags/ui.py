@@ -29,7 +29,7 @@ def status_label(code, kind):
 @register.filter
 def traduit(texte):
     """Traduit un texte de la base s'il est connu (ex. nom de catégorie), sinon le laisse tel quel."""
-    return _(str(texte)) if texte else texte
+    return db.traduire_nom(texte)
 
 
 # Commentaires d'historique écrits par les services : enregistrés en français, traduits ici.

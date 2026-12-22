@@ -1,19 +1,19 @@
 ﻿{% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Tableau de bord{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Tableau de bord" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Bonjour, {{ current_user.nom }}</h1><p class="muted">Vos missions de collecte et de livraison.</p></div>
-  <a class="btn btn-primary" href="{% url 'missions' %}">Voir les missions</a></div>
+<div class="page-head"><div><h1>{% blocktranslate with nom=current_user.nom %}Bonjour, {{ nom }}{% endblocktranslate %}</h1><p class="muted">{% translate "Vos missions de collecte et de livraison." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'missions' %}">{% translate "Voir les missions" %}</a></div>
 {% include "core/partials/stat_cards.html" %}
 {% include "core/partials/charts.html" %}
 <div class="grid-2">
-  <div class="card"><h2>Missions en cours</h2><div class="list">
+  <div class="card"><h2>{% translate "Missions en cours" %}</h2><div class="list">
     {% for m in recent %}
-      <div class="list-item"><div class="grow"><strong><a href="{% url 'mission_detail' m.id %}">Mission #{{ m.id }} · {{ m.don.titre }}</a></strong><small class="muted block">{{ m.point_collecte }} → {{ m.point_livraison }}</small></div>{{ m.statut|badge:"delivery" }}</div>
-    {% empty %}<p class="empty">Aucune mission en cours.</p>{% endfor %}</div></div>
-  <div class="card"><h2>Missions disponibles</h2><div class="list">
+      <div class="list-item"><div class="grow"><strong><a href="{% url 'mission_detail' m.id %}">{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></a></strong><small class="muted block"><bdi>{{ m.point_collecte }}</bdi> <span class="arrow" aria-hidden="true">→</span> <bdi>{{ m.point_livraison }}</bdi></small></div>{{ m.statut|badge:"delivery" }}</div>
+    {% empty %}<p class="empty">{% translate "Aucune mission en cours." %}</p>{% endfor %}</div></div>
+  <div class="card"><h2>{% translate "Missions disponibles" %}</h2><div class="list">
     {% for m in open_missions %}
-      <div class="list-item"><div class="grow"><strong><a href="{% url 'mission_detail' m.id %}">{{ m.don.titre }}</a></strong><small class="muted block">{{ m.point_collecte }}{% if m.distance_km is not None %} · {{ m.distance_km }} km{% endif %}</small></div><a class="btn btn-soft btn-sm" href="{% url 'mission_detail' m.id %}">Consulter</a></div>
-    {% empty %}<p class="empty">Pas de nouvelle mission.</p>{% endfor %}</div></div>
+      <div class="list-item"><div class="grow"><strong><a href="{% url 'mission_detail' m.id %}"><bdi>{{ m.don.titre }}</bdi></a></strong><small class="muted block"><bdi>{{ m.point_collecte }}</bdi>{% if m.distance_km is not None %} · {% blocktranslate with km=m.distance_km %}{{ km }} km{% endblocktranslate %}{% endif %}</small></div><a class="btn btn-soft btn-sm" href="{% url 'mission_detail' m.id %}">{% translate "Consulter" %}</a></div>
+    {% empty %}<p class="empty">{% translate "Pas de nouvelle mission." %}</p>{% endfor %}</div></div>
 </div>
 {% endblock %}

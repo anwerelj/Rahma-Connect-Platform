@@ -2,7 +2,7 @@
 {% load i18n ui %}
 {% block title %}{{ don.titre }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">{% translate "Retour" %}</a></p><h1>{{ don.titre }}</h1><p class="muted"><code>{{ don.ref }}</code> · {{ don.categorie.nom|traduit }}</p></div>{{ don.statut|badge:"donation" }}</div>
+<div class="page-head"><div><p class="crumb"><a href="javascript:history.back()">{% translate "Retour" %}</a></p><h1><bdi>{{ don.titre }}</bdi></h1><p class="muted"><code><bdi>{{ don.ref }}</bdi></code> · {{ don.categorie.nom|traduit }}</p></div>{{ don.statut|badge:"donation" }}</div>
 
 <div class="card">{% stepper "donation" don.statut %}</div>
 
@@ -13,7 +13,7 @@
     <dl class="dl">
       <dt>{% translate "Quantité" %}</dt><dd>{{ don.quantite }}</dd>
       <dt>{% translate "État" %}</dt><dd>{{ don.get_etat_display }}</dd>
-      <dt>{% translate "Localisation" %}</dt><dd>{{ don.localisation }}{% if don.distance_km is not None %} ({% blocktranslate with km=don.distance_km %}{{ km }} km{% endblocktranslate %}){% endif %}</dd>
+      <dt>{% translate "Localisation" %}</dt><dd><bdi>{{ don.localisation }}</bdi>{% if don.distance_km is not None %} ({% blocktranslate with km=don.distance_km %}{{ km }} km{% endblocktranslate %}){% endif %}</dd>
       <dt>{% translate "Donateur" %}</dt><dd>{{ don.donateur.nom }}</dd>
       <dt>{% translate "Publié le" %}</dt><dd>{{ don.date_publication|date:"d/m/Y" }}</dd>
       {% if don.date_limite %}<dt>{% translate "Date limite" %}</dt><dd class="warn">{{ don.date_limite|date:"d/m/Y" }}{% if don.est_expire %} — {% translate "expiré" %}{% endif %}</dd>{% endif %}
@@ -52,7 +52,7 @@
 <div class="card">
   <h2>{% translate "Historique des statuts" %}</h2>
   <ul class="timeline">
-    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · {{ h.acteur.nom }}{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
+    {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"donation" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · <bdi>{{ h.acteur.nom }}</bdi>{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
     {% empty %}<li><div class="muted">{% translate "Aucun historique." %}</div></li>{% endfor %}
   </ul>
 </div>

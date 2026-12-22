@@ -1,10 +1,11 @@
 ﻿{% extends "core/common/base.html" %}
-{% block title %}Stock{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Stock" %}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Stock de l'association</h1>
-    <p class="muted">Gérez vos quantités et seuils. Quand un stock passe sous le minimum, la priorité des besoins correspondants augmente.</p>
+    <h1>{% translate "Stock de l'association" %}</h1>
+    <p class="muted">{% translate "Gérez vos quantités et seuils. Quand un stock passe sous le minimum, la priorité des besoins correspondants augmente." %}</p>
   </div>
 </div>
 
@@ -12,31 +13,31 @@
   <table class="table">
     <thead>
       <tr>
-        <th>Ressource</th>
-        <th>Catégorie</th>
-        <th>Niveau</th>
-        <th>Actuel / Seuils</th>
-        <th>État</th>
-        <th>Mouvement</th>
+        <th>{% translate "Ressource" %}</th>
+        <th>{% translate "Catégorie" %}</th>
+        <th>{% translate "Niveau" %}</th>
+        <th>{% translate "Actuel / Seuils" %}</th>
+        <th>{% translate "État" %}</th>
+        <th>{% translate "Mouvement" %}</th>
       </tr>
     </thead>
     <tbody>
     {% for s in items %}
       <tr>
-        <td><strong>{{ s.nom }}</strong></td>
-        <td><span class="tag">{{ s.categorie.nom }}</span></td>
+        <td><strong>{{ s.nom|traduit }}</strong></td>
+        <td><span class="tag">{{ s.categorie.nom|traduit }}</span></td>
         <td class="level-cell"><div class="bar-track"><div class="bar-fill {% if s.est_faible %}danger{% endif %}" style="width: {{ s.pourcent }}%"></div></div></td>
         <td>
           <strong>{{ s.quantite_actuelle }}</strong>
-          <small class="muted block">Min : {{ s.stock_min }} · Max : {{ s.stock_max|default:"∞" }}</small>
+          <small class="muted block">{% translate "Min :" %} {{ s.stock_min }} · {% translate "Max :" %} {{ s.stock_max|default:"∞" }}</small>
           <form method="post" action="{% url 'asso_stock_seuils' s.pk %}" class="stock-inline" style="margin-top:.35rem">
             {% csrf_token %}
-            <input class="input" type="number" name="stock_min" min="0" value="{{ s.stock_min }}" title="Minimum" style="width:68px">
-            <input class="input" type="number" name="stock_max" min="0" value="{{ s.stock_max }}" title="Maximum" style="width:68px">
-            <button class="btn btn-ghost btn-sm" type="submit">Seuils</button>
+            <input class="input" type="number" name="stock_min" min="0" value="{{ s.stock_min }}" title="{% translate "Minimum" %}" style="width:68px">
+            <input class="input" type="number" name="stock_max" min="0" value="{{ s.stock_max }}" title="{% translate "Maximum" %}" style="width:68px">
+            <button class="btn btn-ghost btn-sm" type="submit">{% translate "Seuils" %}</button>
           </form>
         </td>
-        <td>{% if s.est_faible %}<span class="badge badge-red">Stock faible</span>{% else %}<span class="badge badge-green">OK</span>{% endif %}</td>
+        <td>{% if s.est_faible %}<span class="badge badge-red">{% translate "Stock faible" %}</span>{% else %}<span class="badge badge-green">{% translate "OK" %}</span>{% endif %}</td>
         <td>
           <form method="post" action="{% url 'asso_stock_mouvement' s.pk %}" class="stock-inline">
             {% csrf_token %}
@@ -46,12 +47,12 @@
               {% endfor %}
             </select>
             <input class="input" type="number" name="quantite" min="0" value="1" required style="width:74px">
-            <button class="btn btn-soft btn-sm" type="submit">Appliquer</button>
+            <button class="btn btn-soft btn-sm" type="submit">{% translate "Appliquer" %}</button>
           </form>
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="6"><p class="empty">Aucun article en stock pour le moment.</p></td></tr>
+      <tr><td colspan="6"><p class="empty">{% translate "Aucun article en stock pour le moment." %}</p></td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -60,35 +61,35 @@
 <div class="grid-2">
   {% if role == "association" %}
   <div class="card">
-    <h2>Ajouter un article au stock</h2>
+    <h2>{% translate "Ajouter un article au stock" %}</h2>
     <form method="post" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="flash flash-error">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
-      <button class="btn btn-primary" type="submit">Enregistrer l'article</button>
+      <button class="btn btn-primary" type="submit">{% translate "Enregistrer l'article" %}</button>
     </form>
   </div>
   {% endif %}
 
   <div class="card">
-    <h2>Derniers mouvements</h2>
+    <h2>{% translate "Derniers mouvements" %}</h2>
     <div class="list">
       {% for m in mouvements %}
         <div class="list-item">
           <div class="grow">
-            <strong>{{ m.stock.nom }}</strong> — {{ m.get_type_display }}
+            <strong>{{ m.stock.nom|traduit }}</strong> — {{ m.get_type_display }}
             <small class="muted block">
               {{ m.date|date:"d/m/Y H:i" }}
-              {% if m.don %} · Don {{ m.don.ref }}{% endif %}
-              {% if m.auteur %} · {{ m.auteur.nom }}{% endif %}
+              {% if m.don %} · {% translate "Don" %} <bdi>{{ m.don.ref }}</bdi>{% endif %}
+              {% if m.auteur %} · <bdi>{{ m.auteur.nom }}</bdi>{% endif %}
             </small>
           </div>
           <span class="badge {% if m.quantite >= 0 %}badge-green{% else %}badge-amber{% endif %}">
-            {% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}
+            <bdi dir="ltr">{% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}</bdi>
           </span>
         </div>
       {% empty %}
-        <p class="empty">Aucun mouvement enregistré.</p>
+        <p class="empty">{% translate "Aucun mouvement enregistré." %}</p>
       {% endfor %}
     </div>
   </div>

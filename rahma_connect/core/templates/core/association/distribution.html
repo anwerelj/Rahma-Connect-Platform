@@ -1,8 +1,8 @@
 ﻿{% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Collecte et distribution{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Collecte et distribution" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Collecte et distribution</h1><p class="muted">Suivez chaque don : réservé → collecté → reçu → distribué.</p></div></div>
+<div class="page-head"><div><h1>{% translate "Collecte et distribution" %}</h1><p class="muted">{% translate "Suivez chaque don : réservé → collecté → reçu → distribué." %}</p></div></div>
 <div class="board">
   {% for col in columns %}
   <section class="column">
@@ -10,22 +10,22 @@
     {% for d in col.items %}
       <div class="card mini">
         <strong><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></strong>
-        <small class="muted block">{{ d.localisation }}{% if d.distance_km is not None %} · {{ d.distance_km }} km{% endif %}</small>
+        <small class="muted block"><bdi>{{ d.localisation }}</bdi>{% if d.distance_km is not None %} · {% blocktranslate with km=d.distance_km %}{{ km }} km{% endblocktranslate %}{% endif %}</small>
         <div class="actions">
           {% if col.code == "RESERVE" %}
             {% if d.reservation_confirmee %}
-              {% include "core/partials/status_button.html" with kind="mission" pk=d.id code="CREE" label="Créer une mission" cls="btn-soft" %}
+              {% include "core/partials/status_button.html" with kind="mission" pk=d.id code="CREE" label=_("Créer une mission") cls="btn-soft" %}
             {% else %}
-              <span class="muted small">En attente de confirmation du donateur</span>
+              <span class="muted small">{% translate "En attente de confirmation du donateur" %}</span>
             {% endif %}
           {% elif col.code == "COLLECTE" %}
-            {% include "core/partials/status_button.html" with kind="donation" pk=d.id code="RECU" label="Confirmer la réception" %}
+            {% include "core/partials/status_button.html" with kind="donation" pk=d.id code="RECU" label=_("Confirmer la réception") %}
           {% elif col.code == "RECU" %}
-            {% include "core/partials/status_button.html" with kind="donation" pk=d.id code="DISTRIBUE" label="Distribuer" %}
+            {% include "core/partials/status_button.html" with kind="donation" pk=d.id code="DISTRIBUE" label=_("Distribuer") %}
           {% endif %}
         </div>
       </div>
-    {% empty %}<p class="empty small">Rien ici.</p>{% endfor %}
+    {% empty %}<p class="empty small">{% translate "Rien ici." %}</p>{% endfor %}
   </section>
   {% endfor %}
 </div>

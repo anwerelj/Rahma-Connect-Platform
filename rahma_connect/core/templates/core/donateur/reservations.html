@@ -7,7 +7,7 @@
   {% for r in items %}
     <div class="list-item">
       <div class="grow"><strong><a href="{% url 'don_detail' r.don.id %}">{{ r.don.titre }}</a></strong>
-        <small class="muted block">{{ r.association.nom }} · {% blocktranslate with n=r.quantite %}{{ n }} unité(s){% endblocktranslate %} · {{ r.date_creation|date:"d/m/Y" }}</small></div>
+        <small class="muted block"><bdi>{{ r.association.nom }}</bdi> · {% blocktranslate with n=r.quantite %}{{ n }} unité(s){% endblocktranslate %} · {{ r.date_creation|date:"d/m/Y" }}</small></div>
       {% if r.statut == "EN_ATTENTE" %}
         <span class="badge badge-amber">{% translate "En attente de votre réponse" %}</span>
         {% include "core/partials/status_button.html" with kind="reservation" pk=r.id code="CONFIRMEE" label=_("Accepter") %}

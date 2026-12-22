@@ -5,7 +5,7 @@
 
   <div class="grow">
     <strong><a href="{% url 'demande_detail' r.id %}">{{ r.titre }}</a></strong>
-    <small class="muted block">{{ r.beneficiaire.nom }} · {{ r.date_creation|date:"d/m/Y" }}</small>
+    <small class="muted block"><bdi>{{ r.beneficiaire.nom }}</bdi> · {{ r.date_creation|date:"d/m/Y" }}</small>
   </div>
 
   {{ r.priorite|badge:"priority" }}

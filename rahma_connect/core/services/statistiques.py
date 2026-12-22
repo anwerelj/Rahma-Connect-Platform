@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from ..data import traduire_nom
 from ..models import Besoin, DemandeAide, Don, Mission, Priorite, Reservation, Stock, Utilisateur
 
 R = Utilisateur.Role
@@ -230,7 +231,7 @@ def _tableau_association(user):
         ],
         "graphiques": [
             _graphique("niveau_stock", _("Niveau de stock"), [
-                {"label": s.nom, "value": s.quantite_actuelle, "alerte": s.est_faible} for s in stocks
+                {"label": traduire_nom(s.nom), "value": s.quantite_actuelle, "alerte": s.est_faible} for s in stocks
             ], vide=_("Aucun article en stock pour le moment.")),
             # Chiffres agrégés de toute la plateforme : aucune donnée personnelle.
             categories_plus_demandees(),

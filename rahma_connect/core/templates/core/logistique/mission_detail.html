@@ -1,21 +1,21 @@
 ﻿{% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Mission #{{ m.id }}{% endblock %}
+{% load i18n ui %}
+{% block title %}{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="{% url 'missions' %}">← Missions</a></p><h1>Mission #{{ m.id }} · {{ m.don.titre }}</h1><p class="muted">Don <code>{{ m.don.ref }}</code></p></div>{{ m.statut|badge:"delivery" }}</div>
+<div class="page-head"><div><p class="crumb"><a href="{% url 'missions' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Missions" %}</a></p><h1>{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></h1><p class="muted">{% translate "Don" %} <code><bdi>{{ m.don.ref }}</bdi></code></p></div>{{ m.statut|badge:"delivery" }}</div>
 <div class="card">{% stepper "delivery" m.statut %}</div>
 <div class="grid-2">
   <div class="card">
-    <h2>Itinéraire</h2>
+    <h2>{% translate "Itinéraire" %}</h2>
     <ul class="route">
-      <li><div><strong>Collecte</strong><small class="muted block">{{ m.point_collecte }}</small></div></li>
-      <li><div><strong>Livraison</strong><small class="muted block">{{ m.point_livraison }}</small></div></li>
+      <li><div><strong>{% translate "Collecte" %}</strong><small class="muted block">{{ m.point_collecte }}</small></div></li>
+      <li><div><strong>{% translate "Livraison" %}</strong><small class="muted block">{{ m.point_livraison }}</small></div></li>
     </ul>
-    {% if m.distance_km is not None %}<p class="muted">{{ m.distance_km }} km</p>{% endif %}
+    {% if m.distance_km is not None %}<p class="muted">{% blocktranslate with km=m.distance_km %}{{ km }} km{% endblocktranslate %}</p>{% endif %}
     <div class="actions">
       {% if next_step %}
         {% include "core/partials/status_button.html" with kind="delivery" pk=m.id code=next_step.0 label=next_step.1 %}
-      {% else %}<span class="badge badge-purple">Mission terminée</span>{% endif %}
+      {% else %}<span class="badge badge-purple">{% translate "Mission terminée" %}</span>{% endif %}
     </div>
   </div>
 </div>

@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Besoin, DemandeAide, Don, Mission, Reservation, Utilisateur
 from ._commun import _exiger_association_verifiee, _exiger_role, _verrouiller
@@ -128,11 +129,11 @@ def creer_mission(don_id, acteur):
 
 # Étape suivante d'une mission : (code, libellé du bouton)
 ETAPE_SUIVANTE = {
-    "CREE": ("ACCEPTE", "Accepter la mission"),
-    "ACCEPTE": ("EN_ROUTE", "Je pars vers le point de collecte"),
-    "EN_ROUTE": ("RECUPERE", "Confirmer la récupération du don"),
-    "RECUPERE": ("EN_LIVRAISON", "Démarrer la livraison"),
-    "EN_LIVRAISON": ("LIVRE", "Confirmer la livraison"),
+    "CREE": ("ACCEPTE", gettext_lazy("Accepter la mission")),
+    "ACCEPTE": ("EN_ROUTE", gettext_lazy("Je pars vers le point de collecte")),
+    "EN_ROUTE": ("RECUPERE", gettext_lazy("Confirmer la récupération du don")),
+    "RECUPERE": ("EN_LIVRAISON", gettext_lazy("Démarrer la livraison")),
+    "EN_LIVRAISON": ("LIVRE", gettext_lazy("Confirmer la livraison")),
 }
 
 

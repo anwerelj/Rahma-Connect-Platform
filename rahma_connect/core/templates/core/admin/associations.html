@@ -1,22 +1,23 @@
 ﻿{% extends "core/common/base.html" %}
-{% block title %}Associations à vérifier{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Associations à vérifier" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Associations</h1><p class="muted">Les associations inscrites sur la plateforme.</p></div></div>
+<div class="page-head"><div><h1>{% translate "Associations" %}</h1><p class="muted">{% translate "Les associations inscrites sur la plateforme." %}</p></div></div>
 <div class="card list">
   {% for a in items %}
     <div class="list-item">
-      <div class="grow"><strong>{{ a.nom }}</strong><small class="muted block">{{ a.ville }} · Inscrite le {{ a.date_joined|date:"d/m/Y" }}</small></div>
-      <span class="badge {% if a.profil_association.est_verifiee %}badge-green{% else %}badge-amber{% endif %}">{{ a.profil_association.get_statut_verification_display|default:"Profil manquant" }}</span>
+      <div class="grow"><strong><bdi>{{ a.nom }}</bdi></strong><small class="muted block"><bdi>{{ a.ville }}</bdi> · {% translate "Inscrite le" %} {{ a.date_joined|date:"d/m/Y" }}</small></div>
+      <span class="badge {% if a.profil_association.est_verifiee %}badge-green{% else %}badge-amber{% endif %}">{{ a.profil_association.get_statut_verification_display|default:_("Profil manquant") }}</span>
       {% if a.profil_association.statut_verification != "VERIFIEE" %}
         <form method="post" action="{% url 'admin_verifier_association' a.pk %}" class="inline-form">
           {% csrf_token %}
-          <button class="btn btn-primary btn-sm" type="submit" name="statut" value="VERIFIEE">Vérifier</button>
+          <button class="btn btn-primary btn-sm" type="submit" name="statut" value="VERIFIEE">{% translate "Vérifier" %}</button>
           {% if a.profil_association.statut_verification != "REFUSEE" %}
-            <button class="btn btn-danger btn-sm" type="submit" name="statut" value="REFUSEE">Refuser</button>
+            <button class="btn btn-danger btn-sm" type="submit" name="statut" value="REFUSEE">{% translate "Refuser" %}</button>
           {% endif %}
         </form>
       {% endif %}
     </div>
-  {% empty %}<p class="empty">Aucune association inscrite.</p>{% endfor %}
+  {% empty %}<p class="empty">{% translate "Aucune association inscrite." %}</p>{% endfor %}
 </div>
 {% endblock %}

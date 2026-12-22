@@ -34,8 +34,7 @@ Interface technique Django (développeurs, compte administrateur) : `/django-adm
 Le bouton « العربية / Français » change la langue (cookie d'un an) ; sans choix, celle du navigateur est utilisée,
 et le français par défaut. En arabe, la page passe de droite à gauche (`dir="rtl"`).
 
-Traduits : pages publiques, pages du donateur et du bénéficiaire, statuts, erreurs, profil et impact. Encore en français :
-pages association, logistique et administration, texte des notifications et des e-mails.
+Toutes les pages sont traduites. Encore en français : le texte des notifications et des e-mails.
 
 Ajouter un texte traduit (le texte français sert d'identifiant) :
 

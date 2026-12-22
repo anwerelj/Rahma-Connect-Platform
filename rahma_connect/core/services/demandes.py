@@ -88,9 +88,9 @@ def dons_compatibles(demande):
     dons = dons_disponibles().filter(categorie=demande.categorie).select_related("categorie", "donateur")
     association = demande.association
     if association is not None and association.latitude is not None and association.longitude is not None:
-        origine, repere = association, "l'association"
+        origine, repere = association, _("l'association")
     else:
-        origine, repere = demande, "la demande"
+        origine, repere = demande, _("la demande")
     return classer_dons(dons, demande, origine, repere)
 
 

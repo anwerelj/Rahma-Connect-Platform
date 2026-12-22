@@ -1,18 +1,18 @@
 {% extends "core/common/base.html" %}
-{% load ui %}
-{% block title %}Trouver un don{% endblock %}
+{% load i18n ui %}
+{% block title %}{% translate "Trouver un don" %}{% endblock %}
 {% block content %}
 <div class="page-head"><div>
-  <p class="crumb"><a href="{% url 'asso_besoin_detail' besoin.id %}">Retour au besoin</a></p>
-  <h1>Trouver un don pour « {{ besoin.description }} »</h1>
-  <p class="muted">{{ besoin.categorie.nom }} · reste à trouver : {{ besoin.quantite_restante }} sur {{ besoin.quantite }}</p>
+  <p class="crumb"><a href="{% url 'asso_besoin_detail' besoin.id %}">{% translate "Retour au besoin" %}</a></p>
+  <h1>{% blocktranslate with titre=besoin.description %}Trouver un don pour « {{ titre }} »{% endblocktranslate %}</h1>
+  <p class="muted">{{ besoin.categorie.nom|traduit }} · {% blocktranslate with reste=besoin.quantite_restante total=besoin.quantite %}reste à trouver : {{ reste }} sur {{ total }}{% endblocktranslate %}</p>
 </div>{{ besoin.priorite|badge:"priority" }}</div>
 
 {% if not peut_reserver %}
-  <div class="flash flash-error">Ce besoin n'attend plus de don : il n'est plus actif, ou les dons déjà réservés le couvrent.</div>
+  <div class="flash flash-error">{% translate "Ce besoin n'attend plus de don : il n'est plus actif, ou les dons déjà réservés le couvrent." %}</div>
 {% else %}
-  <p class="muted">Dons disponibles de la catégorie « {{ besoin.categorie.nom }} », du meilleur score au moins bon. Le score est une aide : c'est vous qui choisissez.
-  Un don est réservé en entier ; ce qui dépasse le besoin reste dans votre stock.</p>
+  <p class="muted">{% blocktranslate with nom=besoin.categorie.nom|traduit %}Dons disponibles de la catégorie « {{ nom }} », du meilleur score au moins bon.{% endblocktranslate %} {% translate "Le score est une aide : c'est vous qui choisissez." %}<br>
+  {% translate "Un don est réservé en entier ; ce qui dépasse le besoin reste dans votre stock." %}</p>
   <div class="cards">
   {% for d in donations %}
     <div>
@@ -20,11 +20,11 @@
       <form method="post" class="reserve-for">
         {% csrf_token %}
         <input type="hidden" name="don" value="{{ d.id }}">
-        <button class="btn btn-primary btn-block" type="submit">Réserver pour ce besoin</button>
+        <button class="btn btn-primary btn-block" type="submit">{% translate "Réserver pour ce besoin" %}</button>
       </form>
     </div>
   {% empty %}
-    <div class="card"><p class="empty">Aucun don disponible dans cette catégorie pour le moment.</p></div>
+    <div class="card"><p class="empty">{% translate "Aucun don disponible dans cette catégorie pour le moment." %}</p></div>
   {% endfor %}
   </div>
 {% endif %}

@@ -13,6 +13,8 @@ de la distance, de la quantité et de la date limite.
 """
 
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from ..models import Priorite
 from .geo import _normaliser, distance_entre
@@ -27,11 +29,11 @@ POIDS = {
 }
 
 LABELS = {
-    "compatibilite": "Compatibilité",
-    "urgence": "Urgence",
-    "distance": "Distance",
-    "quantite": "Quantité",
-    "historique": "Ancienneté / date limite",
+    "compatibilite": gettext_lazy("Compatibilité"),
+    "urgence": gettext_lazy("Urgence"),
+    "distance": gettext_lazy("Distance"),
+    "quantite": gettext_lazy("Quantité"),
+    "historique": gettext_lazy("Ancienneté / date limite"),
 }
 
 NOTE_URGENCE = {
@@ -69,28 +71,30 @@ def _compatibilite(demande, don):
     recherches = _mots(texte) - _mots(demande.categorie.nom)
     communs = recherches & _mots(don.titre)
     if communs:
-        return 1, f"Même catégorie, produit proche (« {', '.join(sorted(communs))} »)"
+        return 1, _("Même catégorie, produit proche (« %(mots)s »)") % {"mots": ", ".join(sorted(communs))}
     communs = recherches & _mots(don.description)
     if communs:
-        return 0.8, f"Même catégorie, description proche (« {', '.join(sorted(communs))} »)"
-    return 0.6, "Même catégorie"
+        return 0.8, _("Même catégorie, description proche (« %(mots)s »)") % {"mots": ", ".join(sorted(communs))}
+    return 0.6, _("Même catégorie")
 
 
 def _urgence(demande):
-    return NOTE_URGENCE[demande.priorite], f"Priorité {demande.get_priorite_display().lower()}"
+    return NOTE_URGENCE[demande.priorite], _("Priorité %(niveau)s") % {"niveau": demande.get_priorite_display().lower()}
 
 
 def _distance(km, repere):
     if km is None:
-        return 0, "Distance inconnue"
-    texte = "moins de 1" if km < 1 else str(km).replace(".", ",")
-    return max(0, 1 - km / DISTANCE_MAX_KM), f"À {texte} km de {repere}"
+        return 0, _("Distance inconnue")
+    texte = _("moins de 1") if km < 1 else str(km).replace(".", ",")
+    return max(0, 1 - km / DISTANCE_MAX_KM), _("À %(km)s km de %(lieu)s") % {"km": texte, "lieu": repere}
 
 
 def _quantite(voulue, don):
     if don.quantite >= voulue:
-        return 1, f"Quantité suffisante ({don.quantite} pour {voulue} demandé(s))"
-    return don.quantite / voulue, f"Quantité partielle ({don.quantite} sur {voulue})"
+        return 1, _("Quantité suffisante (%(offerte)s pour %(voulue)s demandé(s))") % {
+            "offerte": don.quantite, "voulue": voulue}
+    return don.quantite / voulue, _("Quantité partielle (%(offerte)s sur %(voulue)s)") % {
+        "offerte": don.quantite, "voulue": voulue}
 
 
 def _historique(demande, don):
@@ -98,27 +102,29 @@ def _historique(demande, don):
     aujourd_hui = timezone.localdate()
     attente = max(0, (aujourd_hui - timezone.localdate(demande.date_creation)).days)
     note = min(1, attente / ANCIENNETE_MAX_JOURS)
-    explication = f"En attente depuis {attente} jour(s)" if attente else "Déposé aujourd'hui"
+    explication = _("En attente depuis %(jours)s jour(s)") % {"jours": attente} if attente else _("Déposé aujourd'hui")
     if don.date_limite:
         restants = max(0, (don.date_limite - aujourd_hui).days)
         note_limite = max(0, 1 - restants / DATE_LIMITE_JOURS)
         if note_limite > note:
-            return note_limite, f"À utiliser avant le {don.date_limite:%d/%m/%Y} (éviter le gaspillage)"
+            return note_limite, _("À utiliser avant le %(date)s (éviter le gaspillage)") % {
+                "date": f"{don.date_limite:%d/%m/%Y}"}
     return note, explication
 
 
-def evaluer_don(demande, don, distance_km, repere="l'association", quantite=None):
+def evaluer_don(demande, don, distance_km, repere=None, quantite=None):
     """
     (score, critères) d'un don de la même catégorie que la demande.
 
     `quantite` : quantité recherchée (par défaut, celle de la demande).
-    `repere` : le lieu depuis lequel la distance est mesurée, pour l'explication.
+    `repere` : le lieu depuis lequel la distance est mesurée, pour l'explication
+    (par défaut, l'association).
     critères = [{cle, label, poids, points, pct, explication}], dans l'ordre des poids.
     """
     notes = {
         "compatibilite": _compatibilite(demande, don),
         "urgence": _urgence(demande),
-        "distance": _distance(distance_km, repere),
+        "distance": _distance(distance_km, repere or _("l'association")),
         "quantite": _quantite(demande.quantite if quantite is None else quantite, don),
         "historique": _historique(demande, don),
     }

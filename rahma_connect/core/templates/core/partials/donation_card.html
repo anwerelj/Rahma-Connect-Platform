@@ -9,10 +9,10 @@
     </div>
 
     <h3><a href="{% url 'don_detail' d.id %}">{{ d.titre }}</a></h3>
-    <p class="muted">{{ d.description|truncatechars:80 }}</p>
+    <p class="muted saisi">{{ d.description|truncatechars:80 }}</p>
 
     <ul class="meta">
-      <li>{{ d.localisation }}{% if d.distance_km is not None %} · {% blocktranslate with km=d.distance_km %}{{ km }} km{% endblocktranslate %}{% endif %}</li>
+      <li><bdi>{{ d.localisation }}</bdi>{% if d.distance_km is not None %} · {% blocktranslate with km=d.distance_km %}{{ km }} km{% endblocktranslate %}{% endif %}</li>
       <li>{% translate "Quantité :" %} {{ d.quantite }}</li>
       <li>{% translate "État :" %} {{ d.get_etat_display }}</li>
       {% if d.date_limite %}
