@@ -2231,3 +2231,24 @@ msgstr "أكّد %(nom)s توصيل التبرع «%(don)s»."
 
 msgid "Votre don « %(don)s » (%(ref)s) a bien été livré au bénéficiaire."
 msgstr "تم توصيل تبرعك «%(don)s» (%(ref)s) إلى المستفيد."
+
+msgid "Carte"
+msgstr "الخريطة"
+
+msgid "Votre position"
+msgstr "موقعك"
+
+msgid "Point de collecte"
+msgstr "نقطة الجمع"
+
+msgid "Point de livraison"
+msgstr "نقطة التوصيل"
+
+msgid "Carte indisponible : vérifiez votre connexion Internet."
+msgstr "الخريطة غير متاحة: تحقق من اتصالك بالإنترنت."
+
+msgid "Positions approximatives ; les trajets sont tracés à vol d'oiseau."
+msgstr "المواقع تقريبية، والمسارات مرسومة بخط مستقيم."
+
+msgid "Éléments à position inconnue ou incomplète : %(nombre)s."
+msgstr "عناصر موقعها غير معروف أو غير مكتمل: %(nombre)s."

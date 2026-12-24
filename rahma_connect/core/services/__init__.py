@@ -40,6 +40,7 @@ from .besoins import (
     dons_pour_besoin,
     modifier_besoin,
 )
+from .carte import carte_dons, carte_missions
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
     changer_statut_don,
@@ -92,7 +93,7 @@ __all__ = [
     "creer_signalement", "traiter_signalement",
     "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
     "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
-    "association_verifiee",
+    "association_verifiee", "carte_dons", "carte_missions",
     "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
     "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
     "soumettre_demande", "traiter_demande",

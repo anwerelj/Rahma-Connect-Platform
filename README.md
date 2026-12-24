@@ -51,6 +51,13 @@ Ajouter un texte traduit (le texte français sert d'identifiant) :
 Un test échoue si un texte marqué n'est pas traduit ou si le `.mo` n'est pas à jour.
 En CSS, utiliser `margin-inline-start`, `inset-inline-end`, etc. plutôt que `left` / `right`.
 
+## Carte (BF9)
+
+Les pages « Dons disponibles », « Missions » et le détail d'une mission affichent une carte (Leaflet + OpenStreetMap,
+connexion Internet nécessaire ; sinon un message la remplace). Données : `core/services/carte.py`, affichage :
+`core/static/core/js/carte.js`. Dans les listes, les positions sont arrondies à environ 100 m ; le livreur voit le
+point de collecte exact une fois la mission acceptée. Les trajets sont tracés à vol d'oiseau.
+
 ## API REST (application mobile)
 
 Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.

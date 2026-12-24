@@ -8,6 +8,7 @@
   <a class="chip {% if tab == 'mes' %}on{% endif %}" href="?onglet=mes">{% translate "Mes missions" %}</a>
   <a class="chip {% if tab == 'terminees' %}on{% endif %}" href="?onglet=terminees">{% translate "Terminées" %}</a>
 </div>
+{% include "core/partials/carte.html" %}
 <div class="cards">
   {% for m in missions %}
   <article class="card">
