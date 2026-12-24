@@ -114,6 +114,26 @@ def missions_visibles(user):
     return qs.none()
 
 
+def avec_distance_livreur(missions, user):
+    """
+    Ajoute à chaque mission `distance_livreur_km` : de la position enregistrée de `user`
+    au point de collecte. None si une position manque ou si le don est déjà récupéré.
+    """
+    M = Mission.Statut
+    missions = list(missions)
+    for mission in missions:
+        a_collecter = mission.statut in (M.CREE, M.ACCEPTE, M.EN_ROUTE)
+        mission.distance_livreur_km = distance_entre(user, mission.don) if a_collecter else None
+    return missions
+
+
+def missions_libres(user):
+    """Missions sans livreur, les plus proches de `user` d'abord (distance inconnue : à la fin)."""
+    missions = avec_distance_livreur(missions_visibles(user).filter(livreur__isnull=True), user)
+    missions.sort(key=lambda m: (m.distance_livreur_km is None, m.distance_livreur_km or 0))
+    return missions
+
+
 @transaction.atomic
 def creer_mission(don_id, acteur):
     """L'association crée une mission pour un don dont la réservation est confirmée."""
@@ -141,10 +161,13 @@ def creer_mission(don_id, acteur):
     )
     enregistrer_historique(mission, "", mission.statut, acteur)
     for livreur in Utilisateur.objects.filter(role=R.LOGISTIQUE, is_active=True):
-        notifier(livreur, gettext_lazy("Nouvelle mission disponible"),
-                 gettext_lazy("Collecte : %(collecte)s → Livraison : %(livraison)s."),
+        km = distance_entre(livreur, don)
+        message = gettext_lazy("Collecte : %(collecte)s → Livraison : %(livraison)s.")
+        if km is not None:
+            message = gettext_lazy("Collecte : %(collecte)s (à %(km)s km de vous) → Livraison : %(livraison)s.")
+        notifier(livreur, gettext_lazy("Nouvelle mission disponible"), message,
                  reverse("mission_detail", args=[mission.pk]),
-                 collecte=mission.point_collecte, livraison=mission.point_livraison)
+                 collecte=mission.point_collecte, livraison=mission.point_livraison, km=str(km).replace(".", ","))
     return mission
 
 

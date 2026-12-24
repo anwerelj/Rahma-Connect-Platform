@@ -12,7 +12,8 @@
       <li><div><strong>{% translate "Collecte" %}</strong><small class="muted block">{{ m.point_collecte }}</small></div></li>
       <li><div><strong>{% translate "Livraison" %}</strong><small class="muted block">{{ m.point_livraison }}</small></div></li>
     </ul>
-    {% if m.distance_km is not None %}<p class="muted">{% blocktranslate with km=m.distance_km %}{{ km }} km{% endblocktranslate %}</p>{% endif %}
+    {% if m.distance_livreur_km is not None %}<p><strong>📍 {% blocktranslate with km=m.distance_livreur_km %}Collecte à {{ km }} km de vous{% endblocktranslate %}</strong></p>{% endif %}
+    {% if m.distance_km is not None %}<p class="muted">{% blocktranslate with km=m.distance_km %}Trajet collecte – livraison : {{ km }} km{% endblocktranslate %}</p>{% endif %}
     <div class="actions">
       {% if next_step %}
         {% include "core/partials/status_button.html" with kind="delivery" pk=m.id code=next_step.0 label=next_step.1 %}

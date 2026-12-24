@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 
 from ..decorators import role_required
 from ..models import Mission
-from ..services import ETAPE_SUIVANTE, carte_missions, missions_visibles
+from ..services import ETAPE_SUIVANTE, avec_distance_livreur, carte_missions, missions_libres, missions_visibles
 
 
 @role_required("logistique")
@@ -18,12 +18,14 @@ def missions(request):
     qs = Mission.objects.select_related("don", "livreur", "association")
     tab = request.GET.get("onglet", "dispo")
     if tab == "mes":
-        shown = qs.filter(livreur=request.user).exclude(statut=Mission.Statut.LIVRE)
+        shown = avec_distance_livreur(
+            qs.filter(livreur=request.user).exclude(statut=Mission.Statut.LIVRE), request.user,
+        )
     elif tab == "terminees":
         shown = qs.filter(livreur=request.user, statut=Mission.Statut.LIVRE)
     else:
         tab = "dispo"
-        shown = qs.filter(livreur__isnull=True)
+        shown = missions_libres(request.user)
     return render(request, "core/logistique/missions.html", {
         "missions": shown, "tab": tab, "carte": carte_missions(shown, request.user),
     })
@@ -38,6 +40,7 @@ def mission_detail(request, pk):
         get_object_or_404(Mission, pk=pk)
         messages.error(request, _("Cette mission est assignée à un autre livreur."))
         return redirect("missions")
+    avec_distance_livreur([mission], request.user)
     return render(request, "core/logistique/mission_detail.html", {
         "m": mission, "next_step": ETAPE_SUIVANTE.get(mission.statut),
         "carte": carte_missions([mission], request.user),
