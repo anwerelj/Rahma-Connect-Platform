@@ -60,6 +60,8 @@ point de collecte exact une fois la mission acceptée. Les trajets sont tracés 
 
 ## API REST (application mobile)
 
+Équipe mobile : commencer par [MOBILE_API_GUIDE.md](MOBILE_API_GUIDE.md) (connexion au serveur, jetons, exemples, parcours complet).
+
 Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
 Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque refresh renvoie un nouveau refresh token).
 
