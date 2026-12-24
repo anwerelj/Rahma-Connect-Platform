@@ -25,7 +25,7 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 | **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **218** now | Part 8 |
+| **Automated tests** | 96 before, **220** now | Part 8 |
 
 ---
 
@@ -326,7 +326,7 @@ cd rahma_connect
 python manage.py test core
 ```
 
-→ After a few seconds: **`Ran 218 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 220 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -343,7 +343,7 @@ python manage.py test core.tests.QrScanTests
 | Stock | `core.tests.StockSyncTests` | 3 |
 | Deliveries (API) | `core.tests.ApiReservationMissionTests` | 6 |
 | QR code | `core.tests.QrScanTests` | 12 |
-| Location | `core.tests.GeolocationFormTests` | 8 |
+| Location | `core.tests.GeolocationFormTests` | 10 |
 | Map | `core.tests.MapTests` | 4 |
 | Nearest driver | `core.tests.NearestDriverTests` | 4 |
 | Matching score | `core.tests.MatchingScoreTests` | 12 |
@@ -351,13 +351,13 @@ python manage.py test core.tests.QrScanTests
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 218.
+The table shows the main groups; the full command runs all 220.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 218 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 220 tests.
 
 **Next:**
 - Mobile app: connect it to the API

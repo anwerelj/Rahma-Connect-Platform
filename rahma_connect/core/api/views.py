@@ -19,6 +19,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .. import data as db
 from .. import services
+from ..services.geo import completer_position
 from .serializers import (
     CategorieSerializer,
     ChangementMotDePasseSerializer,
@@ -49,7 +50,7 @@ class LoginView(TokenObtainPairView):
 
 
 class RegisterView(APIView):
-    """POST {nom, email, password, role, telephone?, ville?, langue?, profil?} → 201 {access, refresh, user}"""
+    """POST {nom, email, password, role, telephone?, ville?, latitude?, longitude?, langue?, profil?} → 201 {access, refresh, user}"""
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
@@ -58,7 +59,8 @@ class RegisterView(APIView):
         serializer = InscriptionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            user = services.inscrire_utilisateur(**{"langue": get_language(), **serializer.validated_data})
+            donnees = completer_position(serializer.validated_data, "ville")
+            user = services.inscrire_utilisateur(**{"langue": get_language(), **donnees})
         except services.ActionRefusee as exc:
             return _refus(exc)
         return Response(
@@ -88,7 +90,8 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def perform_update(self, serializer):
         # Passe par la couche services (mêmes règles que la page web "Mon profil").
-        services.mettre_a_jour_profil(self.request.user, **serializer.validated_data)
+        user = self.request.user
+        services.mettre_a_jour_profil(user, **completer_position(serializer.validated_data, "ville", user))
 
     def update(self, request, *args, **kwargs):
         try:

@@ -90,6 +90,10 @@ class InscriptionSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=ROLES_INSCRIPTION)
     telephone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     ville = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                        min_value=-90, max_value=90)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True,
+                                         min_value=-180, max_value=180)
     langue = serializers.ChoiceField(choices=Utilisateur.Langue.choices, required=False)
     profil = serializers.DictField(required=False)
 

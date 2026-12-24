@@ -393,6 +393,67 @@ class GeolocationFormTests(BaseTestCase):
         })
         self.assertEqual(self.coords(self.association), self.SFAX)
 
+    def test_api_sign_up_and_profile_position(self):
+        api = APIClient()
+        base = {"nom": "M", "password": PASSWORD, "role": "donateur"}
+
+        def inscrire(email, **extra):
+            r = api.post(reverse("api:register"), {**base, "email": email, **extra}, format="json")
+            self.assertEqual(r.status_code, 201, r.data)
+            return Utilisateur.objects.get(email=email)
+
+        user = inscrire("ville@example.com", ville="Sfax")
+        self.assertEqual(self.coords(user), self.SFAX)
+        gps = inscrire("gps@example.com", ville="Sfax", latitude="36.5", longitude="10.25")
+        self.assertEqual(self.coords(gps), (Decimal("36.5"), Decimal("10.25")))
+        self.assertEqual(self.coords(inscrire("rien@example.com")), (None, None))
+        r = api.post(reverse("api:register"), {**base, "email": "x@example.com", "latitude": "999"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+        def modifier(**champs):
+            self.assertEqual(api.patch(reverse("api:me"), champs, format="json").status_code, 200)
+            return self.coords(gps)
+
+        api.force_authenticate(gps)
+        precis = (Decimal("36.5"), Decimal("10.25"))
+        self.assertEqual(modifier(telephone="1"), precis)
+        self.assertEqual(modifier(ville="sfax", latitude=None, longitude=None), precis)  # même ville : GPS gardé
+        self.assertEqual(modifier(ville="Quelque part"), precis)  # lieu inconnu, comme sur le web
+        self.assertEqual(modifier(ville="Sfax"), self.SFAX)
+        self.assertEqual(modifier(ville="Tunis", latitude="36.5", longitude="10.25"), precis)
+        # Compte créé avant cette règle : une ville mais pas de position.
+        Utilisateur.objects.filter(pk=gps.pk).update(ville="Sfax", latitude=None, longitude=None)
+        gps.refresh_from_db()
+        self.assertEqual(modifier(ville="Sfax"), self.SFAX)
+
+    def test_api_donation_and_request_position(self):
+        api = APIClient()
+        for user, url, detail, extra in (
+            (self.donor, "api:dons", "api:don_detail", {"etat": "Bon"}),
+            (self.beneficiary, "api:demandes", "api:demande_detail", {"motif": "Hiver"}),
+        ):
+            with self.subTest(url=url):
+                Utilisateur.objects.filter(pk=user.pk).update(latitude=36.8, longitude=10.17)
+                user.refresh_from_db()
+                api.force_authenticate(user)
+                data = {"titre": "T", "categorie": self.category.pk, "description": "D", "quantite": 1, **extra}
+
+                def position(r):
+                    self.assertIn(r.status_code, (200, 201), r.data)
+                    return Decimal(r.data["latitude"]), Decimal(r.data["longitude"])
+
+                cree = api.post(reverse(url), {**data, "localisation": "Sfax"}, format="json")
+                self.assertEqual(position(cree), self.SFAX)
+                inconnu = api.post(reverse(url), {**data, "localisation": "Mon quartier"}, format="json")
+                self.assertEqual(position(inconnu), (Decimal("36.8"), Decimal("10.17")))
+                lien = reverse(detail, args=[cree.data["id"]])
+                gps = {"latitude": "35.1", "longitude": "9.5"}
+                self.assertEqual(position(api.patch(lien, gps, format="json")), (Decimal("35.1"), Decimal("9.5")))
+                self.assertEqual(position(api.patch(lien, {"localisation": "Sfax", "titre": "U"}, format="json")),
+                                 (Decimal("35.1"), Decimal("9.5")))
+                self.assertEqual(position(api.patch(lien, {"localisation": "Tunis"}, format="json")),
+                                 (Decimal("36.8065"), Decimal("10.1815")))
+
     def test_forms_show_position_button_hooks(self):
         self.client.force_login(self.donor)
         html = self.client.get(reverse("don_nouveau")).content.decode()

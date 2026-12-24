@@ -93,3 +93,23 @@ def coordonnees_ville(texte):
             lat, lon = VILLES_TN[_NOMS[nom]]
             return Decimal(str(lat)), Decimal(str(lon))
     return None
+
+
+def completer_position(champs, champ_lieu="localisation", objet=None):
+    """
+    Position des données reçues par l'API, comme dans les formulaires web : le GPS s'il est
+    envoyé, sinon la ville citée dans `champ_lieu`. Lieu inconnu, ou inchangé pour un `objet`
+    déjà placé : aucune position dans le résultat, pour garder celle enregistrée (souvent un GPS).
+    """
+    champs = dict(champs)
+    if champ_lieu not in champs or (champs.get("latitude") is not None and champs.get("longitude") is not None):
+        return champs
+    champs.pop("latitude", None)
+    champs.pop("longitude", None)
+    lieu = champs[champ_lieu]
+    deja_place = objet is not None and objet.latitude is not None and objet.longitude is not None
+    if not deja_place or _normaliser(lieu) != _normaliser(getattr(objet, champ_lieu)):
+        position = coordonnees_ville(lieu)
+        if position:
+            champs["latitude"], champs["longitude"] = position
+    return champs

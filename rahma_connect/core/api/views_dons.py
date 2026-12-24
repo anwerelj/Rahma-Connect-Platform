@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from .. import data as db
 from .. import services
 from ..models import Don, Utilisateur
-from ..services.geo import distance_entre
+from ..services.geo import completer_position, distance_entre
 from .serializers_dons import (
     ChangementStatutDonSerializer,
     DonEcritureSerializer,
@@ -65,7 +65,7 @@ class DonListCreateView(generics.ListAPIView):
     def post(self, request):
         serializer = DonEcritureSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = dict(serializer.validated_data)
+        data = completer_position(serializer.validated_data)
         data.pop("supprimer_photo", None)
         try:
             don = services.publier_don(request.user, **data)
@@ -96,7 +96,7 @@ class DonDetailView(APIView):
         don = self._don(request, pk)
         serializer = DonEcritureSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        data = dict(serializer.validated_data)
+        data = completer_position(serializer.validated_data, objet=don)
         try:
             don = services.modifier_don(
                 don.pk, request.user,
