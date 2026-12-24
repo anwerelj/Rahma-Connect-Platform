@@ -2,7 +2,7 @@
 
 A step-by-step script to **run the project and see everything we built**. It follows **one real story**: Amel, a student, asks for a laptop and receives it. Around that story, short parts show the rest.
 
-- **Duration:** about 30 min, plus 10 min of preparation.
+- **Duration:** about 35 min, plus 10 min of preparation.
 - **How to read it:** do the numbered steps in order. The text after → is what you should see.
 - **In a hurry?** Do Part 0, then Part 4. That is the heart of the project.
 
@@ -14,23 +14,24 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 |---|---|---|
 | **French / Arabic** (BF12) | The whole site in both languages, right to left in Arabic | Part 2 |
 | **Location** (BF9) | "Utiliser ma position" button, distances in km | Part 3 |
+| **Map** (BF9) | Donations and missions on a map | Parts 3 and 4 |
 | **QR code** (BF11) | Confirm collection and delivery with the donation's code | Parts 3, 4 and 5 |
 | **Matching score** (AI) | Each donation gets a score out of 100, with the reasons | Part 4 |
-| **Deliveries** (BF6) | Missions for the driver, on the web and in the API | Part 4 |
+| **Deliveries** (BF6) | Missions for the driver, closest first, with the distance | Part 4 |
 | **Notifications** (BF7) | The 🔔 bell updates by itself | Part 4 |
 | **Association needs** (BF4) | Declare a need and reserve donations for it | Part 5 |
 | **Stock** (BF5) | Quantities update automatically, low-stock alerts | Part 5 |
 | **Admin** (BF8) | Block accounts, verify associations, handle reports | Part 6 |
-| **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page | Part 6 |
+| **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **209** now | Part 8 |
+| **Automated tests** | 96 before, **218** now | Part 8 |
 
 ---
 
 ## Part 0: Preparation (before the meeting, ~10 min)
 
-You need **Python 3.12 or newer** and **Git**. Run the commands one at a time in PowerShell.
+You need **Python 3.12 or newer**, **Git**, and an Internet connection during the demo (for the map). Run the commands one at a time in PowerShell.
 
 ### 0.1 Get the latest version
 
@@ -147,7 +148,8 @@ Same password for all of them except the admin: **`RahmaDemo2026!`**
 
 **2.2 Forgotten password**
 1. On the login page, click **Mot de passe oublié** and enter `donateur@demo.tn`.
-2. Look at the PowerShell window → the email with the reset link is there.
+2. Look at the PowerShell window → the email with the reset link is there, on one line.
+3. Open the link with `Ctrl` + click, or copy it into the browser → the new password form opens. **Don't save a new password**: this account is used again in Part 3.
 
 > "The page answers the same thing for an unknown email, so nobody can find out who is registered."
 
@@ -157,7 +159,7 @@ Same password for all of them except the admin: **`RahmaDemo2026!`**
 
 ---
 
-## Part 3: Donations and QR code, BF2 + BF9 + BF11 (4 min)
+## Part 3: Donations, QR code and map, BF2 + BF9 + BF11 (5 min)
 
 Log in as **`donateur@demo.tn`**.
 
@@ -169,6 +171,12 @@ Log in as **`donateur@demo.tn`**.
 > "The donor prints the QR code and sticks it on the parcel. A donation can be edited only until an association reserves it."
 
 **Security check:** log in as **`association2@demo.tn`**, open **Dons disponibles** and click **Réserver** on a donation → refused: *"Votre association doit être vérifiée par un administrateur pour réserver des dons."*
+
+**The map** 🆕
+1. Log in as **`association@demo.tn`** and open **Dons disponibles** → a map shows the donations and the association's own position.
+2. Click the pin marked **3**, in Ariana → the three donations there, each with its distance and a link.
+
+> "In this list, positions are rounded to about 100 metres, so a donor's exact address isn't shown on the map."
 
 ---
 
@@ -197,11 +205,13 @@ Log in as **`donateur@demo.tn`**.
 
 **Step 5. The driver collects it, with the QR code** 🆕
 1. As `association@demo.tn`, open **Collecte et distribution** and click **Créer une mission** on the laptop.
-2. As `livreur@demo.tn`, open **Missions** and open the new mission.
+2. As `livreur@demo.tn`, open **Missions** → the map shows the route, and the mission says *"Collecte à 13,5 km de vous"*. Open it.
 3. Click **Accepter la mission**, then **Je pars vers le point de collecte**.
 4. **Copy the reference** shown under the title (`RAHMA-DON-2026-0003`). You need it here and in step 6.
 5. Click **Scanner un QR code**, paste the reference and click **Confirmer** → *"Collecte confirmée."*
 6. On the mission, click **Démarrer la livraison**.
+
+> "Free missions are sorted by distance, closest first. Once a driver accepts one, the other drivers can't open it any more."
 
 > "On a phone, the driver scans the parcel. If the camera can't read it, they type the reference, as we just did."
 
@@ -247,7 +257,9 @@ Here the donor hands the donation over directly, without a driver.
 2. Open **Associations** and click **Vérifier** on *Croissant Solidaire Sfax* → it can now reserve donations.
 3. Open **Utilisateurs** → each account has a **Bloquer** button.
 4. Open **Tableau de bord** → figures, charts and **Prévision des besoins** for next month.
-5. Open **Impact** → people helped, donations redistributed, deliveries made.
+5. Open **Impact** → people helped, donations redistributed, deliveries made, and **Repas sauvés (estimation)**: **12**.
+
+> "Meals saved is an estimate: one distributed food item counts as one meal. The page explains how each figure is calculated."
 
 > "The forecast is marked *Données de démonstration*, because it needs at least three full months of real requests."
 
@@ -314,7 +326,7 @@ cd rahma_connect
 python manage.py test core
 ```
 
-→ After a few seconds: **`Ran 209 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 218 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -324,7 +336,7 @@ python manage.py test core.tests.QrScanTests
 
 | Subject | Name to use | Tests |
 |---|---|---|
-| Accounts | `core.tests.AccountTests` | 13 |
+| Accounts | `core.tests.AccountTests` | 14 |
 | Donations | `core.tests.DonationBF2Tests` | 11 |
 | Help requests | `core.tests.HelpRequestBF3Tests` | 16 |
 | Needs | `core.tests.NeedTests` | 12 |
@@ -332,24 +344,24 @@ python manage.py test core.tests.QrScanTests
 | Deliveries (API) | `core.tests.ApiReservationMissionTests` | 6 |
 | QR code | `core.tests.QrScanTests` | 12 |
 | Location | `core.tests.GeolocationFormTests` | 8 |
+| Map | `core.tests.MapTests` | 4 |
+| Nearest driver | `core.tests.NearestDriverTests` | 4 |
 | Matching score | `core.tests.MatchingScoreTests` | 12 |
 | Forecast | `core.tests.ForecastTests` | 9 |
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 209.
+The table shows the main groups; the full command runs all 218.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the forecast, French and Arabic, and 209 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 218 tests.
 
 **Next:**
-- Move from SQLite to PostgreSQL
-- Small additions: map, nearest driver, "meals saved" figure
-- Put the site online with HTTPS, then test the QR camera on a real phone
 - Mobile app: connect it to the API
+- Move from SQLite to PostgreSQL, if the project requires it
 
 ---
 
@@ -377,6 +389,8 @@ Rename-Item db.before-demo.sqlite3 db.sqlite3
 | The site is in Arabic | Click **Français** at the top |
 | "Aucun don à confirmer ne correspond à ce code" | Wrong reference, or you are logged in as someone who isn't part of this donation |
 | "Indiquez d'abord votre départ vers le point de collecte" | The driver must click **Je pars vers le point de collecte** first |
+| "Carte indisponible" instead of the map | No Internet connection. Everything else still works. |
+| The reset link sends you to the dashboard | You are still logged in: log out, then open the link again |
 | No camera button on the scan page | Normal on most computers: type the reference |
 | The laptop isn't in **Trouver un don** | It's already reserved: start the demo again |
 | Accents look strange in PowerShell (`Ã©tudes`) | Only a display problem in PowerShell. The data is correct. |
