@@ -815,6 +815,63 @@ class NeedTests(BaseTestCase):
 # BF12 — interface en français et en arabe
 # ---------------------------------------------------------------------------
 
+class MapTests(BaseTestCase):
+    """Cartes des dons et des missions (BF9)."""
+    def setUp(self):
+        super().setUp()
+        self.asso = self.create_user("association", "carte-asso@example.com", ville="Sfax",
+                                     latitude=Decimal("34.7406"), longitude=Decimal("10.7603"))
+        ProfilAssociation.objects.filter(utilisateur=self.asso).update(statut_verification="VERIFIEE")
+        self.livreur = self.create_user("logistique", "carte-livreur@example.com")
+        self.don = self.create_donation()
+        Don.objects.filter(pk=self.don.pk).update(latitude=Decimal("36.812345"), longitude=Decimal("10.187654"))
+
+    def carte(self, user, nom, *args, **params):
+        self.client.force_login(user)
+        response = self.client.get(reverse(nom, args=args), params)
+        self.assertEqual(response.status_code, 200)
+        return response.context["carte"]
+
+    def creer_mission(self):
+        reservation = services.reserver_don(self.don.pk, self.asso)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return services.creer_mission(self.don.pk, self.asso)
+
+    def test_donations_are_grouped_and_rounded(self):
+        Don.objects.create(titre="</script><b>Pain", categorie=self.category, description="x", quantite=1, etat="Bon",
+                           localisation="Tunis", donateur=self.donor, latitude=Decimal("36.8124"),
+                           longitude=Decimal("10.1879"))
+        self.create_donation()  # sans coordonnées
+        carte = self.carte(self.asso, "dons_liste")
+        self.assertEqual([p["type"] for p in carte["points"]], ["don", "moi"])
+        self.assertEqual(carte["points"][0]["position"], [36.812, 10.188])
+        self.assertEqual(len(carte["points"][0]["items"]), 2)
+        self.assertEqual(carte["sans_position"], 1)
+        page = self.client.get(reverse("dons_liste"))
+        self.assertContains(page, 'id="carte"')
+        self.assertNotContains(page, "</script><b>")
+
+    def test_no_map_without_positions(self):
+        Don.objects.update(latitude=None, longitude=None)
+        self.assertIsNone(self.carte(self.asso, "dons_liste"))
+        self.assertNotContains(self.client.get(reverse("dons_liste")), 'id="carte"')
+
+    def test_mission_position_is_exact_only_once_accepted(self):
+        mission = self.creer_mission()
+        carte = self.carte(self.livreur, "missions")
+        self.assertEqual([p["type"] for p in carte["points"]], ["collecte", "livraison"])
+        self.assertEqual(carte["trajets"], [[[36.812, 10.188], [34.7406, 10.7603]]])
+        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+        carte = self.carte(self.livreur, "mission_detail", mission.pk)
+        self.assertEqual(carte["points"][0]["position"], [36.812345, 10.187654])
+
+    def test_other_driver_never_sees_the_positions(self):
+        mission = self.creer_mission()
+        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+        autre = self.create_user("logistique", "carte-autre@example.com")
+        self.assertIsNone(self.carte(autre, "mission_detail", mission.pk))
+
+
 class LanguageTests(BaseTestCase):
     def tearDown(self):
         activate("fr")  # le client de test laisse active la langue de la dernière requête

@@ -744,3 +744,21 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .scan-camera { margin-bottom: 1.1rem; }
 .scan-camera video { width: 100%; max-width: 420px; border-radius: 12px; margin-bottom: .7rem; background: #000; }
 .scan-camera video[hidden] { display: none; }
+
+/* Carte des dons et des missions (BF9) */
+.carte-bloc { margin-bottom: 1.1rem; }
+.carte { height: 360px; border-radius: 12px; z-index: 0; }
+.carte[hidden] { display: none; }
+.carte-pin, .carte .carte-pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .5); color: #fff; font-size: .8rem; font-weight: 700; }
+.carte-don { background: #0f5b4a; }
+.carte-collecte { background: #8a5a06; }
+.carte-livraison { background: #6a3fa0; }
+.carte-moi { background: #1f5aa6; }
+.carte-legende { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; list-style: none; margin: .8rem 0 .4rem; padding: 0; font-size: .88rem; }
+.carte-legende li { display: flex; align-items: center; gap: .4rem; }
+.carte-legende li[hidden], .carte-legende[hidden] { display: none; }
+.carte-legende .carte-pin { width: 16px; height: 16px; border-width: 2px; }
+.carte-liste { list-style: none; margin: 0; padding: 0; }
+.carte-liste li + li { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.carte .leaflet-popup-content-wrapper, .carte .leaflet-popup-tip { background: var(--surface); color: var(--ink); }
+.carte .leaflet-popup-content a { color: var(--ink); font-weight: 600; text-decoration: underline; }

@@ -4,6 +4,7 @@
 {% block content %}
 <div class="page-head"><div><p class="crumb"><a href="{% url 'missions' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Missions" %}</a></p><h1>{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></h1><p class="muted">{% translate "Don" %} <code><bdi>{{ m.don.ref }}</bdi></code></p></div>{{ m.statut|badge:"delivery" }}</div>
 <div class="card">{% stepper "delivery" m.statut %}</div>
+{% include "core/partials/carte.html" %}
 <div class="grid-2">
   <div class="card">
     <h2>{% translate "Itinéraire" %}</h2>
