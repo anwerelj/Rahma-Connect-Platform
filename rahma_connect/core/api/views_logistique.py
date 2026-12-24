@@ -4,7 +4,6 @@ API mobile — réservations (BF4), missions de livraison (BF6) et scan des QR c
 Mêmes règles que le web : toutes les écritures passent par core.services.
 """
 
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -88,20 +87,6 @@ class ReservationReponseView(APIView):
 # Missions de livraison (BF6)
 # ---------------------------------------------------------------------------
 
-def _missions_visibles(user):
-    """
-    Livreur : missions libres + les siennes ; association : celles de ses dons ; admin : toutes.
-    """
-    qs = Mission.objects.select_related("don", "association", "livreur")
-    if user.is_admin:
-        return qs
-    if user.role == R.LOGISTIQUE:
-        return qs.filter(Q(livreur__isnull=True) | Q(livreur=user))
-    if user.role == R.ASSOCIATION:
-        return qs.filter(association=user)
-    return qs.none()
-
-
 class MissionListCreateView(generics.ListAPIView):
     """
     GET  : missions visibles.
@@ -117,7 +102,7 @@ class MissionListCreateView(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        qs = _missions_visibles(user)
+        qs = services.missions_visibles(user)
         if user.role == R.LOGISTIQUE and not user.is_admin:
             onglet = self.request.query_params.get("onglet", "dispo")
             if onglet == "mes":
@@ -146,7 +131,7 @@ class MissionDetailView(APIView):
     """GET : détail d'une mission + historique + étape suivante."""
 
     def get(self, request, pk):
-        mission = get_object_or_404(_missions_visibles(request.user), pk=pk)
+        mission = get_object_or_404(services.missions_visibles(request.user), pk=pk)
         return Response(_avec_historique(MissionSerializer, mission))
 
 
@@ -158,7 +143,7 @@ class MissionAvancerView(APIView):
     """
 
     def post(self, request, pk):
-        get_object_or_404(_missions_visibles(request.user), pk=pk)
+        get_object_or_404(services.missions_visibles(request.user), pk=pk)
         serializer = AvancementMissionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

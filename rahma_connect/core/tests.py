@@ -865,11 +865,27 @@ class MapTests(BaseTestCase):
         carte = self.carte(self.livreur, "mission_detail", mission.pk)
         self.assertEqual(carte["points"][0]["position"], [36.812345, 10.187654])
 
-    def test_other_driver_never_sees_the_positions(self):
-        mission = self.creer_mission()
-        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+    def test_mission_taken_by_another_driver_is_hidden(self):
         autre = self.create_user("logistique", "carte-autre@example.com")
-        self.assertIsNone(self.carte(autre, "mission_detail", mission.pk))
+        mission = self.creer_mission()
+        url = reverse("mission_detail", args=[mission.pk])
+        notification = autre.notifications.get(lien=url)
+        self.client.force_login(autre)
+        self.assertEqual(self.client.get(url).status_code, 200)  # encore libre
+
+        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+        response = self.client.get(url, follow=True)
+        self.assertRedirects(response, reverse("missions"))
+        self.assertContains(response, "assignée à un autre livreur")
+        self.assertNotContains(response, self.don.titre)
+        detail = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertNotIn("linked_mission", detail.context)
+        self.assertEqual(self.client.get(reverse("mission_detail", args=[99999])).status_code, 404)
+
+        admin = Utilisateur.objects.create_superuser(email="carte-admin@example.com", password=PASSWORD, nom="Admin")
+        for user in (self.livreur, admin):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 200)
 
 
 class LanguageTests(BaseTestCase):
