@@ -225,11 +225,11 @@ async function login(email, password) {
 - An `admin` account can't be created from the app.
 - A new association must be **verified by an administrator** before it can see requests or reserve donations. Check `user.profil.statut_verification` (`EN_ATTENTE`, `VERIFIEE`, `REFUSEE`).
 
-⚠️ **Send the position after sign-up.** Sign-up saves the city, but not the coordinates, and without them no distance can be calculated. Right after sign-up, send the phone's GPS position with `PATCH /api/auth/me/`:
+**Position.** Distances need coordinates. The server finds them in this order:
+1. the `latitude` and `longitude` you send (best: the phone's GPS);
+2. otherwise, the city name in `ville`, if it is a known Tunisian city (`Sfax`, or `La Marsa, Tunis`).
 
-```json
-{ "latitude": "34.740600", "longitude": "10.760300" }
-```
+So always send at least `ville`, at sign-up and when the user changes city. Send both coordinates or none.
 
 GPS values from the phone have too many decimals and would be refused: round them to 6, for example with `value.toFixed(6)`.
 
@@ -265,7 +265,7 @@ const don = await api("/api/dons/", { method: "POST", body: form });
 - In the answers, `photo` is a full address you can display directly, or `null`.
 - `etat` must be exactly one of: `Neuf`, `Très bon`, `Bon`, `Usagé`, `Frais`, `Emballé`.
 - `date_limite` is optional.
-- Send the donation's own `latitude` and `longitude`. Without them, the server uses the donor's saved position, even if `localisation` is another city.
+- `latitude` and `longitude` are optional. Without them, the server uses the city named in `localisation`; if it doesn't know that place, it uses the donor's saved position. Help requests work the same way.
 
 ---
 
@@ -359,6 +359,6 @@ Accounts and data in your old database are **not** copied: start again with the 
 | 401 on every call | `Authorization` header missing, or without the word `Bearer` |
 | Suddenly logged out | The new `refresh` wasn't saved after a refresh, or two refresh calls were sent at once |
 | 500 error on a `POST` | The final `/` is missing in the address |
-| `distance_km` is always `null` | The user has no coordinates: send them with `PATCH /api/auth/me/` |
+| `distance_km` is always `null` | The user has no coordinates: send a known city (`ville`) or the GPS position with `PATCH /api/auth/me/` |
 | An association sees no requests | It isn't verified yet |
 | 404 on something that exists | This user isn't allowed to see it |

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from .. import data as db
 from .. import services
 from ..models import DemandeAide, Reservation, Utilisateur
+from ..services.geo import completer_position
 from .serializers_demandes import (
     ChangementStatutDemandeSerializer,
     DemandeEcritureSerializer,
@@ -53,7 +54,7 @@ class DemandeListCreateView(generics.ListAPIView):
         serializer = DemandeEcritureSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            demande = services.soumettre_demande(request.user, **serializer.validated_data)
+            demande = services.soumettre_demande(request.user, **completer_position(serializer.validated_data))
         except services.ActionRefusee as exc:
             return _refus(exc)
         return Response(DemandeSerializer(demande).data, status=status.HTTP_201_CREATED)
@@ -82,11 +83,12 @@ class DemandeDetailView(APIView):
         return Response(data)
 
     def patch(self, request, pk):
-        get_object_or_404(_visibles(request.user), pk=pk)
+        actuelle = get_object_or_404(_visibles(request.user), pk=pk)
         serializer = DemandeEcritureSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         try:
-            demande = services.modifier_demande(pk, request.user, **serializer.validated_data)
+            data = completer_position(serializer.validated_data, objet=actuelle)
+            demande = services.modifier_demande(pk, request.user, **data)
         except services.ActionRefusee as exc:
             return _refus(exc)
         return Response(DemandeSerializer(demande).data)
