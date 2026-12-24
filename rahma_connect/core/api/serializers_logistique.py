@@ -62,12 +62,13 @@ class MissionSerializer(serializers.ModelSerializer):
     association = serializers.SerializerMethodField()
     livreur = serializers.SerializerMethodField()
     etape_suivante = serializers.SerializerMethodField()
+    distance_livreur_km = serializers.SerializerMethodField()
 
     class Meta:
         model = Mission
         fields = [
             "id", "statut", "statut_label", "don", "association", "livreur",
-            "point_collecte", "point_livraison", "distance_km",
+            "point_collecte", "point_livraison", "distance_km", "distance_livreur_km",
             "date_creation", "date_livraison", "etape_suivante",
         ]
         read_only_fields = fields
@@ -80,6 +81,10 @@ class MissionSerializer(serializers.ModelSerializer):
 
     def get_livreur(self, mission):
         return _personne(mission.livreur)
+
+    def get_distance_livreur_km(self, mission):
+        """Du livreur connecté au point de collecte (voir services.avec_distance_livreur)."""
+        return getattr(mission, "distance_livreur_km", None)
 
     def get_etape_suivante(self, mission):
         """Prochaine action possible pour le livreur : {statut, libelle} ou null si livrée."""

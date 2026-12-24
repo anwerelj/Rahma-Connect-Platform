@@ -2258,3 +2258,15 @@ msgstr "المواقع تقريبية، والمسارات مرسومة بخط �
 
 msgid "Éléments à position inconnue ou incomplète : %(nombre)s."
 msgstr "عناصر موقعها غير معروف أو غير مكتمل: %(nombre)s."
+
+msgid "Collecte : %(collecte)s (à %(km)s km de vous) → Livraison : %(livraison)s."
+msgstr "الجمع: %(collecte)s (على بعد %(km)s كم منك) ← التوصيل: %(livraison)s."
+
+msgid "Collecte à %(km)s km de vous"
+msgstr "الجمع على بعد %(km)s كم منك"
+
+msgid "à %(km)s km de vous"
+msgstr "على بعد %(km)s كم منك"
+
+msgid "Trajet collecte – livraison : %(km)s km"
+msgstr "المسافة من الجمع إلى التوصيل: %(km)s كم"

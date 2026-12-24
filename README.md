@@ -100,7 +100,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
 | GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`, `besoin`) + `historique` |
 | POST | `/api/reservations/<id>/reponse/` | `{statut}` : `CONFIRMEE`, `REFUSEE` | réservation mise à jour (donateur du don, une seule réponse) |
-| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles |
+| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles ; `distance_livreur_km` : du livreur (position du profil) au point de collecte, null si inconnue ou don déjà récupéré ; `dispo` est trié du plus proche au plus loin |
 | POST | `/api/missions/` | `{don}` | 201, mission créée (association, réservation confirmée, une mission par don) |
 | GET | `/api/missions/<id>/` | — | détail + `historique` + `etape_suivante` `{statut, libelle}` (null une fois livrée) |
 | POST | `/api/missions/<id>/avancer/` | `{statut}` : étape suivante uniquement | mission mise à jour ; `ACCEPTE` assigne la mission au livreur connecté |

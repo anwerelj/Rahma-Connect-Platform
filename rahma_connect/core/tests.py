@@ -888,6 +888,61 @@ class MapTests(BaseTestCase):
             self.assertEqual(self.client.get(url).status_code, 200)
 
 
+class NearestDriverTests(BaseTestCase):
+    """Distance du livreur au point de collecte (BF6)."""
+    TUNIS, SFAX = (Decimal("36.8065"), Decimal("10.1815")), (Decimal("34.7406"), Decimal("10.7603"))
+
+    def setUp(self):
+        super().setUp()
+        self.livreur = self.create_user("logistique", "proche@example.com", latitude=self.TUNIS[0], longitude=self.TUNIS[1])
+        self.sans_position = self.mission(None, None)
+        self.pres = self.mission(*self.TUNIS)
+        self.loin = self.mission(*self.SFAX)  # la plus récente, mais la plus éloignée
+
+    def mission(self, latitude, longitude):
+        don = self.create_donation(status="RESERVE")
+        Don.objects.filter(pk=don.pk).update(latitude=latitude, longitude=longitude)
+        Reservation.objects.create(don=don, association=self.association, quantite=3, statut="CONFIRMEE")
+        return services.creer_mission(don.pk, self.association)
+
+    def test_free_missions_closest_first_on_web_and_api(self):
+        attendu = [self.pres.pk, self.loin.pk, self.sans_position.pk]
+        self.client.force_login(self.livreur)
+        page = self.client.get(reverse("missions"))
+        self.assertEqual([m.pk for m in page.context["missions"]], attendu)
+        self.assertContains(page, "Collecte à 0,0 km de vous")
+        self.assertEqual([m.pk for m in self.client.get(reverse("dashboard")).context["open_missions"]], attendu)
+        api = APIClient()
+        api.force_authenticate(self.livreur)
+        resultats = api.get(reverse("api:missions")).data["results"]
+        self.assertEqual([m["id"] for m in resultats], attendu)
+        self.assertEqual(resultats[0]["distance_livreur_km"], 0.0)
+        self.assertGreater(resultats[1]["distance_livreur_km"], 200)
+        self.assertIsNone(resultats[2]["distance_livreur_km"])
+
+    def test_driver_without_position_keeps_usual_order(self):
+        self.client.force_login(self.logistician)
+        page = self.client.get(reverse("missions"))
+        self.assertEqual([m.pk for m in page.context["missions"]],
+                         [self.loin.pk, self.pres.pk, self.sans_position.pk])
+        self.assertNotContains(page, "km de vous")
+
+    def test_distance_disappears_once_collected(self):
+        for etape in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            self.client.force_login(self.livreur)
+            url = reverse("mission_detail", args=[self.loin.pk])
+            self.assertContains(self.client.get(url), "Collecte à")
+            services.avancer_mission(self.loin.pk, etape, self.livreur)
+        self.assertNotContains(self.client.get(url), "Collecte à")
+
+    def test_notification_gives_the_distance(self):
+        def message(livreur, mission):
+            return livreur.notifications.get(lien=reverse("mission_detail", args=[mission.pk])).message
+        self.assertIn("(à 0,0 km de vous)", message(self.livreur, self.pres))
+        self.assertNotIn("de vous", message(self.livreur, self.sans_position))
+        self.assertNotIn("de vous", message(self.logistician, self.pres))
+
+
 class LanguageTests(BaseTestCase):
     def tearDown(self):
         activate("fr")  # le client de test laisse active la langue de la dernière requête

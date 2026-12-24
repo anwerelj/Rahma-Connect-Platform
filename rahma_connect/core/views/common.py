@@ -326,7 +326,7 @@ def dashboard(request):
     elif role == "logistique":
         missions = Mission.objects.select_related("don")
         ctx["recent"] = missions.filter(livreur=user).exclude(statut=Mission.Statut.LIVRE)
-        ctx["open_missions"] = missions.filter(livreur__isnull=True)
+        ctx["open_missions"] = services.missions_libres(user)
 
     elif role == "admin":
         ctx["urgent"] = DemandeAide.objects.filter(

@@ -91,7 +91,7 @@ class MissionListCreateView(generics.ListAPIView):
     """
     GET  : missions visibles.
            Livreur, paramètre ?onglet= (comme sur le web) :
-             dispo     — missions sans livreur (par défaut)
+             dispo     — missions sans livreur, les plus proches d'abord (par défaut)
              mes       — mes missions en cours
              terminees — mes missions livrées
            Association / admin : paramètre ?statut= facultatif.
@@ -106,10 +106,12 @@ class MissionListCreateView(generics.ListAPIView):
         if user.role == R.LOGISTIQUE and not user.is_admin:
             onglet = self.request.query_params.get("onglet", "dispo")
             if onglet == "mes":
-                return qs.filter(livreur=user).exclude(statut=Mission.Statut.LIVRE)
+                return services.avec_distance_livreur(
+                    qs.filter(livreur=user).exclude(statut=Mission.Statut.LIVRE), user,
+                )
             if onglet == "terminees":
                 return qs.filter(livreur=user, statut=Mission.Statut.LIVRE)
-            return qs.filter(livreur__isnull=True)
+            return services.missions_libres(user)
         statut = self.request.query_params.get("statut", "")
         if statut in Mission.Statut.values:
             qs = qs.filter(statut=statut)
@@ -132,6 +134,8 @@ class MissionDetailView(APIView):
 
     def get(self, request, pk):
         mission = get_object_or_404(services.missions_visibles(request.user), pk=pk)
+        if request.user.role == R.LOGISTIQUE:
+            services.avec_distance_livreur([mission], request.user)
         return Response(_avec_historique(MissionSerializer, mission))
 
 
@@ -151,6 +155,7 @@ class MissionAvancerView(APIView):
         except services.ActionRefusee as exc:
             return _refus(exc)
         mission = Mission.objects.select_related("don", "association", "livreur").get(pk=pk)
+        services.avec_distance_livreur([mission], request.user)
         return Response(MissionSerializer(mission).data)
 
 
