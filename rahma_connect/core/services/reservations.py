@@ -1,6 +1,7 @@
 """Réservations de dons (BF4) et missions de livraison (BF6)."""
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -98,6 +99,20 @@ def repondre_reservation(reservation_id, code, acteur):
 # ---------------------------------------------------------------------------
 # Missions de livraison
 # ---------------------------------------------------------------------------
+
+def missions_visibles(user):
+    """
+    Livreur : missions libres + les siennes ; association : celles de ses dons ; admin : toutes.
+    """
+    qs = Mission.objects.select_related("don", "association", "livreur")
+    if user.is_admin:
+        return qs
+    if user.role == R.LOGISTIQUE:
+        return qs.filter(Q(livreur__isnull=True) | Q(livreur=user))
+    if user.role == R.ASSOCIATION:
+        return qs.filter(association=user)
+    return qs.none()
+
 
 @transaction.atomic
 def creer_mission(don_id, acteur):
