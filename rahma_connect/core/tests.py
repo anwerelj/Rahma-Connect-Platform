@@ -1241,6 +1241,7 @@ class DashboardImpactTests(BaseTestCase):
         chiffres = services.impact()
         self.assertEqual(chiffres["dons_redistribues"], 2)
         self.assertEqual(chiffres["unites_distribuees"], 8)
+        self.assertEqual(chiffres["repas_sauves"], 3)  # les 5 vêtements ne comptent pas
         self.assertEqual(chiffres["beneficiaires_aides"], 1)
         self.assertEqual(chiffres["demandes_satisfaites"], 1)
         self.assertEqual(chiffres["livraisons"], 1)
@@ -1319,6 +1320,7 @@ class DashboardImpactTests(BaseTestCase):
             self.assertContains(r, "chart-card")
             r = self.client.get(reverse("impact"))
             self.assertContains(r, "Bénéficiaires aidés")
+            self.assertContains(r, "Repas sauvés (estimation)")
             self.assertContains(r, 'href="/impact/"')  # lien dans le menu
         self.client.logout()
         self.assertEqual(self.client.get(reverse("impact")).status_code, 302)
@@ -1331,7 +1333,7 @@ class DashboardImpactTests(BaseTestCase):
         self.assertEqual(r.data, services.tableau_de_bord(self.donor))
         r = api.get(reverse("api:impact"))
         self.assertEqual((r.data["dons_redistribues"], r.data["livraisons"]), (2, 1))
-        self.assertEqual(len(r.data["indicateurs"]), 4)
+        self.assertEqual(len(r.data["indicateurs"]), 5)
         self.assertEqual(APIClient().get(reverse("api:impact")).status_code, 401)
 
 

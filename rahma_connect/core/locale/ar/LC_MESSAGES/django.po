@@ -882,6 +882,12 @@ msgstr "التبرعات التي أعيد توزيعها"
 msgid "Articles distribués"
 msgstr "المواد الموزعة"
 
+msgid "Repas sauvés (estimation)"
+msgstr "الوجبات المُنقَذة (تقدير)"
+
+msgid "un article alimentaire distribué compte pour un repas."
+msgstr "كل مادة غذائية موزعة تُحتسب وجبة واحدة."
+
 msgid "Livraisons réalisées"
 msgstr "عمليات التوصيل المنجزة"
 

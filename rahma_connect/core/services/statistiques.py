@@ -90,6 +90,11 @@ def _depuis(nombre=6):
 # Impact social (BF13)
 # ---------------------------------------------------------------------------
 
+# Repas sauvés : estimation, les dons n'ont ni poids ni nombre de portions.
+CATEGORIE_ALIMENTAIRE = "Alimentation"
+REPAS_PAR_ARTICLE = 1
+
+
 def dons_redistribues(dons=None):
     """
     Dons arrivés jusqu'aux bénéficiaires :
@@ -118,11 +123,13 @@ def impact(dons=None, demandes=None, missions=None):
         .annotate(unites=Sum("quantite"))
         .order_by("-unites", "categorie__nom")
     )
+    articles_alimentaires = sum(c["unites"] for c in par_categorie if c["categorie__nom"] == CATEGORIE_ALIMENTAIRE)
     return {
         "beneficiaires_aides": demandes.filter(statut=S.RECU).values("beneficiaire").distinct().count(),
         "demandes_satisfaites": demandes.filter(statut=S.RECU).count(),
         "dons_redistribues": redistribues.count(),
         "unites_distribuees": redistribues.aggregate(total=Sum("quantite"))["total"] or 0,
+        "repas_sauves": articles_alimentaires * REPAS_PAR_ARTICLE,
         "livraisons": missions.filter(statut=M.LIVRE).count(),
         "par_categorie": [{"label": _(c["categorie__nom"]), "value": c["unites"]} for c in par_categorie],
     }
@@ -133,6 +140,7 @@ def indicateurs_impact(chiffres):
         _indicateur("beneficiaires_aides", _("Bénéficiaires aidés"), chiffres["beneficiaires_aides"]),
         _indicateur("dons_redistribues", _("Dons redistribués"), chiffres["dons_redistribues"]),
         _indicateur("unites_distribuees", _("Articles distribués"), chiffres["unites_distribuees"]),
+        _indicateur("repas_sauves", _("Repas sauvés (estimation)"), chiffres["repas_sauves"]),
         _indicateur("livraisons", _("Livraisons réalisées"), chiffres["livraisons"]),
     ]
 
