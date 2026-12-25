@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core import mail
 from django.core.cache import cache
@@ -173,6 +174,24 @@ class AccountTests(BaseTestCase):
 
         response = self.client.post(reverse("login"), {"email": self.donor.email, "mot_de_passe": "nouveauPass123"})
         self.assertRedirects(response, reverse("dashboard"))
+
+    def test_password_reset_link_printed_in_console_works(self):
+        """Le lien affiché dans la console doit rester entier (une seule ligne)."""
+        import io
+        import re
+        for langue, encodage in (("fr", "utf-8"), ("ar", "utf-8"), ("ar", "cp1252")):
+            with self.subTest(langue=langue, encodage=encodage):
+                self.donor.langue = langue
+                self.donor.save()
+                console = io.TextIOWrapper(io.BytesIO(), encoding=encodage)
+                with override_settings(EMAIL_BACKEND="core.console_email.EmailBackend"), \
+                        patch("sys.stdout", console):
+                    self.client.post(reverse("mot_de_passe_oublie"), {"email": self.donor.email})
+                console.seek(0)
+                lien = re.search(r"http://testserver(\S+)", console.read()).group(1)
+                response = self.client.get(lien)
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "core/common/mot_de_passe_reinit.html")
 
     def test_password_reset_link_is_single_use(self):
         url = reverse("reinitialiser_mot_de_passe", args=reset_link_args(self.donor))
@@ -373,6 +392,67 @@ class GeolocationFormTests(BaseTestCase):
             "numero_enregistrement": "RNE-1", "description": "",
         })
         self.assertEqual(self.coords(self.association), self.SFAX)
+
+    def test_api_sign_up_and_profile_position(self):
+        api = APIClient()
+        base = {"nom": "M", "password": PASSWORD, "role": "donateur"}
+
+        def inscrire(email, **extra):
+            r = api.post(reverse("api:register"), {**base, "email": email, **extra}, format="json")
+            self.assertEqual(r.status_code, 201, r.data)
+            return Utilisateur.objects.get(email=email)
+
+        user = inscrire("ville@example.com", ville="Sfax")
+        self.assertEqual(self.coords(user), self.SFAX)
+        gps = inscrire("gps@example.com", ville="Sfax", latitude="36.5", longitude="10.25")
+        self.assertEqual(self.coords(gps), (Decimal("36.5"), Decimal("10.25")))
+        self.assertEqual(self.coords(inscrire("rien@example.com")), (None, None))
+        r = api.post(reverse("api:register"), {**base, "email": "x@example.com", "latitude": "999"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+        def modifier(**champs):
+            self.assertEqual(api.patch(reverse("api:me"), champs, format="json").status_code, 200)
+            return self.coords(gps)
+
+        api.force_authenticate(gps)
+        precis = (Decimal("36.5"), Decimal("10.25"))
+        self.assertEqual(modifier(telephone="1"), precis)
+        self.assertEqual(modifier(ville="sfax", latitude=None, longitude=None), precis)  # même ville : GPS gardé
+        self.assertEqual(modifier(ville="Quelque part"), precis)  # lieu inconnu, comme sur le web
+        self.assertEqual(modifier(ville="Sfax"), self.SFAX)
+        self.assertEqual(modifier(ville="Tunis", latitude="36.5", longitude="10.25"), precis)
+        # Compte créé avant cette règle : une ville mais pas de position.
+        Utilisateur.objects.filter(pk=gps.pk).update(ville="Sfax", latitude=None, longitude=None)
+        gps.refresh_from_db()
+        self.assertEqual(modifier(ville="Sfax"), self.SFAX)
+
+    def test_api_donation_and_request_position(self):
+        api = APIClient()
+        for user, url, detail, extra in (
+            (self.donor, "api:dons", "api:don_detail", {"etat": "Bon"}),
+            (self.beneficiary, "api:demandes", "api:demande_detail", {"motif": "Hiver"}),
+        ):
+            with self.subTest(url=url):
+                Utilisateur.objects.filter(pk=user.pk).update(latitude=36.8, longitude=10.17)
+                user.refresh_from_db()
+                api.force_authenticate(user)
+                data = {"titre": "T", "categorie": self.category.pk, "description": "D", "quantite": 1, **extra}
+
+                def position(r):
+                    self.assertIn(r.status_code, (200, 201), r.data)
+                    return Decimal(r.data["latitude"]), Decimal(r.data["longitude"])
+
+                cree = api.post(reverse(url), {**data, "localisation": "Sfax"}, format="json")
+                self.assertEqual(position(cree), self.SFAX)
+                inconnu = api.post(reverse(url), {**data, "localisation": "Mon quartier"}, format="json")
+                self.assertEqual(position(inconnu), (Decimal("36.8"), Decimal("10.17")))
+                lien = reverse(detail, args=[cree.data["id"]])
+                gps = {"latitude": "35.1", "longitude": "9.5"}
+                self.assertEqual(position(api.patch(lien, gps, format="json")), (Decimal("35.1"), Decimal("9.5")))
+                self.assertEqual(position(api.patch(lien, {"localisation": "Sfax", "titre": "U"}, format="json")),
+                                 (Decimal("35.1"), Decimal("9.5")))
+                self.assertEqual(position(api.patch(lien, {"localisation": "Tunis"}, format="json")),
+                                 (Decimal("36.8065"), Decimal("10.1815")))
 
     def test_forms_show_position_button_hooks(self):
         self.client.force_login(self.donor)
@@ -796,6 +876,134 @@ class NeedTests(BaseTestCase):
 # BF12 — interface en français et en arabe
 # ---------------------------------------------------------------------------
 
+class MapTests(BaseTestCase):
+    """Cartes des dons et des missions (BF9)."""
+    def setUp(self):
+        super().setUp()
+        self.asso = self.create_user("association", "carte-asso@example.com", ville="Sfax",
+                                     latitude=Decimal("34.7406"), longitude=Decimal("10.7603"))
+        ProfilAssociation.objects.filter(utilisateur=self.asso).update(statut_verification="VERIFIEE")
+        self.livreur = self.create_user("logistique", "carte-livreur@example.com")
+        self.don = self.create_donation()
+        Don.objects.filter(pk=self.don.pk).update(latitude=Decimal("36.812345"), longitude=Decimal("10.187654"))
+
+    def carte(self, user, nom, *args, **params):
+        self.client.force_login(user)
+        response = self.client.get(reverse(nom, args=args), params)
+        self.assertEqual(response.status_code, 200)
+        return response.context["carte"]
+
+    def creer_mission(self):
+        reservation = services.reserver_don(self.don.pk, self.asso)
+        services.repondre_reservation(reservation.pk, "CONFIRMEE", self.donor)
+        return services.creer_mission(self.don.pk, self.asso)
+
+    def test_donations_are_grouped_and_rounded(self):
+        Don.objects.create(titre="</script><b>Pain", categorie=self.category, description="x", quantite=1, etat="Bon",
+                           localisation="Tunis", donateur=self.donor, latitude=Decimal("36.8124"),
+                           longitude=Decimal("10.1879"))
+        self.create_donation()  # sans coordonnées
+        carte = self.carte(self.asso, "dons_liste")
+        self.assertEqual([p["type"] for p in carte["points"]], ["don", "moi"])
+        self.assertEqual(carte["points"][0]["position"], [36.812, 10.188])
+        self.assertEqual(len(carte["points"][0]["items"]), 2)
+        self.assertEqual(carte["sans_position"], 1)
+        page = self.client.get(reverse("dons_liste"))
+        self.assertContains(page, 'id="carte"')
+        self.assertNotContains(page, "</script><b>")
+
+    def test_no_map_without_positions(self):
+        Don.objects.update(latitude=None, longitude=None)
+        self.assertIsNone(self.carte(self.asso, "dons_liste"))
+        self.assertNotContains(self.client.get(reverse("dons_liste")), 'id="carte"')
+
+    def test_mission_position_is_exact_only_once_accepted(self):
+        mission = self.creer_mission()
+        carte = self.carte(self.livreur, "missions")
+        self.assertEqual([p["type"] for p in carte["points"]], ["collecte", "livraison"])
+        self.assertEqual(carte["trajets"], [[[36.812, 10.188], [34.7406, 10.7603]]])
+        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+        carte = self.carte(self.livreur, "mission_detail", mission.pk)
+        self.assertEqual(carte["points"][0]["position"], [36.812345, 10.187654])
+
+    def test_mission_taken_by_another_driver_is_hidden(self):
+        autre = self.create_user("logistique", "carte-autre@example.com")
+        mission = self.creer_mission()
+        url = reverse("mission_detail", args=[mission.pk])
+        notification = autre.notifications.get(lien=url)
+        self.client.force_login(autre)
+        self.assertEqual(self.client.get(url).status_code, 200)  # encore libre
+
+        services.avancer_mission(mission.pk, "ACCEPTE", self.livreur)
+        response = self.client.get(url, follow=True)
+        self.assertRedirects(response, reverse("missions"))
+        self.assertContains(response, "assignée à un autre livreur")
+        self.assertNotContains(response, self.don.titre)
+        detail = self.client.get(reverse("notification_detail", args=[notification.pk]))
+        self.assertNotIn("linked_mission", detail.context)
+        self.assertEqual(self.client.get(reverse("mission_detail", args=[99999])).status_code, 404)
+
+        admin = Utilisateur.objects.create_superuser(email="carte-admin@example.com", password=PASSWORD, nom="Admin")
+        for user in (self.livreur, admin):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class NearestDriverTests(BaseTestCase):
+    """Distance du livreur au point de collecte (BF6)."""
+    TUNIS, SFAX = (Decimal("36.8065"), Decimal("10.1815")), (Decimal("34.7406"), Decimal("10.7603"))
+
+    def setUp(self):
+        super().setUp()
+        self.livreur = self.create_user("logistique", "proche@example.com", latitude=self.TUNIS[0], longitude=self.TUNIS[1])
+        self.sans_position = self.mission(None, None)
+        self.pres = self.mission(*self.TUNIS)
+        self.loin = self.mission(*self.SFAX)  # la plus récente, mais la plus éloignée
+
+    def mission(self, latitude, longitude):
+        don = self.create_donation(status="RESERVE")
+        Don.objects.filter(pk=don.pk).update(latitude=latitude, longitude=longitude)
+        Reservation.objects.create(don=don, association=self.association, quantite=3, statut="CONFIRMEE")
+        return services.creer_mission(don.pk, self.association)
+
+    def test_free_missions_closest_first_on_web_and_api(self):
+        attendu = [self.pres.pk, self.loin.pk, self.sans_position.pk]
+        self.client.force_login(self.livreur)
+        page = self.client.get(reverse("missions"))
+        self.assertEqual([m.pk for m in page.context["missions"]], attendu)
+        self.assertContains(page, "Collecte à 0,0 km de vous")
+        self.assertEqual([m.pk for m in self.client.get(reverse("dashboard")).context["open_missions"]], attendu)
+        api = APIClient()
+        api.force_authenticate(self.livreur)
+        resultats = api.get(reverse("api:missions")).data["results"]
+        self.assertEqual([m["id"] for m in resultats], attendu)
+        self.assertEqual(resultats[0]["distance_livreur_km"], 0.0)
+        self.assertGreater(resultats[1]["distance_livreur_km"], 200)
+        self.assertIsNone(resultats[2]["distance_livreur_km"])
+
+    def test_driver_without_position_keeps_usual_order(self):
+        self.client.force_login(self.logistician)
+        page = self.client.get(reverse("missions"))
+        self.assertEqual([m.pk for m in page.context["missions"]],
+                         [self.loin.pk, self.pres.pk, self.sans_position.pk])
+        self.assertNotContains(page, "km de vous")
+
+    def test_distance_disappears_once_collected(self):
+        for etape in ("ACCEPTE", "EN_ROUTE", "RECUPERE"):
+            self.client.force_login(self.livreur)
+            url = reverse("mission_detail", args=[self.loin.pk])
+            self.assertContains(self.client.get(url), "Collecte à")
+            services.avancer_mission(self.loin.pk, etape, self.livreur)
+        self.assertNotContains(self.client.get(url), "Collecte à")
+
+    def test_notification_gives_the_distance(self):
+        def message(livreur, mission):
+            return livreur.notifications.get(lien=reverse("mission_detail", args=[mission.pk])).message
+        self.assertIn("(à 0,0 km de vous)", message(self.livreur, self.pres))
+        self.assertNotIn("de vous", message(self.livreur, self.sans_position))
+        self.assertNotIn("de vous", message(self.logistician, self.pres))
+
+
 class LanguageTests(BaseTestCase):
     def tearDown(self):
         activate("fr")  # le client de test laisse active la langue de la dernière requête
@@ -1149,6 +1357,7 @@ class DashboardImpactTests(BaseTestCase):
         chiffres = services.impact()
         self.assertEqual(chiffres["dons_redistribues"], 2)
         self.assertEqual(chiffres["unites_distribuees"], 8)
+        self.assertEqual(chiffres["repas_sauves"], 3)  # les 5 vêtements ne comptent pas
         self.assertEqual(chiffres["beneficiaires_aides"], 1)
         self.assertEqual(chiffres["demandes_satisfaites"], 1)
         self.assertEqual(chiffres["livraisons"], 1)
@@ -1227,6 +1436,7 @@ class DashboardImpactTests(BaseTestCase):
             self.assertContains(r, "chart-card")
             r = self.client.get(reverse("impact"))
             self.assertContains(r, "Bénéficiaires aidés")
+            self.assertContains(r, "Repas sauvés (estimation)")
             self.assertContains(r, 'href="/impact/"')  # lien dans le menu
         self.client.logout()
         self.assertEqual(self.client.get(reverse("impact")).status_code, 302)
@@ -1239,7 +1449,7 @@ class DashboardImpactTests(BaseTestCase):
         self.assertEqual(r.data, services.tableau_de_bord(self.donor))
         r = api.get(reverse("api:impact"))
         self.assertEqual((r.data["dons_redistribues"], r.data["livraisons"]), (2, 1))
-        self.assertEqual(len(r.data["indicateurs"]), 4)
+        self.assertEqual(len(r.data["indicateurs"]), 5)
         self.assertEqual(APIClient().get(reverse("api:impact")).status_code, 401)
 
 

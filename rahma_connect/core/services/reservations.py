@@ -1,6 +1,7 @@
 """Réservations de dons (BF4) et missions de livraison (BF6)."""
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -99,6 +100,40 @@ def repondre_reservation(reservation_id, code, acteur):
 # Missions de livraison
 # ---------------------------------------------------------------------------
 
+def missions_visibles(user):
+    """
+    Livreur : missions libres + les siennes ; association : celles de ses dons ; admin : toutes.
+    """
+    qs = Mission.objects.select_related("don", "association", "livreur")
+    if user.is_admin:
+        return qs
+    if user.role == R.LOGISTIQUE:
+        return qs.filter(Q(livreur__isnull=True) | Q(livreur=user))
+    if user.role == R.ASSOCIATION:
+        return qs.filter(association=user)
+    return qs.none()
+
+
+def avec_distance_livreur(missions, user):
+    """
+    Ajoute à chaque mission `distance_livreur_km` : de la position enregistrée de `user`
+    au point de collecte. None si une position manque ou si le don est déjà récupéré.
+    """
+    M = Mission.Statut
+    missions = list(missions)
+    for mission in missions:
+        a_collecter = mission.statut in (M.CREE, M.ACCEPTE, M.EN_ROUTE)
+        mission.distance_livreur_km = distance_entre(user, mission.don) if a_collecter else None
+    return missions
+
+
+def missions_libres(user):
+    """Missions sans livreur, les plus proches de `user` d'abord (distance inconnue : à la fin)."""
+    missions = avec_distance_livreur(missions_visibles(user).filter(livreur__isnull=True), user)
+    missions.sort(key=lambda m: (m.distance_livreur_km is None, m.distance_livreur_km or 0))
+    return missions
+
+
 @transaction.atomic
 def creer_mission(don_id, acteur):
     """L'association crée une mission pour un don dont la réservation est confirmée."""
@@ -126,10 +161,13 @@ def creer_mission(don_id, acteur):
     )
     enregistrer_historique(mission, "", mission.statut, acteur)
     for livreur in Utilisateur.objects.filter(role=R.LOGISTIQUE, is_active=True):
-        notifier(livreur, gettext_lazy("Nouvelle mission disponible"),
-                 gettext_lazy("Collecte : %(collecte)s → Livraison : %(livraison)s."),
+        km = distance_entre(livreur, don)
+        message = gettext_lazy("Collecte : %(collecte)s → Livraison : %(livraison)s.")
+        if km is not None:
+            message = gettext_lazy("Collecte : %(collecte)s (à %(km)s km de vous) → Livraison : %(livraison)s.")
+        notifier(livreur, gettext_lazy("Nouvelle mission disponible"), message,
                  reverse("mission_detail", args=[mission.pk]),
-                 collecte=mission.point_collecte, livraison=mission.point_livraison)
+                 collecte=mission.point_collecte, livraison=mission.point_livraison, km=str(km).replace(".", ","))
     return mission
 
 

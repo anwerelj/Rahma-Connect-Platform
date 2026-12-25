@@ -40,6 +40,7 @@ from .besoins import (
     dons_pour_besoin,
     modifier_besoin,
 )
+from .carte import carte_dons, carte_missions
 from .donations import (
     CHAMPS_DON_MODIFIABLES,
     changer_statut_don,
@@ -67,7 +68,10 @@ from .qrcodes import confirmer_par_code, qr_code_don_svg
 from .reservations import (
     ETAPE_SUIVANTE,
     avancer_mission,
+    avec_distance_livreur,
     creer_mission,
+    missions_libres,
+    missions_visibles,
     repondre_reservation,
     reserver_don,
 )
@@ -92,12 +96,13 @@ __all__ = [
     "creer_signalement", "traiter_signalement",
     "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
     "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",
-    "association_verifiee",
+    "association_verifiee", "carte_dons", "carte_missions",
     "CHAMPS_DEMANDE_MODIFIABLES", "annuler_demande", "confirmer_reception_demande",
     "demandes_en_attente", "demandes_visibles", "dons_compatibles", "modifier_demande",
     "soumettre_demande", "traiter_demande",
     "ActionRefusee", "Introuvable", "PermissionRefusee", "preparer_photo", "qr_code_don_svg", "confirmer_par_code",
-    "ETAPE_SUIVANTE", "avancer_mission", "creer_mission", "repondre_reservation", "reserver_don",
+    "ETAPE_SUIVANTE", "avancer_mission", "avec_distance_livreur", "creer_mission", "missions_libres",
+    "missions_visibles", "repondre_reservation", "reserver_don",
     "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
     "indicateurs_impact", "tableau_de_bord",
     "historique", "notifier", "prevoir_besoins",

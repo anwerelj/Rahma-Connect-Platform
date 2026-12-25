@@ -233,7 +233,7 @@ def _notification_context(user, lien):
         return {"linked_demande": demande} if demande else {}
     m_mission = re.match(r"^/livraisons/(\d+)/$", lien)
     if m_mission and user.role in (Utilisateur.Role.LOGISTIQUE, Utilisateur.Role.ADMIN):
-        mission = Mission.objects.filter(pk=int(m_mission.group(1))).select_related("don").first()
+        mission = services.missions_visibles(user).filter(pk=int(m_mission.group(1))).first()
         return {"linked_mission": mission} if mission else {}
     return {}
 
@@ -326,7 +326,7 @@ def dashboard(request):
     elif role == "logistique":
         missions = Mission.objects.select_related("don")
         ctx["recent"] = missions.filter(livreur=user).exclude(statut=Mission.Statut.LIVRE)
-        ctx["open_missions"] = missions.filter(livreur__isnull=True)
+        ctx["open_missions"] = services.missions_libres(user)
 
     elif role == "admin":
         ctx["urgent"] = DemandeAide.objects.filter(

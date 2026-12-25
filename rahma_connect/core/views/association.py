@@ -40,6 +40,7 @@ def donations_list(request):
     return render(request, "core/association/dons_liste.html", {
         "donations": donations, "categories": db.categories_actives(),
         "selected_cat": cat, "q": q, "sort": sort,
+        "carte": services.carte_dons(donations, request.user),
     })
 
 

@@ -1,0 +1,19 @@
+{% load static i18n %}
+{% if carte %}
+{# Carte (BF9) : `carte` vient de services/carte.py. Leaflet et le fond de carte demandent Internet. #}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<section class="card carte-bloc" aria-label="{% translate "Carte" %}">
+  <div class="carte" id="carte" dir="ltr"></div>
+  <p class="empty" id="carte-erreur" hidden>{% translate "Carte indisponible : vérifiez votre connexion Internet." %}</p>
+  <ul class="carte-legende" id="carte-legende">
+    <li data-type="don" hidden><span class="carte-pin carte-don"></span>{% translate "Don" %}</li>
+    <li data-type="collecte" hidden><span class="carte-pin carte-collecte"></span>{% translate "Point de collecte" %}</li>
+    <li data-type="livraison" hidden><span class="carte-pin carte-livraison"></span>{% translate "Point de livraison" %}</li>
+    <li data-type="moi" hidden><span class="carte-pin carte-moi"></span>{% translate "Votre position" %}</li>
+  </ul>
+  <p class="muted small">{% translate "Positions approximatives ; les trajets sont tracés à vol d'oiseau." %}{% if carte.sans_position %} {% blocktranslate with nombre=carte.sans_position %}Éléments à position inconnue ou incomplète : {{ nombre }}.{% endblocktranslate %}{% endif %}</p>
+</section>
+{{ carte|json_script:"carte-donnees" }}
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script defer src="{% static 'core/js/carte.js' %}?v=1.0"></script>
+{% endif %}

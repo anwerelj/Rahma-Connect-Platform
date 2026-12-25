@@ -4,6 +4,7 @@
 {% block content %}
 <div class="page-head"><div><p class="crumb"><a href="{% url 'missions' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Missions" %}</a></p><h1>{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></h1><p class="muted">{% translate "Don" %} <code><bdi>{{ m.don.ref }}</bdi></code></p></div>{{ m.statut|badge:"delivery" }}</div>
 <div class="card">{% stepper "delivery" m.statut %}</div>
+{% include "core/partials/carte.html" %}
 <div class="grid-2">
   <div class="card">
     <h2>{% translate "Itinéraire" %}</h2>
@@ -11,7 +12,8 @@
       <li><div><strong>{% translate "Collecte" %}</strong><small class="muted block">{{ m.point_collecte }}</small></div></li>
       <li><div><strong>{% translate "Livraison" %}</strong><small class="muted block">{{ m.point_livraison }}</small></div></li>
     </ul>
-    {% if m.distance_km is not None %}<p class="muted">{% blocktranslate with km=m.distance_km %}{{ km }} km{% endblocktranslate %}</p>{% endif %}
+    {% if m.distance_livreur_km is not None %}<p><strong>📍 {% blocktranslate with km=m.distance_livreur_km %}Collecte à {{ km }} km de vous{% endblocktranslate %}</strong></p>{% endif %}
+    {% if m.distance_km is not None %}<p class="muted">{% blocktranslate with km=m.distance_km %}Trajet collecte – livraison : {{ km }} km{% endblocktranslate %}</p>{% endif %}
     <div class="actions">
       {% if next_step %}
         {% include "core/partials/status_button.html" with kind="delivery" pk=m.id code=next_step.0 label=next_step.1 %}

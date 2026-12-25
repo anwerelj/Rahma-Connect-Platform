@@ -51,7 +51,16 @@ Ajouter un texte traduit (le texte français sert d'identifiant) :
 Un test échoue si un texte marqué n'est pas traduit ou si le `.mo` n'est pas à jour.
 En CSS, utiliser `margin-inline-start`, `inset-inline-end`, etc. plutôt que `left` / `right`.
 
+## Carte (BF9)
+
+Les pages « Dons disponibles », « Missions » et le détail d'une mission affichent une carte (Leaflet + OpenStreetMap,
+connexion Internet nécessaire ; sinon un message la remplace). Données : `core/services/carte.py`, affichage :
+`core/static/core/js/carte.js`. Dans les listes, les positions sont arrondies à environ 100 m ; le livreur voit le
+point de collecte exact une fois la mission acceptée. Les trajets sont tracés à vol d'oiseau.
+
 ## API REST (application mobile)
+
+Équipe mobile : commencer par [MOBILE_API_GUIDE.md](MOBILE_API_GUIDE.md) (connexion au serveur, jetons, exemples, parcours complet).
 
 Authentification par JWT : envoyer `Authorization: Bearer <access>` sur chaque requête.
 Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque refresh renvoie un nouveau refresh token).
@@ -62,14 +71,14 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/auth/refresh/` | `{refresh}` | `{access, refresh}` |
 | POST | `/api/auth/verify/` | `{token}` | 200 si valide |
 | POST | `/api/auth/logout/` | `{refresh}` | 205 (refresh révoqué) |
-| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, langue?, profil?}` | 201 `{access, refresh, user}` |
+| POST | `/api/auth/register/` | `{nom, email, password, role, telephone?, ville?, latitude?, longitude?, langue?, profil?}` | 201 `{access, refresh, user}` |
 | GET / PATCH | `/api/auth/me/` | champs du compte + `profil` (champs du rôle) | compte + `profil` du rôle |
 | POST | `/api/auth/password/change/` | `{old_password, new_password}` | nouveaux `{access, refresh}` (anciens révoqués) |
 | POST | `/api/auth/password/reset/` | `{email}` | 200 (ne révèle pas si le compte existe) |
 | POST | `/api/auth/password/reset/confirm/` | `{uid, token, new_password}` | 200 (lien à usage unique) |
 | GET | `/api/categories/` | — | catégories actives (public) |
 | GET | `/api/tableau-de-bord/` | — | `{indicateurs, graphiques, impact?, previsions?}` du rôle connecté (mêmes chiffres que le web) |
-| GET | `/api/impact/` | — | impact de la plateforme : `beneficiaires_aides`, `dons_redistribues`, `unites_distribuees`, `livraisons`, `par_categorie`, + `indicateurs`, `graphique` |
+| GET | `/api/impact/` | — | impact de la plateforme : `beneficiaires_aides`, `dons_redistribues`, `unites_distribuees`, `repas_sauves` (estimation : 1 article alimentaire = 1 repas), `livraisons`, `par_categorie`, + `indicateurs`, `graphique` |
 | GET | `/api/dons/` | `?q=`, `?categorie=<id>`, `?tri=recent\|distance` | dons disponibles non expirés (associations) |
 | POST | `/api/dons/` | multipart : `titre, categorie, description, quantite, etat, localisation, date_limite?, latitude?, longitude?, photo?` | 201, don créé (donateurs) |
 | GET | `/api/dons/<id>/` | — | détail + `historique` (un donateur ne voit que ses dons) |
@@ -93,7 +102,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | GET | `/api/reservations/` | `?statut=EN_ATTENTE\|CONFIRMEE\|REFUSEE\|ANNULEE` | donateur : réservations faites sur ses dons ; association : les siennes |
 | GET | `/api/reservations/<id>/` | — | détail (`don`, `donateur`, `association`, `demande`, `besoin`) + `historique` |
 | POST | `/api/reservations/<id>/reponse/` | `{statut}` : `CONFIRMEE`, `REFUSEE` | réservation mise à jour (donateur du don, une seule réponse) |
-| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles |
+| GET | `/api/missions/` | livreur : `?onglet=dispo\|mes\|terminees` (défaut `dispo`) ; association : `?statut=` | missions visibles ; `distance_livreur_km` : du livreur (position du profil) au point de collecte, null si inconnue ou don déjà récupéré ; `dispo` est trié du plus proche au plus loin |
 | POST | `/api/missions/` | `{don}` | 201, mission créée (association, réservation confirmée, une mission par don) |
 | GET | `/api/missions/<id>/` | — | détail + `historique` + `etape_suivante` `{statut, libelle}` (null une fois livrée) |
 | POST | `/api/missions/<id>/avancer/` | `{statut}` : étape suivante uniquement | mission mise à jour ; `ACCEPTE` assigne la mission au livreur connecté |

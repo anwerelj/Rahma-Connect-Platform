@@ -882,6 +882,12 @@ msgstr "التبرعات التي أعيد توزيعها"
 msgid "Articles distribués"
 msgstr "المواد الموزعة"
 
+msgid "Repas sauvés (estimation)"
+msgstr "الوجبات المُنقَذة (تقدير)"
+
+msgid "un article alimentaire distribué compte pour un repas."
+msgstr "كل مادة غذائية موزعة تُحتسب وجبة واحدة."
+
 msgid "Livraisons réalisées"
 msgstr "عمليات التوصيل المنجزة"
 
@@ -2231,3 +2237,36 @@ msgstr "أكّد %(nom)s توصيل التبرع «%(don)s»."
 
 msgid "Votre don « %(don)s » (%(ref)s) a bien été livré au bénéficiaire."
 msgstr "تم توصيل تبرعك «%(don)s» (%(ref)s) إلى المستفيد."
+
+msgid "Carte"
+msgstr "الخريطة"
+
+msgid "Votre position"
+msgstr "موقعك"
+
+msgid "Point de collecte"
+msgstr "نقطة الجمع"
+
+msgid "Point de livraison"
+msgstr "نقطة التوصيل"
+
+msgid "Carte indisponible : vérifiez votre connexion Internet."
+msgstr "الخريطة غير متاحة: تحقق من اتصالك بالإنترنت."
+
+msgid "Positions approximatives ; les trajets sont tracés à vol d'oiseau."
+msgstr "المواقع تقريبية، والمسارات مرسومة بخط مستقيم."
+
+msgid "Éléments à position inconnue ou incomplète : %(nombre)s."
+msgstr "عناصر موقعها غير معروف أو غير مكتمل: %(nombre)s."
+
+msgid "Collecte : %(collecte)s (à %(km)s km de vous) → Livraison : %(livraison)s."
+msgstr "الجمع: %(collecte)s (على بعد %(km)s كم منك) ← التوصيل: %(livraison)s."
+
+msgid "Collecte à %(km)s km de vous"
+msgstr "الجمع على بعد %(km)s كم منك"
+
+msgid "à %(km)s km de vous"
+msgstr "على بعد %(km)s كم منك"
+
+msgid "Trajet collecte – livraison : %(km)s km"
+msgstr "المسافة من الجمع إلى التوصيل: %(km)s كم"
