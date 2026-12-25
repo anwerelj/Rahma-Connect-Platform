@@ -289,9 +289,7 @@ class FormTests(BaseTestCase):
         self.assertEqual([d.titre for d in response.context["donations"]], ["Colis alimentaire"])
 
 
-# ---------------------------------------------------------------------------
 # BF9 — position sur les formulaires web (GPS ou nom de ville)
-# ---------------------------------------------------------------------------
 
 class GeolocationFormTests(BaseTestCase):
     SFAX = (Decimal("34.7406"), Decimal("10.7603"))
@@ -464,9 +462,7 @@ class GeolocationFormTests(BaseTestCase):
         self.assertIn('type="hidden" name="longitude"', html)
 
 
-# ---------------------------------------------------------------------------
 # IA — matching par score (§8.2)
-# ---------------------------------------------------------------------------
 
 class MatchingScoreTests(BaseTestCase):
     def setUp(self):
@@ -577,9 +573,7 @@ class MatchingScoreTests(BaseTestCase):
         self.assertEqual(sum(c["points"] for c in r.data[0]["criteres"]), 84)
 
 
-# ---------------------------------------------------------------------------
 # IA — prévision des besoins (§8.3)
-# ---------------------------------------------------------------------------
 
 @override_settings(PREVISIONS_DEMO=False)
 class ForecastTests(BaseTestCase):
@@ -675,9 +669,7 @@ class ForecastTests(BaseTestCase):
             self.assertEqual("Prévision des besoins" in page.content.decode(), attendu)
 
 
-# ---------------------------------------------------------------------------
 # BF4 — besoins des associations
-# ---------------------------------------------------------------------------
 
 class NeedTests(BaseTestCase):
     def setUp(self):
@@ -872,9 +864,7 @@ class NeedTests(BaseTestCase):
             self.assertEqual(api.post(reverse(f"api:{nom}", args=[self.need.pk]), {}, format="json").status_code, 404)
 
 
-# ---------------------------------------------------------------------------
 # BF12 — interface en français et en arabe
-# ---------------------------------------------------------------------------
 
 class MapTests(BaseTestCase):
     """Cartes des dons et des missions (BF9)."""
@@ -1326,9 +1316,7 @@ class LanguageTests(BaseTestCase):
         self.assertEqual(set(re.findall(r'\bt\("([^"]+)"\)', js)) - {"texte français"}, {str(t) for t in TEXTES_JS})
 
 
-# ---------------------------------------------------------------------------
 # BF10 — tableaux de bord, BF13 — impact social
-# ---------------------------------------------------------------------------
 
 class DashboardImpactTests(BaseTestCase):
     def setUp(self):
@@ -1979,9 +1967,7 @@ class AssociationAccountTests(BaseTestCase):
         self.assertNotContains(self.client.get(reverse("profil")), "numero_enregistrement")
 
 
-# ---------------------------------------------------------------------------
 # BF2 — dons : photos, modification, expiration, API mobile
-# ---------------------------------------------------------------------------
 
 import shutil
 import tempfile
@@ -2225,9 +2211,7 @@ class ApiDonationTests(BaseTestCase):
         self.assertEqual(self.api.get(reverse("api:mes_dons"), {"statut": "ANNULE"}).data["count"], 0)
 
 
-# ---------------------------------------------------------------------------
 # BF3 — demandes d'aide : suivi complet, refus motivé, confidentialité, API
-# ---------------------------------------------------------------------------
 
 class HelpRequestBF3Tests(BaseTestCase):
     def validated_request(self, **extra):
@@ -2882,9 +2866,7 @@ class ApiQrSignalementAdminTests(BaseTestCase):
         self.assertEqual(r.data["statut_verification"], "VERIFIEE")
 
 
-# ---------------------------------------------------------------------------
 # BF11 — confirmation d'une étape par QR code ou référence
-# ---------------------------------------------------------------------------
 
 class QrScanTests(BaseTestCase):
     def setUp(self):
@@ -3060,9 +3042,7 @@ class QrScanTests(BaseTestCase):
         self.assertContains(r, "تم التأكيد بإدخال الرمز")
 
 
-# ---------------------------------------------------------------------------
 # BF4 + BF6 — réservations et missions via l'API mobile
-# ---------------------------------------------------------------------------
 
 class ApiReservationMissionTests(BaseTestCase):
     def setUp(self):

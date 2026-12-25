@@ -1,9 +1,4 @@
-"""
-data.py — Constantes d'affichage partagées par les vues et les templates.
-
-(Les anciens convertisseurs « objet → dictionnaire » ont été supprimés :
-les templates reçoivent maintenant directement les objets du modèle.)
-"""
+"""Constantes d'affichage partagées par les vues et les templates."""
 
 from django.utils.functional import lazy
 from django.utils.translation import gettext, gettext_lazy as _
@@ -12,9 +7,7 @@ from .models import Categorie, Utilisateur
 
 ROLES = dict(Utilisateur.Role.choices)
 
-
-# Catégories créées par « seed » : leur nom est en base, en français. Il est traduit à
-# l'affichage (filtre `traduit`) ; une catégorie ajoutée par l'administrateur reste telle quelle.
+# Noms des catégories de seed, enregistrés pour la traduction arabe.
 CATEGORIES_TRADUITES = [
     _("Alimentation"), _("Vêtements"), _("Éducation"), _("Informatique"), _("Maison"),
     _("Repas, produits alimentaires, produits emballés"), _("Vêtements, chaussures, couvertures"),

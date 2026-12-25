@@ -1,19 +1,15 @@
-// ---- Traduction (BF12) ----
-// Les textes sont écrits en français ; base.html fournit leur traduction dans #textes-js.
-// Tout nouveau texte doit aussi être ajouté à TEXTES_JS (core/context_processors.py).
+// Traductions injectées dans #textes-js par base.html
 var textesJs = document.getElementById("textes-js");
 var traductions = textesJs ? JSON.parse(textesJs.textContent) : {};
 function t(texte) { return traductions[texte] || texte; }
 
-// ---- Menu mobile (bouton hamburger) ----
-// Sur mobile la sidebar est cachée, ce bouton l'ouvre/ferme.
+// Menu mobile
 var menuBtn = document.getElementById("menu-btn");
 var sidebar = document.getElementById("sidebar");
 if (menuBtn && sidebar) {
   menuBtn.addEventListener("click", function () {
     sidebar.classList.toggle("open");
   });
-  // Fermer la sidebar en cliquant en dehors
   document.addEventListener("click", function (e) {
     if (sidebar.classList.contains("open") &&
         !sidebar.contains(e.target) &&
@@ -23,7 +19,7 @@ if (menuBtn && sidebar) {
   });
 }
 
-// ---- Messages flash disparaissent après 5 secondes ----
+// Masquage automatique des messages flash de succès
 setTimeout(function () {
   document.querySelectorAll(".flash-wrap .flash-success").forEach(function (el) {
     el.style.transition = "opacity .5s";
@@ -32,7 +28,7 @@ setTimeout(function () {
   });
 }, 5000);
 
-// ---- Bouton & menu déroulant de notifications ----
+// Notifications
 var notifBtn = document.getElementById("notif-btn");
 var notifDropdown = document.getElementById("notif-dropdown");
 var notifBadge = document.getElementById("notif-badge");
@@ -45,7 +41,6 @@ if (notifBtn && notifDropdown) {
     notifBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
 
-  // Fermer le dropdown en cliquant à l'extérieur
   document.addEventListener("click", function (e) {
     if (!notifDropdown.contains(e.target) && e.target !== notifBtn) {
       notifDropdown.classList.remove("open");
@@ -53,7 +48,6 @@ if (notifBtn && notifDropdown) {
     }
   });
 
-  // Action marquer tout comme lu
   if (notifClear) {
     notifClear.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -168,7 +162,7 @@ if (notifBadge) {
   }, 15000);
 }
 
-// ---- Bouton mode sombre / clair ----
+// Thème clair / sombre
 function updateThemeButtons() {
   var currentTheme = document.documentElement.getAttribute("data-theme") || "light";
   var isDark = currentTheme === "dark";
@@ -186,7 +180,6 @@ function setTheme(theme) {
   updateThemeButtons();
 }
 
-// Initialiser tous les boutons thème de la page
 document.querySelectorAll(".theme-btn").forEach(function (btn) {
   btn.addEventListener("click", function () {
     var currentTheme = document.documentElement.getAttribute("data-theme") || "light";
@@ -194,13 +187,9 @@ document.querySelectorAll(".theme-btn").forEach(function (btn) {
   });
 });
 
-// Mettre à jour l'icône immédiatement
 updateThemeButtons();
 
-// ---- Géolocalisation des formulaires (BF9) ----
-// Ajoute un bouton « Utiliser ma position » sous chaque champ ville / localisation
-// (attribut data-geo). La position GPS remplit les champs cachés latitude / longitude.
-// Sans GPS, le serveur déduit les coordonnées du nom de ville saisi.
+// Géolocalisation des formulaires (remplit latitude / longitude si disponible)
 document.querySelectorAll("input[data-geo]").forEach(function (input) {
   var form = input.form;
   var lat = form && form.querySelector('input[name="latitude"]');
@@ -251,9 +240,7 @@ document.querySelectorAll("input[data-geo]").forEach(function (input) {
   });
 });
 
-// ---- Scan du QR code d'un don (BF11) ----
-// Utilise le lecteur de QR codes du navigateur (surtout sur mobile, en HTTPS ou localhost).
-// S'il n'existe pas, le bouton reste caché et la référence se saisit à la main.
+// Scan QR code via BarcodeDetector (si supporté par le navigateur)
 var scanZone = document.getElementById("scan-camera");
 if (scanZone && "BarcodeDetector" in window && navigator.mediaDevices) {
   BarcodeDetector.getSupportedFormats().then(function (formats) {

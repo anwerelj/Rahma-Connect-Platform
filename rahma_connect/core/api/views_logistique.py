@@ -32,9 +32,7 @@ def _avec_historique(serializer_class, obj):
     return data
 
 
-# ---------------------------------------------------------------------------
 # Réservations (BF4)
-# ---------------------------------------------------------------------------
 
 def _reservations_visibles(user):
     """Donateur : réservations faites sur ses dons ; association : les siennes ; admin : toutes."""
@@ -83,9 +81,7 @@ class ReservationReponseView(APIView):
         return Response(ReservationSerializer(_reservations_visibles(request.user).get(pk=pk)).data)
 
 
-# ---------------------------------------------------------------------------
 # Missions de livraison (BF6)
-# ---------------------------------------------------------------------------
 
 class MissionListCreateView(generics.ListAPIView):
     """
@@ -159,9 +155,7 @@ class MissionAvancerView(APIView):
         return Response(MissionSerializer(mission).data)
 
 
-# ---------------------------------------------------------------------------
 # Confirmation par QR code (BF11)
-# ---------------------------------------------------------------------------
 
 class ScanView(APIView):
     """

@@ -1,18 +1,3 @@
-"""
-Modèle de données de Rahma Connect.
-
-Organisation :
-- Utilisateur (modèle d'authentification Django, connexion par e-mail + rôle)
-  et un profil par rôle (ProfilDonateur, ProfilAssociation, ProfilBeneficiaire).
-  Le partenaire logistique est un Utilisateur de rôle "logistique", sans classe
-  séparée (cahier des charges, §9.7).
-- Catégories, dons, demandes d'aide, besoins, réservations, stock, missions.
-- Entités de support : historique des statuts, notifications, signalements.
-
-Les règles métier (transitions de statut, réservations, etc.) ne sont PAS ici :
-elles sont dans core/services/ pour être partagées entre le web et l'API.
-"""
-
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
@@ -30,10 +15,6 @@ def _chemin_photo_don(instance, filename):
 def _coord_field():
     return models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
-
-# ---------------------------------------------------------------------------
-# Utilisateurs et profils
-# ---------------------------------------------------------------------------
 
 class UtilisateurManager(BaseUserManager):
     use_in_migrations = True
@@ -77,18 +58,15 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     nom = models.CharField(max_length=100)
     telephone = models.CharField(max_length=20, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices)
-    # Langue des notifications et des e-mails (BF12). Vide = jamais choisie : français.
     langue = models.CharField(max_length=2, choices=Langue.choices, blank=True, default="")
 
-    # Localisation (BF9) : utile pour tous les rôles (dons, associations,
-    # partenaire logistique le plus proche...).
     ville = models.CharField(max_length=80, blank=True)
     adresse = models.CharField(max_length=200, blank=True)
     latitude = _coord_field()
     longitude = _coord_field()
 
-    is_active = models.BooleanField("actif", default=True)  # False = compte bloqué
-    is_staff = models.BooleanField(default=False)            # accès à /django-admin/
+    is_active = models.BooleanField("actif", default=True)
+    is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
 
     objects = UtilisateurManager()
@@ -155,7 +133,6 @@ class ProfilAssociation(models.Model):
 
 class ProfilBeneficiaire(models.Model):
     utilisateur = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil_beneficiaire")
-    # Association qui suit ce bénéficiaire ("Gérer ses bénéficiaires", §2.2).
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="beneficiaires_suivis", limit_choices_to={"role": "association"},
@@ -166,10 +143,6 @@ class ProfilBeneficiaire(models.Model):
     def __str__(self):
         return f"Profil bénéficiaire — {self.utilisateur.nom}"
 
-
-# ---------------------------------------------------------------------------
-# Catalogue
-# ---------------------------------------------------------------------------
 
 class Categorie(models.Model):
     nom = models.CharField(max_length=80, unique=True)
@@ -182,10 +155,6 @@ class Categorie(models.Model):
     def __str__(self):
         return self.nom
 
-
-# ---------------------------------------------------------------------------
-# Dons
-# ---------------------------------------------------------------------------
 
 class Don(models.Model):
     class Etat(models.TextChoices):
@@ -204,7 +173,6 @@ class Don(models.Model):
         DISTRIBUE = "DISTRIBUE", _("Distribué")
         ANNULE = "ANNULE", _("Annulé")
 
-    # Identifiant unique lisible, ex. RAHMA-DON-2026-0052 (BF11). Généré à la création.
     ref = models.CharField(max_length=30, unique=True, null=True, blank=True, editable=False)
     titre = models.CharField(max_length=80)
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="dons")
@@ -215,7 +183,6 @@ class Don(models.Model):
     distance_km = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     latitude = _coord_field()
     longitude = _coord_field()
-    # Photo facultative, ré-encodée en JPEG par services.photos (métadonnées EXIF/GPS supprimées).
     photo = models.ImageField(upload_to=_chemin_photo_don, blank=True)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.DISPONIBLE)
     donateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="dons")
@@ -243,10 +210,6 @@ class Don(models.Model):
             self.ref = f"RAHMA-DON-{year}-{self.pk:04d}"
             type(self).objects.filter(pk=self.pk).update(ref=self.ref)
 
-
-# ---------------------------------------------------------------------------
-# Demandes d'aide et besoins
-# ---------------------------------------------------------------------------
 
 class Priorite(models.TextChoices):
     FAIBLE = "FAIBLE", _("Faible")
@@ -279,7 +242,6 @@ class DemandeAide(models.Model):
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.CREE)
     date_creation = models.DateTimeField(default=timezone.now)
 
-    # Association qui a examiné la demande (validée ou refusée).
     association = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="demandes_traitees", limit_choices_to={"role": "association"},
@@ -311,7 +273,6 @@ class Besoin(models.Model):
     priorite = models.CharField(max_length=10, choices=Priorite.choices, default=Priorite.MOYENNE)
     localisation = models.CharField(max_length=120)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.ACTIF)
-    # Facultatif : besoin ouvert pour répondre à une demande validée.
     demande = models.ForeignKey(DemandeAide, on_delete=models.SET_NULL, null=True, blank=True, related_name="besoins")
     date_creation = models.DateTimeField(default=timezone.now)
 
@@ -321,10 +282,6 @@ class Besoin(models.Model):
     def __str__(self):
         return f"Besoin #{self.pk} — {self.description[:40]}"
 
-
-# ---------------------------------------------------------------------------
-# Réservations
-# ---------------------------------------------------------------------------
 
 class Reservation(models.Model):
     class Statut(models.TextChoices):
@@ -340,7 +297,6 @@ class Reservation(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reservations",
         limit_choices_to={"role": "association"},
     )
-    # Ce que la réservation sert à couvrir (une demande et/ou un besoin).
     demande = models.ForeignKey(DemandeAide, on_delete=models.SET_NULL, null=True, blank=True, related_name="reservations")
     besoin = models.ForeignKey(Besoin, on_delete=models.SET_NULL, null=True, blank=True, related_name="reservations")
     quantite = models.PositiveIntegerField()
@@ -351,7 +307,6 @@ class Reservation(models.Model):
     class Meta:
         ordering = ["-date_creation", "-pk"]
         constraints = [
-            # Règle de gestion §6.1 : un don ne peut avoir qu'une réservation active.
             models.UniqueConstraint(
                 fields=["don"],
                 condition=Q(statut__in=["EN_ATTENTE", "CONFIRMEE"]),
@@ -362,10 +317,6 @@ class Reservation(models.Model):
     def __str__(self):
         return f"Réservation du don #{self.don_id} — {self.get_statut_display()}"
 
-
-# ---------------------------------------------------------------------------
-# Stock des associations
-# ---------------------------------------------------------------------------
 
 class Stock(models.Model):
     association = models.ForeignKey(
@@ -413,10 +364,6 @@ class MouvementStock(models.Model):
         return f"{self.get_type_display()} {self.quantite} — {self.stock.nom}"
 
 
-# ---------------------------------------------------------------------------
-# Livraisons
-# ---------------------------------------------------------------------------
-
 class Mission(models.Model):
     class Statut(models.TextChoices):
         CREE = "CREE", _("Créée")
@@ -450,10 +397,6 @@ class Mission(models.Model):
     def __str__(self):
         return f"Mission #{self.pk} — {self.don.titre}"
 
-
-# ---------------------------------------------------------------------------
-# Support : traçabilité, notifications, signalements
-# ---------------------------------------------------------------------------
 
 class HistoriqueStatut(models.Model):
     """Trace chaque changement de statut (BF11)."""

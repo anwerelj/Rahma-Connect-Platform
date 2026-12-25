@@ -1,10 +1,4 @@
-"""
-Couche « services » : toute la logique métier de Rahma Connect.
-
-Les vues web (templates) ET les vues de l'API REST appellent ces fonctions,
-pour ne jamais dupliquer les règles (cahier des charges, §5 « Cohérence web
-et mobile »). Une vue ne doit pas modifier un statut directement.
-"""
+"""Couche services : toute la logique métier de Rahma Connect."""
 
 from .accounts import (
     ROLES_INSCRIPTION,

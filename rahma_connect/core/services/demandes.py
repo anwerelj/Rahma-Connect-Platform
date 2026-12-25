@@ -1,16 +1,4 @@
-"""
-Demandes d'aide (BF3) : soumission, validation, suivi jusqu'à la réception.
-
-Cycle de vie :
-    EN_ATTENTE ──(association vérifiée)──> VALIDE ou REFUSE (avec motif)
-    EN_ATTENTE ──(bénéficiaire)──> ANNULEE
-    VALIDE ──(le donateur accepte la réservation d'un don lié)──> DON_TROUVE
-    DON_TROUVE ──(livraison démarrée ou don distribué)──> EN_LIVRAISON
-    EN_LIVRAISON ──(bénéficiaire)──> RECU
-
-Les passages DON_TROUVE et EN_LIVRAISON sont déclenchés automatiquement par
-services.reservations et services.donations via `avancer_demande_liee`.
-"""
+"""Gestion des demandes d'aide des bénéficiaires (soumission, validation et suivi)."""
 
 from django.db import transaction
 from django.db.models import Case, IntegerField, Q, Value, When
@@ -46,9 +34,7 @@ def _lien(demande):
     return reverse("demande_detail", args=[demande.pk])
 
 
-# ---------------------------------------------------------------------------
 # Lecture
-# ---------------------------------------------------------------------------
 
 def demandes_visibles(user):
     """Demandes qu'un utilisateur peut consulter.
@@ -104,9 +90,7 @@ def demande_liee_au_don(don):
     return reservation.demande if reservation else None
 
 
-# ---------------------------------------------------------------------------
 # Bénéficiaire
-# ---------------------------------------------------------------------------
 
 @transaction.atomic
 def soumettre_demande(beneficiaire, *, titre, categorie, description, quantite, motif,
@@ -199,9 +183,7 @@ def confirmer_reception_demande(demande_id, acteur, commentaire=""):
     return demande
 
 
-# ---------------------------------------------------------------------------
 # Association
-# ---------------------------------------------------------------------------
 
 @transaction.atomic
 def traiter_demande(demande_id, code, acteur, motif_refus=""):
@@ -243,9 +225,7 @@ def verifier_demande_pour_reservation(demande, association):
         raise ActionRefusee(_("Un don est déjà réservé pour cette demande (en attente de réponse du donateur)."))
 
 
-# ---------------------------------------------------------------------------
 # Avancement automatique (appelé par les réservations / missions / dons)
-# ---------------------------------------------------------------------------
 
 _MESSAGES = {
     S.DON_TROUVE: (

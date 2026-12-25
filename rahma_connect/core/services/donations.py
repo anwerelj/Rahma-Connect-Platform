@@ -27,9 +27,7 @@ from .tracking import changer_statut, enregistrer_historique, notifier
 R = Utilisateur.Role
 
 
-# ---------------------------------------------------------------------------
 # Dons
-# ---------------------------------------------------------------------------
 
 def dons_disponibles():
     """Dons proposés aux associations : disponibles et non expirés."""

@@ -49,9 +49,7 @@ def _stocks_visibles(user):
     return qs if user.is_admin else qs.filter(association=user)
 
 
-# ---------------------------------------------------------------------------
 # Stock (associations)
-# ---------------------------------------------------------------------------
 
 class StockListCreateView(generics.ListAPIView):
     """
@@ -139,9 +137,7 @@ class MouvementsStockView(generics.ListAPIView):
         return qs
 
 
-# ---------------------------------------------------------------------------
 # QR code d'un don
-# ---------------------------------------------------------------------------
 
 class DonQrCodeView(APIView):
     """GET : QR code SVG du don (référence + lien). Mêmes droits que la fiche du don."""
@@ -156,9 +152,7 @@ class DonQrCodeView(APIView):
         return response
 
 
-# ---------------------------------------------------------------------------
 # Signalements
-# ---------------------------------------------------------------------------
 
 class SignalementListCreateView(generics.ListAPIView):
     """
@@ -209,9 +203,7 @@ class SignalementTraiterView(APIView):
         return Response(SignalementSerializer(signalement).data)
 
 
-# ---------------------------------------------------------------------------
 # Administration
-# ---------------------------------------------------------------------------
 
 class AdminUtilisateurStatutView(APIView):
     """POST — bloquer / débloquer un compte (bascule). Réponse : {id, is_active}."""

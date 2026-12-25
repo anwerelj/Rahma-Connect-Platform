@@ -7,9 +7,7 @@ from ..models import Categorie, Notification, ProfilAssociation, ProfilBeneficia
 from ..services import ROLES_INSCRIPTION, email_disponible
 
 
-# ---------------------------------------------------------------------------
 # Profils par rôle
-# ---------------------------------------------------------------------------
 
 class ProfilDonateurSerializer(serializers.ModelSerializer):
     type_donateur_label = serializers.CharField(source="get_type_donateur_display", read_only=True)
@@ -46,9 +44,7 @@ PROFIL_SERIALIZERS = {
 }
 
 
-# ---------------------------------------------------------------------------
 # Utilisateur
-# ---------------------------------------------------------------------------
 
 class UtilisateurSerializer(serializers.ModelSerializer):
     """Compte + profil de rôle (`profil`, null pour logistique/admin).

@@ -1,10 +1,4 @@
-"""
-API REST pour l'application mobile (React Native).
-
-Authentification : JWT (Authorization: Bearer <access>).
-Les vues de l'API ne contiennent pas de logique métier : elles appellent
-core.services, comme les vues web.
-"""
+"""Vues de l'API REST (application mobile)."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import reverse
