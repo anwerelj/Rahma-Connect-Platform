@@ -2605,6 +2605,84 @@ class BeneficiariesTests(BaseTestCase):
         self.assertEqual([d["titre"] for d in fiche["demandes"]], ["Colis de mars"])
 
 
+class RoleChangeTests(BaseTestCase):
+    """L'administrateur change le rôle d'un compte qui n'a pas encore d'activité (BF8)."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.client.force_login(self.admin)
+
+    def change(self, user, role):
+        response = self.client.post(reverse("admin_changer_role", args=[user.pk]), {"role": role}, follow=True)
+        user.refresh_from_db()
+        return response
+
+    def test_change_replaces_profile_and_notifies_the_user(self):
+        mail.outbox.clear()
+        response = self.change(self.donor, "beneficiaire")
+        self.assertContains(response, "Bénéficiaire »")
+        donor = Utilisateur.objects.get(pk=self.donor.pk)
+        self.assertEqual(donor.role, "beneficiaire")
+        self.assertTrue(ProfilBeneficiaire.objects.filter(utilisateur=donor).exists())
+        self.assertFalse(hasattr(donor, "profil_donateur"))
+        self.assertTrue(donor.notifications.filter(titre="Votre rôle a changé").exists())
+        self.assertEqual([m.to for m in mail.outbox], [[donor.email]])
+        self.client.force_login(donor)
+        self.assertEqual(self.client.get(reverse("mes_demandes")).status_code, 200)
+
+    def test_new_or_returning_association_must_be_verified(self):
+        self.assertTrue(services.association_verifiee(self.association))
+        self.change(self.association, "donateur")
+        self.change(self.association, "association")
+        self.assertEqual(self.association.role, "association")
+        self.assertFalse(services.association_verifiee(Utilisateur.objects.get(pk=self.association.pk)))
+
+    def test_refused_when_the_account_has_activity(self):
+        don = self.create_donation()
+        demande = self.create_request("VALIDE")
+        DemandeAide.objects.filter(pk=demande.pk).update(association=self.association)
+        Mission.objects.create(don=don, livreur=self.logistician, point_collecte="A", point_livraison="B")
+        for user in (self.donor, self.beneficiary, self.association, self.logistician):
+            ancien = user.role
+            nouveau = "logistique" if ancien != "logistique" else "donateur"
+            self.assertContains(self.change(user, nouveau), "a déjà une activité (dons")
+            self.assertEqual(user.role, ancien)
+        self.assertNotContains(self.client.get(reverse("admin_utilisateurs")), "Changer le rôle")
+
+    def test_every_link_to_an_account_is_checked(self):
+        """Un futur modèle lié à un compte doit être ajouté à _ACTIVITE (ou ici s'il est sans rapport avec le rôle)."""
+        from .services.admin import _ACTIVITE
+        sans_rapport = {(ProfilAssociation, "utilisateur"), (ProfilBeneficiaire, "utilisateur"),
+                        (Notification, "destinataire"), (Signalement, "auteur")}
+        liens = {
+            (rel.related_model, rel.field.name) for rel in Utilisateur._meta.related_objects
+            if rel.related_model._meta.app_label == "core" and rel.related_model.__name__ != "ProfilDonateur"
+        }
+        self.assertEqual(liens - sans_rapport, set(_ACTIVITE))
+
+    def test_admin_role_can_be_neither_given_nor_removed(self):
+        self.assertContains(self.change(self.donor, "admin"), "Rôle invalide.")
+        self.assertEqual(self.donor.role, "donateur")
+        self.assertContains(self.change(self.admin, "donateur"), "administrateur ne peut pas être modifié")
+        self.assertEqual(self.admin.role, "admin")
+        self.client.force_login(self.association)
+        self.change(self.donor, "beneficiaire")
+        self.assertEqual(self.donor.role, "donateur")
+
+    def test_api_and_mobile_sessions(self):
+        from rest_framework_simplejwt.tokens import RefreshToken
+        refresh = str(RefreshToken.for_user(self.donor))
+        url = f"/api/admin/utilisateurs/{self.donor.pk}/role/"
+        api = APIClient()
+        api.force_authenticate(self.donor)
+        self.assertEqual(api.post(url, {"role": "association"}).status_code, 403)
+        api.force_authenticate(self.admin)
+        self.assertEqual(api.post(url, {"role": "admin"}).status_code, 400)
+        self.assertEqual(api.post(url, {"role": "association"}).json(), {"id": self.donor.pk, "role": "association"})
+        self.assertEqual(APIClient().post("/api/auth/refresh/", {"refresh": refresh}).status_code, 401)
+
+
 class SupervisionTests(BaseTestCase):
     """L'administrateur suit toutes les livraisons et tous les stocks (BF8)."""
 

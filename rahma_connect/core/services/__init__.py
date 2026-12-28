@@ -15,6 +15,8 @@ from .accounts import (
 from .admin import (
     basculer_categorie,
     basculer_statut_utilisateur,
+    changer_role,
+    comptes_avec_activite,
     creer_categorie,
     creer_signalement,
     traiter_signalement,
@@ -88,7 +90,8 @@ __all__ = [
     "CHAMPS_BESOIN_MODIFIABLES", "besoins_visibles", "changer_statut_besoin", "creer_besoin",
     "dons_pour_besoin", "modifier_besoin", "creer_stock", "enregistrer_mouvement_stock",
     "modifier_seuils_stock", "synchroniser_stock_don", "verifier_association",
-    "basculer_categorie", "basculer_statut_utilisateur", "creer_categorie",
+    "basculer_categorie", "basculer_statut_utilisateur", "changer_role",
+    "comptes_avec_activite", "creer_categorie",
     "creer_signalement", "traiter_signalement",
     "CHAMPS_DON_MODIFIABLES", "changer_statut_don",
     "dons_disponibles", "dons_visibles", "modifier_don", "publier_don",

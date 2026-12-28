@@ -175,6 +175,7 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/signalements/` | `{motif, description?, don?, demande?}` | 201, signalement transmis aux administrateurs |
 | POST | `/api/signalements/<id>/traiter/` | `{statut}` : `EN_COURS`, `TRAITE` | signalement mis à jour (administrateur) |
 | POST | `/api/admin/utilisateurs/<id>/statut/` | — | `{id, is_active}` : bloque / débloque le compte (administrateur) |
+| POST | `/api/admin/utilisateurs/<id>/role/` | `{role}` : `donateur`, `association`, `beneficiaire`, `logistique` | `{id, role}` (administrateur ; 400 si le compte a déjà une activité) |
 | POST | `/api/admin/categories/` | `{nom, description?}` | 201, catégorie créée (administrateur) |
 | POST | `/api/admin/categories/<id>/statut/` | — | catégorie activée / désactivée (administrateur) |
 | POST | `/api/admin/associations/<id>/verification/` | `{statut}` : `VERIFIEE`, `REFUSEE` (`id` du profil association) | `{id, statut_verification}` (administrateur) |

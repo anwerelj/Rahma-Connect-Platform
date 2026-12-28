@@ -3,6 +3,7 @@
 from rest_framework import serializers
 
 from ..models import Categorie, MouvementStock, ProfilAssociation, Signalement, Stock
+from ..services import ROLES_INSCRIPTION
 
 
 # Stock
@@ -75,6 +76,10 @@ class CategorieAdminSerializer(serializers.ModelSerializer):
         fields = ["id", "nom", "description", "active"]
         read_only_fields = ["id", "active"]
         extra_kwargs = {"nom": {"validators": []}}  # le doublon est vérifié par le service
+
+
+class ChangementRoleSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=ROLES_INSCRIPTION)
 
 
 class VerificationAssociationSerializer(serializers.Serializer):

@@ -19,7 +19,7 @@ from .views import (
     # Logistique
     missions, mission_detail,
     # Admin
-    admin_utilisateurs, admin_toggle_utilisateur,
+    admin_utilisateurs, admin_toggle_utilisateur, admin_changer_role,
     admin_associations, admin_verifier_association,
     admin_categories, admin_toggle_categorie,
     admin_signalements, admin_traiter_signalement,
@@ -89,6 +89,7 @@ urlpatterns = [
     # pages de l'administrateur
     path("gestion/utilisateurs/", admin_utilisateurs, name="admin_utilisateurs"),
     path("gestion/utilisateurs/<int:pk>/statut/", admin_toggle_utilisateur, name="admin_toggle_utilisateur"),
+    path("gestion/utilisateurs/<int:pk>/role/", admin_changer_role, name="admin_changer_role"),
     path("gestion/associations/", admin_associations, name="admin_associations"),
     path("gestion/associations/<int:pk>/verification/", admin_verifier_association, name="admin_verifier_association"),
     path("gestion/categories/", admin_categories, name="admin_categories"),

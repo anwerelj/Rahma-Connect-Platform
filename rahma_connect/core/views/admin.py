@@ -20,8 +20,8 @@ from ..models import Categorie, MouvementStock, Signalement, Utilisateur
 @role_required("admin")
 def admin_utilisateurs(request):
     """Liste de tous les utilisateurs."""
-    users = Utilisateur.objects.order_by("nom")
-    return render(request, "core/admin/utilisateurs.html", {"users": users})
+    users = services.comptes_avec_activite().order_by("nom")
+    return render(request, "core/admin/utilisateurs.html", {"users": users, "roles": services.ROLES_INSCRIPTION})
 
 
 @role_required("admin")
@@ -37,6 +37,22 @@ def admin_toggle_utilisateur(request, pk):
     else:
         texte = _("Le compte de %(nom)s a été réactivé.") if cible.is_active else _("Le compte de %(nom)s a été bloqué.")
         messages.success(request, texte % {"nom": cible.nom})
+    return redirect("admin_utilisateurs")
+
+
+@role_required("admin")
+@require_POST
+def admin_changer_role(request, pk):
+    """Change le rôle d'un compte qui n'a pas encore d'activité."""
+    try:
+        cible = services.changer_role(pk, request.POST.get("role", ""), request.user)
+    except services.Introuvable:
+        raise Http404("Utilisateur introuvable")
+    except services.ActionRefusee as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(request, _("%(nom)s a maintenant le rôle « %(role)s ».")
+                         % {"nom": cible.nom, "role": cible.get_role_display()})
     return redirect("admin_utilisateurs")
 
 

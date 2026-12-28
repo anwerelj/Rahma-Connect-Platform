@@ -2,16 +2,30 @@
 {% load i18n %}
 {% block title %}{% translate "Utilisateurs" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{% translate "Utilisateurs et rôles" %}</h1><p class="muted">{% translate "Gérer les comptes, les rôles et bloquer un compte si nécessaire." %}</p></div></div>
+<div class="page-head"><div><h1>{% translate "Utilisateurs et rôles" %}</h1><p class="muted">{% translate "Gérer les comptes, les rôles et bloquer un compte si nécessaire." %} {% translate "Le rôle ne peut changer que si le compte n'a pas encore d'activité." %}</p></div></div>
 <div class="card table-wrap">
   <table class="table">
-    <thead><tr><th>{% translate "Nom" %}</th><th>{% translate "E-mail" %}</th><th>{% translate "Rôle" %}</th><th>{% translate "Inscrit le" %}</th><th>{% translate "Statut" %}</th><th>{% translate "Action" %}</th></tr></thead>
+    <thead><tr><th>{% translate "Nom" %}</th><th>{% translate "Rôle" %}</th><th>{% translate "Inscrit le" %}</th><th>{% translate "Statut" %}</th><th>{% translate "Action" %}</th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
-        <td><strong>{{ u.nom }}</strong></td>
-        <td>{{ u.email }}</td>
-        <td><span class="tag">{{ u.get_role_display }}</span></td>
+        <td><strong><bdi>{{ u.nom }}</bdi></strong><small class="muted block"><bdi>{{ u.email }}</bdi></small></td>
+        <td>
+          <span class="tag">{{ u.get_role_display }}</span>
+          {% if not u.is_admin and not u.a_activite %}
+            <details class="refus">
+              <summary class="btn btn-ghost btn-sm">{% translate "Changer le rôle" %}</summary>
+              <form method="post" action="{% url 'admin_changer_role' u.pk %}" class="refus-form">
+                {% csrf_token %}
+                <select class="input" name="role" required aria-label="{% translate "Nouveau rôle" %}">
+                  <option value="">{% translate "Nouveau rôle" %}</option>
+                  {% for code, label in roles %}{% if code != u.role %}<option value="{{ code }}">{{ label }}</option>{% endif %}{% endfor %}
+                </select>
+                <button class="btn btn-primary btn-sm" type="submit">{% translate "Confirmer" %}</button>
+              </form>
+            </details>
+          {% endif %}
+        </td>
         <td>{{ u.date_joined|date:"d/m/Y" }}</td>
         <td>{% if u.is_active %}<span class="badge badge-green">{% translate "Actif" %}</span>{% else %}<span class="badge badge-red">{% translate "Bloqué" %}</span>{% endif %}</td>
         <td>

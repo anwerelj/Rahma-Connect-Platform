@@ -25,7 +25,7 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 | **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **253** now | Part 8 |
+| **Automated tests** | 96 before, **259** now | Part 8 |
 
 ---
 
@@ -271,7 +271,7 @@ Here the donor hands the donation over directly, without a driver.
 **6.2 The admin** (`admin@rahma.tn`)
 1. Open **Signalements** → Amel's report is there. Click **Marquer traité**.
 2. Open **Associations** and click **Vérifier** on *Croissant Solidaire Sfax* → it can now reserve donations.
-3. Open **Utilisateurs** → each account has a **Bloquer** button.
+3. Open **Utilisateurs** → each account has a **Bloquer** button, and **Changer le rôle** if it has no activity yet.
 4. Open **Tableau de bord** → figures, charts and **Prévision des besoins** for next month.
 5. Open **Livraisons** → every delivery, those without a driver, and those with no news for 48 hours. **Stocks** → the stock of every association, low stock first.
 6. Open **Impact** → people helped, donations redistributed, deliveries made, and **Repas sauvés (estimation)**: **12**.
@@ -343,7 +343,7 @@ cd rahma_connect
 python manage.py test core mobile_api
 ```
 
-→ After a few seconds: **`Ran 253 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 259 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -368,13 +368,13 @@ python manage.py test core.tests.QrScanTests
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 253.
+The table shows the main groups; the full command runs all 259.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 253 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 259 tests.
 
 **Next:**
 - Mobile app: test it on real phones (camera, GPS)

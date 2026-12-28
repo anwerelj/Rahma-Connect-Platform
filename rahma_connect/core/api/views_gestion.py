@@ -16,6 +16,7 @@ from .. import services
 from ..models import MouvementStock, Signalement, Stock, Utilisateur
 from .serializers_gestion import (
     CategorieAdminSerializer,
+    ChangementRoleSerializer,
     MouvementStockEcritureSerializer,
     MouvementStockSerializer,
     SeuilsStockSerializer,
@@ -213,6 +214,20 @@ class AdminUtilisateurStatutView(APIView):
         if erreur:
             return erreur
         return Response({"id": cible.pk, "is_active": cible.is_active})
+
+
+class AdminUtilisateurRoleView(APIView):
+    """POST {role} — changer le rôle d'un compte sans activité. Réponse : {id, role}."""
+
+    def post(self, request, pk):
+        if not request.user.is_admin:
+            return _refus(services.PermissionRefusee())
+        serializer = ChangementRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cible, erreur = _executer(lambda: services.changer_role(pk, serializer.validated_data["role"], request.user))
+        if erreur:
+            return erreur
+        return Response({"id": cible.pk, "role": cible.role})
 
 
 class AdminCategorieCreateView(APIView):
