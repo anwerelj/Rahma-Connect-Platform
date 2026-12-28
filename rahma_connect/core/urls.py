@@ -23,6 +23,7 @@ from .views import (
     admin_associations, admin_verifier_association,
     admin_categories, admin_toggle_categorie,
     admin_signalements, admin_traiter_signalement,
+    admin_livraisons, admin_stock,
 )
 
 urlpatterns = [
@@ -92,6 +93,8 @@ urlpatterns = [
     path("gestion/associations/<int:pk>/verification/", admin_verifier_association, name="admin_verifier_association"),
     path("gestion/categories/", admin_categories, name="admin_categories"),
     path("gestion/categories/<int:pk>/statut/", admin_toggle_categorie, name="admin_toggle_categorie"),
+    path("gestion/livraisons/", admin_livraisons, name="admin_livraisons"),
+    path("gestion/stock/", admin_stock, name="admin_stock"),
     path("gestion/signalements/", admin_signalements, name="admin_signalements"),
     path("gestion/signalements/<int:pk>/traiter/", admin_traiter_signalement, name="admin_traiter_signalement"),
 ]

@@ -9,7 +9,9 @@ from django.utils.translation import gettext as _
 
 from ..decorators import role_required
 from ..models import Mission
-from ..services import ETAPE_SUIVANTE, avec_distance_livreur, carte_missions, missions_libres, missions_visibles
+from ..services import (
+    ETAPE_SUIVANTE, avec_distance_livreur, carte_missions, historique, missions_libres, missions_visibles,
+)
 
 
 @role_required("logistique")
@@ -44,4 +46,5 @@ def mission_detail(request, pk):
     return render(request, "core/logistique/mission_detail.html", {
         "m": mission, "next_step": ETAPE_SUIVANTE.get(mission.statut),
         "carte": carte_missions([mission], request.user),
+        "history": historique(mission) if request.user.is_admin else [],
     })

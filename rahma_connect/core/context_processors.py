@@ -54,7 +54,8 @@ ADMIN_EXTRA = [
     (_("Demandes à valider"), "asso_demandes"),
     (_("Bénéficiaires"), "asso_beneficiaires"),
     (_("Dons disponibles"), "dons_liste"),
-    (_("Missions"), "missions"),
+    (_("Livraisons"), "admin_livraisons"),
+    (_("Stocks"), "admin_stock"),
 ]
 
 

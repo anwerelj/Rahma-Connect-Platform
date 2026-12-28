@@ -2605,6 +2605,87 @@ class BeneficiariesTests(BaseTestCase):
         self.assertEqual([d["titre"] for d in fiche["demandes"]], ["Colis de mars"])
 
 
+class SupervisionTests(BaseTestCase):
+    """L'administrateur suit toutes les livraisons et tous les stocks (BF8)."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.other = self.create_user("association", "other@example.com")
+
+    def mission(self, title, status="CREE", driver=None, age_hours=0):
+        don = self.create_donation(status="RESERVE")
+        Don.objects.filter(pk=don.pk).update(titre=title)
+        date = timezone.now() - timedelta(hours=age_hours)
+        return Mission.objects.create(don=don, association=self.association, livreur=driver, statut=status,
+                                      point_collecte="Tunis", point_livraison="Sfax", date_creation=date)
+
+    def titles(self, **params):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("admin_livraisons"), params)
+        return {m.don.titre for m in page.context["livraisons"]}
+
+    def test_deliveries_filters_and_search(self):
+        self.mission("Libre")
+        self.mission("En route", "EN_ROUTE", self.logistician)
+        self.mission("Finie", "LIVRE", self.logistician, age_hours=100)
+        self.assertEqual(self.titles(), {"Libre", "En route", "Finie"})
+        self.assertEqual(self.titles(etat="sans_livreur"), {"Libre"})
+        self.assertEqual(self.titles(etat="en_cours"), {"En route"})
+        self.assertEqual(self.titles(etat="livrees"), {"Finie"})
+        self.assertEqual(self.titles(etat="inconnu"), {"Libre", "En route", "Finie"})
+        self.assertEqual(self.titles(q="logistician"), {"En route", "Finie"})
+
+    def test_delivery_without_news_for_48_hours_needs_follow_up(self):
+        bloquee = self.mission("Bloquée", "EN_ROUTE", self.logistician, age_hours=72)
+        self.mission("Livrée", "LIVRE", self.logistician, age_hours=72)
+        self.mission("Récente", age_hours=2)
+        self.assertEqual(self.titles(etat="a_relancer"), {"Bloquée"})
+        # Un changement de statut récent suffit à ne plus la signaler.
+        HistoriqueStatut.objects.create(objet_type="mission", objet_id=bloquee.pk, nouveau_statut="EN_ROUTE")
+        self.assertEqual(self.titles(etat="a_relancer"), set())
+
+    def test_delivery_detail_shows_people_and_history_to_admin_only(self):
+        mission = self.mission("Colis", "EN_ROUTE", self.logistician)
+        HistoriqueStatut.objects.create(objet_type="mission", objet_id=mission.pk, nouveau_statut="EN_ROUTE",
+                                        acteur=self.logistician)
+        url = reverse("mission_detail", args=[mission.pk])
+        self.client.force_login(self.admin)
+        page = self.client.get(url)
+        for texte in ("Intervenants", self.donor.nom, self.association.nom, self.logistician.nom):
+            self.assertContains(page, texte)
+        self.client.force_login(self.logistician)
+        self.assertNotContains(self.client.get(url), "Intervenants")
+
+    def test_stock_of_every_association_low_first(self):
+        Stock.objects.create(association=self.association, nom="Riz", categorie=self.category,
+                             quantite_actuelle=20, stock_min=5, stock_max=40)
+        Stock.objects.create(association=self.other, nom="Savon", categorie=self.category,
+                             quantite_actuelle=1, stock_min=5, stock_max=10)
+        self.client.force_login(self.admin)
+        url = reverse("admin_stock")
+
+        def noms(**params):
+            return [s.nom for s in self.client.get(url, params).context["items"]]
+
+        self.assertEqual(noms(), ["Savon", "Riz"])
+        self.assertEqual(noms(etat="faible"), ["Savon"])
+        self.assertEqual(noms(association=self.association.pk), ["Riz"])
+        self.assertEqual(noms(categorie=999999), [])
+        self.assertEqual([s["value"] for s in self.client.get(url).context["stats"]], [2, 1, 1])
+        self.assertRedirects(self.client.get(reverse("asso_stock")), url)
+
+    def test_only_admin_has_access(self):
+        for user in (self.donor, self.association, self.beneficiary, self.logistician):
+            self.client.force_login(user)
+            for name in ("admin_livraisons", "admin_stock"):
+                self.assertNotEqual(self.client.get(reverse(name)).status_code, 200)
+            with self.assertRaises(services.PermissionRefusee):
+                services.livraisons_supervisees(user)
+            with self.assertRaises(services.PermissionRefusee):
+                services.stocks_supervises(user)
+
+
 class StockQrAndAdminTests(BaseTestCase):
     def test_stock_crud_movements_and_low_stock_priority_escalation(self):
         self.client.force_login(self.association)

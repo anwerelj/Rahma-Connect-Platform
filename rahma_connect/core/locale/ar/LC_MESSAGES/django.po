@@ -2327,3 +2327,63 @@ msgstr "سجل الطلبات"
 
 msgid "Seules les demandes traitées par votre association sont affichées."
 msgstr "تُعرض فقط الطلبات التي عالجتها جمعيتك."
+
+msgid "Livraisons"
+msgstr "عمليات التوصيل"
+
+msgid "Stocks"
+msgstr "المخزونات"
+
+msgid "Livreur"
+msgstr "الموصّل"
+
+msgid "Sans livreur"
+msgstr "دون موصّل"
+
+msgid "À relancer"
+msgstr "تحتاج إلى متابعة"
+
+msgid "Livrées"
+msgstr "تم توصيلها"
+
+msgid "Intervenants"
+msgstr "الأطراف المعنية"
+
+msgid "Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis 48 h."
+msgstr "كل عمليات التوصيل على المنصة. «تحتاج إلى متابعة»: دون أي تغيير منذ 48 ساعة."
+
+msgid "Rechercher une livraison"
+msgstr "البحث عن عملية توصيل"
+
+msgid "Don, association ou livreur…"
+msgstr "التبرع أو الجمعية أو الموصّل…"
+
+msgid "Dernier changement"
+msgstr "آخر تغيير"
+
+msgid "Aucune livraison trouvée."
+msgstr "لم يتم العثور على أي عملية توصيل."
+
+msgid "Stocks des associations"
+msgstr "مخزونات الجمعيات"
+
+msgid "Consultation seule : chaque association gère son stock. Les stocks faibles sont en premier."
+msgstr "للاطلاع فقط: كل جمعية تدير مخزونها. تظهر المخزونات المنخفضة أولًا."
+
+msgid "Toutes les associations"
+msgstr "كل الجمعيات"
+
+msgid "Tous les niveaux"
+msgstr "كل المستويات"
+
+msgid "Dernier mouvement"
+msgstr "آخر حركة"
+
+msgid "Aucun article trouvé."
+msgstr "لم يتم العثور على أي مادة."
+
+msgid "Articles suivis"
+msgstr "المواد المتابَعة"
+
+msgid "Associations concernées"
+msgstr "الجمعيات المعنية"

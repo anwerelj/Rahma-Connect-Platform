@@ -2,7 +2,7 @@
 {% load i18n ui %}
 {% block title %}{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="crumb"><a href="{% url 'missions' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Missions" %}</a></p><h1>{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></h1><p class="muted">{% translate "Don" %} <code><bdi>{{ m.don.ref }}</bdi></code></p></div>{{ m.statut|badge:"delivery" }}</div>
+<div class="page-head"><div><p class="crumb">{% if role == "admin" %}<a href="{% url 'admin_livraisons' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Livraisons" %}</a>{% else %}<a href="{% url 'missions' %}"><span class="arrow" aria-hidden="true">←</span> {% translate "Missions" %}</a>{% endif %}</p><h1>{% blocktranslate with numero=m.id %}Mission #{{ numero }}{% endblocktranslate %} · <bdi>{{ m.don.titre }}</bdi></h1><p class="muted">{% translate "Don" %} <code><bdi>{{ m.don.ref }}</bdi></code></p></div>{{ m.statut|badge:"delivery" }}</div>
 <div class="card">{% stepper "delivery" m.statut %}</div>
 {% include "core/partials/carte.html" %}
 <div class="grid-2">
@@ -21,5 +21,20 @@
       {% else %}<span class="badge badge-purple">{% translate "Mission terminée" %}</span>{% endif %}
     </div>
   </div>
+  {% if role == "admin" %}
+  <div class="card">
+    <h2>{% translate "Intervenants" %}</h2>
+    <dl class="dl">
+      <dt>{% translate "Donateur" %}</dt><dd>{% if m.don.donateur %}<bdi>{{ m.don.donateur.nom }}</bdi>{% if m.don.donateur.telephone %} · <a href="tel:{{ m.don.donateur.telephone }}"><bdi dir="ltr">{{ m.don.donateur.telephone }}</bdi></a>{% endif %}{% else %}—{% endif %}</dd>
+      <dt>{% translate "Association" %}</dt><dd>{% if m.association %}<bdi>{{ m.association.nom }}</bdi>{% if m.association.telephone %} · <a href="tel:{{ m.association.telephone }}"><bdi dir="ltr">{{ m.association.telephone }}</bdi></a>{% endif %}{% else %}—{% endif %}</dd>
+      <dt>{% translate "Livreur" %}</dt><dd>{% if m.livreur %}<bdi>{{ m.livreur.nom }}</bdi>{% if m.livreur.telephone %} · <a href="tel:{{ m.livreur.telephone }}"><bdi dir="ltr">{{ m.livreur.telephone }}</bdi></a>{% endif %}{% else %}—{% endif %}</dd>
+    </dl>
+    <h2>{% translate "Historique" %}</h2>
+    <ul class="timeline">
+      {% for h in history %}<li><span class="t-dot"></span><div>{{ h.nouveau_statut|badge:"delivery" }}<small class="muted block">{{ h.date|date:"d/m/Y H:i" }}{% if h.acteur %} · <bdi>{{ h.acteur.nom }}</bdi>{% endif %}{% if h.commentaire %} · {{ h.commentaire|commentaire }}{% endif %}</small></div></li>
+      {% empty %}<li><div class="muted">{% translate "Aucun historique." %}</div></li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

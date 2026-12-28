@@ -1,0 +1,33 @@
+{% extends "core/common/base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Livraisons" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Livraisons" %}</h1><p class="muted">{% translate "Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis 48 h." %}</p></div></div>
+
+<div class="chips">
+  <a class="chip {% if not etat %}on{% endif %}" href="{% url 'admin_livraisons' %}">{% translate "Toutes" %}</a>
+  {% for e in etats %}<a class="chip {% if etat == e.code %}on{% endif %}" href="?etat={{ e.code }}">{{ e.label }} ({{ e.n }})</a>{% endfor %}
+</div>
+<form class="card filters filters-recherche" method="get">
+  {% if etat %}<input type="hidden" name="etat" value="{{ etat }}">{% endif %}
+  <input class="input" type="search" name="q" value="{{ q }}" aria-label="{% translate "Rechercher une livraison" %}" placeholder="{% translate "Don, association ou livreur…" %}">
+  <button class="btn btn-primary" type="submit">{% translate "Rechercher" %}</button>
+</form>
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>{% translate "Don" %}</th><th>{% translate "Association" %}</th><th>{% translate "Livreur" %}</th><th>{% translate "Statut" %}</th><th>{% translate "Dernier changement" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for m in livraisons %}
+      <tr>
+        <td><strong><bdi>{{ m.don.titre }}</bdi></strong><small class="muted block"><bdi>{{ m.point_collecte }}</bdi> <span class="arrow" aria-hidden="true">→</span> <bdi>{{ m.point_livraison }}</bdi></small></td>
+        <td>{% if m.association %}<bdi>{{ m.association.nom }}</bdi>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if m.livreur %}<bdi>{{ m.livreur.nom }}</bdi>{% elif m.statut == "LIVRE" %}<span class="muted">—</span>{% else %}<span class="badge badge-amber">{% translate "Sans livreur" %}</span>{% endif %}</td>
+        <td>{{ m.statut|badge:"delivery" }}{% if m.a_relancer %} <span class="badge badge-red">{% translate "À relancer" %}</span>{% endif %}</td>
+        <td>{{ m.dernier_changement|date:"d/m/Y H:i" }}</td>
+        <td class="right"><a class="btn btn-soft btn-sm" href="{% url 'mission_detail' m.pk %}">{% translate "Détails" %}</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">{% translate "Aucune livraison trouvée." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
