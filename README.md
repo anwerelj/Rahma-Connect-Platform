@@ -3,7 +3,8 @@
 Plateforme de solidarité et de redistribution des ressources (donateurs, associations, bénéficiaires, partenaires logistiques, administrateur).
 
 - **Web** : Django + templates (dossier `rahma_connect/core/templates`)
-- **API mobile** : Django REST Framework + JWT (`/api/`)
+- **API REST** : Django REST Framework + JWT (`/api/`)
+- **API de l'application mobile** : `rahma_connect/mobile_api/` (`/api/mobile/`), écrite par l'équipe mobile
 - **Logique métier** : `rahma_connect/core/services/` — partagée par le web et l'API. Une vue (web ou API) ne modifie jamais un statut directement : elle appelle un service.
 
 ## Installation
@@ -40,14 +41,15 @@ Comptes de démonstration (développement uniquement) : voir `DEMO_USERS` et `DE
 
 Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la console du serveur.
 
-Tests : `python manage.py test core`
+Tests : `python manage.py test core mobile_api`
 
 ## Architecture
 
 - `config/` configure Django, les routes globales et la base de données.
 - `core/models.py` définit les données persistantes.
 - `core/services/` contient les règles métier communes au web et à l'API.
-- `core/views/` expose les pages web ; `core/api/` expose l'API mobile JWT.
+- `core/views/` expose les pages web ; `core/api/` expose l'API REST JWT.
+- `mobile_api/` expose l'API de l'application mobile (sans modèle ni table : elle appelle les services de `core`).
 - `core/templates/` et `core/static/` contiennent l'interface web.
 - `core/management/commands/` fournit les commandes de données initiales et de traduction.
 
@@ -97,6 +99,17 @@ Les pages « Dons disponibles », « Missions » et le détail d'une mission aff
 connexion Internet nécessaire ; sinon un message la remplace). Données : `core/services/carte.py`, affichage :
 `core/static/core/js/carte.js`. Dans les listes, les positions sont arrondies à environ 100 m ; le livreur voit le
 point de collecte exact une fois la mission acceptée. Les trajets sont tracés à vol d'oiseau.
+
+## Application mobile (Expo)
+
+L'application est dans le dépôt de l'équipe mobile : [aouididitasnim/rahma-connect](https://github.com/aouididitasnim/rahma-connect),
+dossier `mobile`. Elle appelle `/api/mobile/` sur ce serveur : même base et mêmes comptes que le site.
+La copie du serveur (dossier `backend`) de ce dépôt n'est pas nécessaire.
+
+1. Démarrer ce serveur : `python manage.py runserver` (pour un téléphone : `runserver 0.0.0.0:8000`, même Wi-Fi que le PC).
+2. Dans le dossier `mobile` : `npm install` (une seule fois), puis `npx expo start`, et `w` pour l'ouvrir dans le navigateur.
+
+Avec `DEBUG=True`, tout navigateur peut appeler l'API ; sinon, renseigner `CORS_ORIGINS` dans `.env`.
 
 ## API REST (application mobile)
 

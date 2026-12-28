@@ -23,6 +23,8 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me-rahma-connect")
 DEBUG = env_bool("DEBUG", True)
 PREVISIONS_DEMO = env_bool("PREVISIONS_DEMO", DEBUG)
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+# Navigateurs autorisés à appeler l'API (app mobile ouverte avec Expo web). Inutile sur téléphone.
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*" if DEBUG else "").split(",") if o.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -37,6 +39,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "mobile_api.middleware.CorsApiMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",

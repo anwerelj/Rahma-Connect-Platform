@@ -1,5 +1,7 @@
 # Rahma Connect: API guide for the mobile team
 
+> The Expo app uses its own addresses, under `/api/mobile/` (code: `rahma_connect/mobile_api/`). This guide describes the general API, `/api/`. Both follow the same rules and use the same database.
+
 The mobile app uses the **same backend and the same database as the website**, through this API. A donation published on the phone appears on the website at once, and the reverse.
 
 ```
@@ -43,7 +45,7 @@ To check from the phone, open `http://192.168.1.20:8000/api/categories/` in its 
 Keep this address in **one configuration file**: it changes with the Wi-Fi network.
 
 - **`http`, not `https`.** Android and iOS may block plain `http`, mostly in release builds. If so, allow it in the app's settings (`usesCleartextTraffic` on Android, App Transport Security on iOS).
-- **Running the app in a web browser** (Expo web, Flutter web) won't work for now: the server doesn't allow calls from other websites (CORS). Use a phone or an emulator, or ask us to enable it.
+- **Running the app in a web browser** (Expo web) works when the server runs with `DEBUG=True`. Otherwise, add the app's address to `CORS_ORIGINS` in the server's `.env`.
 - **To work alone**, you can install the backend on your own computer (see the README). Your data is then separate from everyone else's.
 
 ### Demo accounts
