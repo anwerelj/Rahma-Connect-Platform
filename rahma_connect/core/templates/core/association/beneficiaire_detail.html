@@ -1,0 +1,42 @@
+{% extends "core/common/base.html" %}
+{% load i18n ui %}
+{% block title %}{{ beneficiaire.nom }}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <p class="crumb"><a href="{% url 'asso_beneficiaires' %}">{% if role == "admin" %}{% translate "Bénéficiaires" %}{% else %}{% translate "Mes bénéficiaires" %}{% endif %}</a></p>
+  <h1><bdi>{{ beneficiaire.nom }}</bdi></h1>
+</div></div>
+
+<div class="stats">
+  <div class="stat"><div><strong>{{ beneficiaire.nb_demandes }}</strong><small>{% translate "Demandes acceptées" %}</small></div></div>
+  <div class="stat"><div><strong>{{ beneficiaire.nb_en_cours }}</strong><small>{% translate "En cours" %}</small></div></div>
+  <div class="stat"><div><strong>{{ beneficiaire.nb_recues }}</strong><small>{% translate "Aides reçues" %}</small></div></div>
+</div>
+
+<div class="card">
+  <h2>{% translate "Coordonnées" %}</h2>
+  <dl class="dl">
+    <dt>{% translate "Téléphone" %}</dt><dd>{% if beneficiaire.telephone %}<a href="tel:{{ beneficiaire.telephone }}"><bdi dir="ltr">{{ beneficiaire.telephone }}</bdi></a>{% else %}—{% endif %}</dd>
+    <dt>{% translate "Ville" %}</dt><dd><bdi>{{ beneficiaire.ville|default:"—" }}</bdi></dd>
+    {% if beneficiaire.adresse %}<dt>{% translate "Adresse" %}</dt><dd><bdi>{{ beneficiaire.adresse }}</bdi></dd>{% endif %}
+    {% if profil and profil.taille_foyer > 1 %}<dt>{% translate "Personnes au foyer" %}</dt><dd>{{ profil.taille_foyer }}</dd>{% endif %}
+    {% if profil and profil.situation %}<dt>{% translate "Situation" %}</dt><dd class="saisi">{{ profil.situation }}</dd>{% endif %}
+  </dl>
+  <p class="muted small">{% translate "Informations confidentielles : ne les utilisez que pour organiser l'aide." %}</p>
+</div>
+
+<div class="card">
+  <h2>{% translate "Historique des demandes" %} ({{ demandes|length }})</h2>
+  {% if role != "admin" %}<p class="muted small">{% translate "Seules les demandes traitées par votre association sont affichées." %}</p>{% endif %}
+  <div class="list">
+  {% for r in demandes %}
+    <div class="list-item">
+      <span class="tag">{{ r.categorie.nom|traduit }}</span>
+      <div class="grow"><strong><a href="{% url 'demande_detail' r.id %}"><bdi>{{ r.titre }}</bdi></a></strong>
+        <small class="muted block">{{ r.quantite }} × · {{ r.date_creation|date:"d/m/Y" }}{% if role == "admin" and r.association %} · <bdi>{{ r.association.nom }}</bdi>{% endif %}</small></div>
+      {{ r.priorite|badge:"priority" }} {{ r.statut|badge:"request" }}
+    </div>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}

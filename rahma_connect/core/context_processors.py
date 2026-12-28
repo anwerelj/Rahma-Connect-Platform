@@ -23,6 +23,7 @@ MENUS = {
     "association": [
         (_("Tableau de bord"), "dashboard"),
         (_("Demandes à valider"), "asso_demandes"),
+        (_("Mes bénéficiaires"), "asso_beneficiaires"),
         (_("Besoins"), "asso_besoins"),
         (_("Dons disponibles"), "dons_liste"),
         (_("Stock"), "asso_stock"),
@@ -51,6 +52,7 @@ MENUS = {
 
 ADMIN_EXTRA = [
     (_("Demandes à valider"), "asso_demandes"),
+    (_("Bénéficiaires"), "asso_beneficiaires"),
     (_("Dons disponibles"), "dons_liste"),
     (_("Missions"), "missions"),
 ]

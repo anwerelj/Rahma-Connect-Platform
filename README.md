@@ -145,6 +145,8 @@ Le jeton d'accès dure 30 min, le refresh 7 jours (rotation activée : chaque re
 | POST | `/api/demandes/<id>/statut/` | `{statut, motif_refus?}` : `VALIDE`, `REFUSE` (motif obligatoire), `ANNULEE`, `RECU` | demande mise à jour |
 | GET | `/api/demandes/<id>/dons-compatibles/` | — | dons disponibles de la même catégorie, du meilleur `score` (sur 100) au moins bon, avec `criteres` |
 | POST | `/api/demandes/<id>/reserver/` | `{don}` | 201, réservation liée à la demande |
+| GET | `/api/beneficiaires/` | `?q=` (nom, ville, téléphone) | personnes dont l'association a accepté une demande : coordonnées, `nb_demandes`, `nb_en_cours`, `nb_recues`, `derniere_demande` |
+| GET | `/api/beneficiaires/<id>/` | — | fiche + `demandes` traitées par l'association (404 si elle ne suit pas cette personne) |
 | GET | `/api/besoins/` | `?statut=ACTIF\|SATISFAIT\|ANNULE` | besoins de l'association connectée, actifs et prioritaires d'abord |
 | POST | `/api/besoins/` | `{description, categorie, quantite, priorite?, localisation}` | 201, besoin déclaré (associations) |
 | GET | `/api/besoins/<id>/` | — | détail + `reservations` liées |

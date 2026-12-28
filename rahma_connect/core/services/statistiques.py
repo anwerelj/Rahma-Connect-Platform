@@ -210,6 +210,7 @@ def _tableau_beneficiaire(user):
 
 def _tableau_association(user):
     from .previsions import prevoir_besoins
+    from .beneficiaires import beneficiaires_suivis
     from .demandes import demandes_en_attente
     from ._commun import association_verifiee
 
@@ -218,7 +219,6 @@ def _tableau_association(user):
         reservations__association=user, reservations__statut=Reservation.Statut.CONFIRMEE,
         statut__in=(D.RECU, D.DISTRIBUE),
     ).distinct()
-    suivies = DemandeAide.objects.filter(association=user).exclude(statut__in=(S.REFUSE, S.ANNULEE))
     en_attente = demandes_en_attente().count() if association_verifiee(user) else 0
     return {
         "indicateurs": [
@@ -226,7 +226,7 @@ def _tableau_association(user):
                         Besoin.objects.filter(association=user, statut=Besoin.Statut.ACTIF).count()),
             _indicateur("dons_recus", _("Dons reçus"), recus.count()),
             _indicateur("beneficiaires", _("Bénéficiaires accompagnés"),
-                        suivies.values("beneficiaire").distinct().count()),
+                        beneficiaires_suivis(user).count()),
             _indicateur("stock", _("Articles en stock"), sum(s.quantite_actuelle for s in stocks)),
             _indicateur("demandes_en_attente", _("Demandes en attente"), en_attente),
             _indicateur("stocks_faibles", _("Stocks faibles"), sum(1 for s in stocks if s.est_faible)),

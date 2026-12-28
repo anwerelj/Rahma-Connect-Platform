@@ -25,7 +25,7 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 | **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **241** now | Part 8 |
+| **Automated tests** | 96 before, **248** now | Part 8 |
 
 ---
 
@@ -342,7 +342,7 @@ cd rahma_connect
 python manage.py test core mobile_api
 ```
 
-→ After a few seconds: **`Ran 241 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 248 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -367,13 +367,13 @@ python manage.py test core.tests.QrScanTests
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 241.
+The table shows the main groups; the full command runs all 248.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 241 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 248 tests.
 
 **Next:**
 - Mobile app: test it on real phones (camera, GPS)

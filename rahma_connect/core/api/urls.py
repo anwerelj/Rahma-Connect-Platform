@@ -39,6 +39,10 @@ urlpatterns = [
          name="demande_dons_compatibles"),
     path("demandes/<int:pk>/reserver/", views_demandes.DemandeReserverView.as_view(), name="demande_reserver"),
 
+    # Bénéficiaires accompagnés par l'association
+    path("beneficiaires/", views_demandes.BeneficiaireListView.as_view(), name="beneficiaires"),
+    path("beneficiaires/<int:pk>/", views_demandes.BeneficiaireDetailView.as_view(), name="beneficiaire_detail"),
+
     # Besoins des associations (BF4)
     path("besoins/", views_besoins.BesoinListCreateView.as_view(), name="besoins"),
     path("besoins/<int:pk>/", views_besoins.BesoinDetailView.as_view(), name="besoin_detail"),
