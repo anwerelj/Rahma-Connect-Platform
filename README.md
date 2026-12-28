@@ -8,12 +8,27 @@ Plateforme de solidarité et de redistribution des ressources (donateurs, associ
 
 ## Installation
 
+Il faut Python 3.12 ou plus récent et **PostgreSQL** installé et démarré.
+
+1. Créer la base (une seule fois ; le mot de passe PostgreSQL est demandé ; adapter `18` à la version installée) :
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres -T template0 -E UTF8 rahma_connect
+```
+
+2. Installer le projet et préparer la configuration :
+
 ```powershell
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 cd rahma_connect
-copy .env.example .env      # puis compléter si besoin (Mailtrap, SECRET_KEY...)
+copy .env.example .env
+```
+
+3. Ouvrir `.env` et renseigner `POSTGRES_PASSWORD` (Mailtrap et `SECRET_KEY` si besoin), puis :
+
+```powershell
 python manage.py migrate
 python manage.py seed --demo                       # catégories + comptes/données de démo
 python manage.py seed --admin-email admin@rahma.tn # compte administrateur (mot de passe demandé)
@@ -42,25 +57,15 @@ la logique reste cohérente entre l'interface web et l'application mobile.
 
 ### Base de données PostgreSQL
 
-Par défaut sans configuration PostgreSQL dans `.env`, le projet utilise SQLite. Pour utiliser **PostgreSQL** :
+Le projet utilise PostgreSQL. Chaque membre de l'équipe a sa propre base locale, avec les mêmes données de démo.
+La connexion se règle dans `rahma_connect/.env`, qui n'est jamais versionné (modèle : `.env.example`).
+Au démarrage, le serveur affiche la base utilisée.
 
-1. Créer la base de données dans `psql` ou pgAdmin :
-   ```sql
-   CREATE DATABASE rahma_connect;
-   ```
-2. Renseigner les variables dans `rahma_connect/.env` (voir `.env.example`) :
-   ```env
-   POSTGRES_DB=rahma_connect
-   POSTGRES_USER=postgres
-   POSTGRES_PASSWORD=votre_mot_de_passe
-   POSTGRES_HOST=localhost
-   POSTGRES_PORT=5432
-   ```
-3. Appliquer les migrations et charger les données initiales :
-   ```powershell
-   python manage.py migrate
-   python manage.py seed --demo
-   ```
+- **Créer la base sans la ligne de commande** : dans pgAdmin, exécuter
+  `CREATE DATABASE rahma_connect ENCODING 'UTF8' TEMPLATE template0;`. L'UTF-8 est indispensable pour l'arabe.
+- **Repartir de zéro** : `python manage.py flush` (efface toutes les données), puis relancer les commandes `seed`.
+- **Secours sans PostgreSQL** : laisser `POSTGRES_DB` vide dans `.env`. Le projet utilise alors le fichier
+  `db.sqlite3`. Les données des deux bases sont séparées.
 
 Découvrir le projet pas à pas : [DEMO_SCENARIO.md](DEMO_SCENARIO.md) (installation, scénario complet, tests).
 

@@ -25,13 +25,13 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 | **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **220** now | Part 8 |
+| **Automated tests** | 96 before, **221** now | Part 8 |
 
 ---
 
 ## Part 0: Preparation (before the meeting, ~10 min)
 
-You need **Python 3.12 or newer**, **Git**, and an Internet connection during the demo (for the map). Run the commands one at a time in PowerShell.
+You need **Python 3.12 or newer**, **Git**, **PostgreSQL** (installed and running), and an Internet connection during the demo (for the map). Run the commands one at a time in PowerShell.
 
 ### 0.1 Get the latest version
 
@@ -77,25 +77,39 @@ pip install -r requirements.txt
 cd rahma_connect
 ```
 
-### 0.3 Start from a clean database
+### 0.3 Prepare the database
 
-Only if you already have a `db.sqlite3` file. This renames it, so nothing is lost:
-
-```powershell
-Rename-Item db.sqlite3 db.before-demo.sqlite3
-```
-
-If it says the file **already exists**, your real data is still saved from the last demo, and `db.sqlite3` is the old demo. In that case only, delete the old demo instead:
+**First time only.** Create the PostgreSQL database. It asks for the password you chose when you installed PostgreSQL (replace `18` with your version if needed):
 
 ```powershell
-Remove-Item db.sqlite3
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres -T template0 -E UTF8 rahma_connect
 ```
 
-Then create the demo data:
+Create your settings file, unless you already have a `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open it and write that same password after `POSTGRES_PASSWORD=`, then save. This file is never sent to GitHub.
+
+```powershell
+notepad .env
+```
+
+**Every time.** Update the tables:
 
 ```powershell
 python manage.py migrate
 ```
+
+If the database already has data, empty it. **This erases everything in it**, and asks you to type `yes`:
+
+```powershell
+python manage.py flush
+```
+
+Then create the demo data:
 
 ```powershell
 python manage.py seed --demo
@@ -112,6 +126,8 @@ The last command asks you to choose an admin password. Nothing shows while you t
 ```powershell
 python manage.py runserver
 ```
+
+It should print `Base de donnees : PostgreSQL`. If it says SQLite, check your `.env` file.
 
 Leave this window open and go to **http://127.0.0.1:8000**.
 
@@ -326,7 +342,7 @@ cd rahma_connect
 python manage.py test core
 ```
 
-→ After a few seconds: **`Ran 220 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 221 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -351,33 +367,24 @@ python manage.py test core.tests.QrScanTests
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 220.
+The table shows the main groups; the full command runs all 221.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 220 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 221 tests.
 
 **Next:**
 - Mobile app: connect it to the API
-- Move from SQLite to PostgreSQL, if the project requires it
 
 ---
 
 ## After the demo
 
-**To start the demo again:** stop the server with `Ctrl+C`, delete the demo database, then redo 0.3 from `migrate` and 0.4.
+**To start the demo again:** stop the server with `Ctrl+C`, then redo 0.3 from `flush` and 0.4.
 
-```powershell
-Remove-Item db.sqlite3
-```
-
-**To get your own data back:** stop the server, delete the demo database with the same command, then:
-
-```powershell
-Rename-Item db.before-demo.sqlite3 db.sqlite3
-```
+**If PostgreSQL stops working just before the demo:** leave `POSTGRES_DB=` empty in `.env`, then redo 0.3 from `migrate` and 0.4. The site then uses a separate SQLite file.
 
 ## If something goes wrong
 
@@ -385,7 +392,11 @@ Rename-Item db.before-demo.sqlite3 db.sqlite3
 |---|---|
 | `activate` is refused ("running scripts is disabled") | Run `Set-ExecutionPolicy -Scope Process Bypass`, then try again. It only affects this window. |
 | `No module named ...` | The venv isn't active, or `pip install -r requirements.txt` was skipped |
-| `no such table` or `no such column` | Run `python manage.py migrate` |
+| `no such table`, or `relation ... does not exist` | Run `python manage.py migrate` |
+| `password authentication failed` or `no password supplied` | Check `POSTGRES_PASSWORD` in `.env` |
+| `database "rahma_connect" does not exist` | Create it: first command of 0.3 |
+| `has no equivalent in encoding "WIN1252"` | The database isn't in UTF-8: delete it in pgAdmin, then create it again with the first command of 0.3 |
+| `connection refused` | PostgreSQL isn't running: start its service in the Windows **Services** app |
 | The site is in Arabic | Click **Français** at the top |
 | "Aucun don à confirmer ne correspond à ce code" | Wrong reference, or you are logged in as someone who isn't part of this donation |
 | "Indiquez d'abord votre départ vers le point de collecte" | The driver must click **Je pars vers le point de collecte** first |

@@ -80,6 +80,8 @@ if POSTGRES_DB:
             "OPTIONS": {
                 "connect_timeout": 10,
             },
+            # Sous Windows, PostgreSQL peut créer ses bases en WIN1252, sans l'arabe : forcer l'UTF-8.
+            "TEST": {"CHARSET": "UTF8", "TEMPLATE": "template0"},
         }
     }
 else:
