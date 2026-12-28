@@ -78,6 +78,7 @@ from .statistiques import (
     indicateurs_impact,
     tableau_de_bord,
 )
+from .supervision import ETATS_LIVRAISON, livraisons_supervisees, stocks_supervises
 from .tracking import historique, notifier
 
 __all__ = [
@@ -101,5 +102,6 @@ __all__ = [
     "missions_visibles", "repondre_reservation", "reserver_don",
     "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
     "indicateurs_impact", "tableau_de_bord",
+    "ETATS_LIVRAISON", "livraisons_supervisees", "stocks_supervises",
     "historique", "notifier", "prevoir_besoins",
 ]

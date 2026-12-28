@@ -1,9 +1,10 @@
 """
 Vues pour le rôle ADMINISTRATEUR.
-Gestion des utilisateurs, associations, catégories et signalements.
+Gestion des utilisateurs, associations, catégories et signalements ; suivi des livraisons et des stocks.
 """
 
 from django.contrib import messages
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -13,7 +14,7 @@ from .. import services
 from ..data import traduire_nom
 from ..decorators import role_required
 from ..forms import CategoryForm
-from ..models import Categorie, Signalement, Utilisateur
+from ..models import Categorie, MouvementStock, Signalement, Utilisateur
 
 
 @role_required("admin")
@@ -124,3 +125,59 @@ def admin_traiter_signalement(request, pk):
     else:
         messages.success(request, _("Signalement mis à jour."))
     return redirect("admin_signalements")
+
+
+@role_required("admin")
+def admin_livraisons(request):
+    """Toutes les livraisons de la plateforme, filtrables par état."""
+    toutes = services.livraisons_supervisees(request.user)
+    etats = [
+        {"code": code, "label": label, "n": toutes.filter(services.ETATS_LIVRAISON[code]).count()}
+        for code, label in (
+            ("sans_livreur", _("Sans livreur")), ("en_cours", _("En cours")),
+            ("a_relancer", _("À relancer")), ("livrees", _("Livrées")),
+        )
+    ]
+    etat = request.GET.get("etat", "")
+    q = request.GET.get("q", "").strip()
+    livraisons = toutes
+    if etat in services.ETATS_LIVRAISON:
+        livraisons = livraisons.filter(services.ETATS_LIVRAISON[etat])
+    else:
+        etat = ""
+    if q:
+        livraisons = livraisons.filter(
+            Q(don__titre__icontains=q) | Q(association__nom__icontains=q) | Q(livreur__nom__icontains=q))
+    return render(request, "core/admin/livraisons.html", {
+        "livraisons": livraisons, "etats": etats, "etat": etat, "q": q,
+    })
+
+
+@role_required("admin")
+def admin_stock(request):
+    """Stocks de toutes les associations, les stocks faibles d'abord (consultation)."""
+    tous = services.stocks_supervises(request.user)
+    stats = [
+        {"label": _("Articles suivis"), "value": tous.count()},
+        {"label": _("Stocks faibles"), "value": tous.filter(faible=True).count()},
+        {"label": _("Associations concernées"),
+         "value": tous.filter(faible=True).order_by().values("association").distinct().count()},
+    ]
+    association, categorie = request.GET.get("association", ""), request.GET.get("categorie", "")
+    faible = request.GET.get("etat", "") == "faible"
+    items = tous
+    mouvements = MouvementStock.objects.select_related("stock", "stock__association", "don", "auteur")
+    if association.isdigit():
+        items = items.filter(association_id=int(association))
+        mouvements = mouvements.filter(stock__association_id=int(association))
+    if categorie.isdigit():
+        items = items.filter(categorie_id=int(categorie))
+        mouvements = mouvements.filter(stock__categorie_id=int(categorie))
+    if faible:
+        items = items.filter(faible=True)
+    return render(request, "core/admin/stock.html", {
+        "items": items, "stats": stats, "mouvements": mouvements[:15],
+        "associations": Utilisateur.objects.filter(role="association").order_by("nom"),
+        "categories": Categorie.objects.all(),
+        "association": association, "categorie": categorie, "faible": faible,
+    })

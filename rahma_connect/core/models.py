@@ -342,6 +342,11 @@ class Stock(models.Model):
     def est_faible(self):
         return self.quantite_actuelle < self.stock_min
 
+    @property
+    def pourcent(self):
+        """Niveau de remplissage par rapport au maximum (0 si aucun maximum n'est fixé)."""
+        return min(100, round(100 * self.quantite_actuelle / self.stock_max)) if self.stock_max else 0
+
 
 class MouvementStock(models.Model):
     class Type(models.TextChoices):

@@ -1,0 +1,53 @@
+{% extends "core/common/base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Stocks des associations" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Stocks des associations" %}</h1><p class="muted">{% translate "Consultation seule : chaque association gère son stock. Les stocks faibles sont en premier." %}</p></div></div>
+{% include "core/partials/stat_cards.html" %}
+
+<form class="card filters" method="get">
+  <select class="input" name="association" aria-label="{% translate "Association" %}">
+    <option value="">{% translate "Toutes les associations" %}</option>
+    {% for a in associations %}<option value="{{ a.pk }}" {% if association == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.nom }}</option>{% endfor %}
+  </select>
+  <select class="input" name="categorie" aria-label="{% translate "Catégorie" %}">
+    <option value="">{% translate "Toutes les catégories" %}</option>
+    {% for c in categories %}<option value="{{ c.pk }}" {% if categorie == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nom|traduit }}</option>{% endfor %}
+  </select>
+  <select class="input" name="etat" aria-label="{% translate "État" %}">
+    <option value="">{% translate "Tous les niveaux" %}</option>
+    <option value="faible" {% if faible %}selected{% endif %}>{% translate "Stocks faibles" %}</option>
+  </select>
+  <button class="btn btn-primary" type="submit">{% translate "Filtrer" %}</button>
+</form>
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>{% translate "Ressource" %}</th><th>{% translate "Association" %}</th><th>{% translate "Niveau" %}</th><th>{% translate "Actuel / Seuils" %}</th><th>{% translate "État" %}</th><th>{% translate "Dernier mouvement" %}</th></tr></thead>
+    <tbody>
+    {% for s in items %}
+      <tr>
+        <td><strong>{{ s.nom|traduit }}</strong><small class="muted block">{{ s.categorie.nom|traduit }}</small></td>
+        <td>{% if s.association %}<bdi>{{ s.association.nom }}</bdi>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="level-cell"><div class="bar-track"><div class="bar-fill {% if s.faible %}danger{% endif %}" style="width: {{ s.pourcent }}%"></div></div></td>
+        <td><strong>{{ s.quantite_actuelle }}</strong><small class="muted block">{% translate "Min :" %} {{ s.stock_min }} · {% translate "Max :" %} {{ s.stock_max|default:"∞" }}</small></td>
+        <td>{% if s.faible %}<span class="badge badge-red">{% translate "Stock faible" %}</span>{% else %}<span class="badge badge-green">{% translate "OK" %}</span>{% endif %}</td>
+        <td>{% if s.dernier_mouvement %}{{ s.dernier_mouvement|date:"d/m/Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">{% translate "Aucun article trouvé." %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>{% translate "Derniers mouvements" %}</h2>
+  <div class="list">
+  {% for m in mouvements %}
+    <div class="list-item">
+      <div class="grow"><strong>{{ m.stock.nom|traduit }}</strong> — {{ m.get_type_display }}
+        <small class="muted block">{% if m.stock.association %}<bdi>{{ m.stock.association.nom }}</bdi> · {% endif %}{{ m.date|date:"d/m/Y H:i" }}{% if m.don %} · {% translate "Don" %} <bdi>{{ m.don.ref }}</bdi>{% endif %}</small></div>
+      <span class="badge {% if m.quantite >= 0 %}badge-green{% else %}badge-amber{% endif %}"><bdi dir="ltr">{% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}</bdi></span>
+    </div>
+  {% empty %}<p class="empty">{% translate "Aucun mouvement enregistré." %}</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -192,6 +192,8 @@ def asso_besoin_dons(request, pk):
 @role_required("association")
 def asso_stock(request):
     """Gestion du stock de l'association et historique des mouvements (BF5)."""
+    if request.user.is_admin and request.method == "GET":
+        return redirect("admin_stock")
     form = StockForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         if request.user.is_admin:
@@ -213,9 +215,7 @@ def asso_stock(request):
                 messages.success(request, _("Article ajouté au stock."))
                 return redirect("asso_stock")
 
-    items = list(_scope(Stock.objects.select_related("categorie"), request.user))
-    for s in items:
-        s.pourcent = min(100, round(100 * s.quantite_actuelle / s.stock_max)) if s.stock_max else 0
+    items = _scope(Stock.objects.select_related("categorie"), request.user)
     mouvements = _scope(
         MouvementStock.objects.select_related("stock", "don", "auteur"),
         request.user,
