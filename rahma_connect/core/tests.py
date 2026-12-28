@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import activate, gettext, override
@@ -460,6 +460,22 @@ class GeolocationFormTests(BaseTestCase):
         self.assertIn('type="hidden" name="latitude"', html)
         html = self.client.get(reverse("profil")).content.decode()
         self.assertIn('type="hidden" name="longitude"', html)
+
+
+class DatabaseMessageTests(SimpleTestCase):
+    """Message affiché au démarrage du serveur : la base active, jamais le mot de passe."""
+
+    def test_message(self):
+        from .apps import description_base
+
+        pg = description_base({
+            "ENGINE": "django.db.backends.postgresql", "NAME": "rahma_connect", "USER": "u",
+            "PASSWORD": "motdepasse-secret", "HOST": "localhost", "PORT": "5432",
+        })
+        self.assertIn("PostgreSQL (rahma_connect sur localhost:5432)", pg)
+        self.assertNotIn("motdepasse-secret", pg)
+        self.assertIn("SQLite (db.sqlite3)", description_base({
+            "ENGINE": "django.db.backends.sqlite3", "NAME": "C:/projet/db.sqlite3"}))
 
 
 # IA — matching par score (§8.2)
