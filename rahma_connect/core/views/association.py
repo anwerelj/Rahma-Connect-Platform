@@ -90,6 +90,27 @@ def asso_demande_dons(request, pk):
     })
 
 
+@role_required("association")
+def asso_beneficiaires(request):
+    """Personnes accompagnées par l'association, avec recherche."""
+    q = request.GET.get("q", "").strip()
+    return render(request, "core/association/beneficiaires.html", {
+        "verifiee": services.association_verifiee(request.user),
+        "beneficiaires": services.beneficiaires_suivis(request.user, q), "q": q,
+    })
+
+
+@role_required("association")
+def asso_beneficiaire_detail(request, pk):
+    """Fiche d'une personne accompagnée : coordonnées et demandes traitées par l'association."""
+    beneficiaire = get_object_or_404(services.beneficiaires_suivis(request.user), pk=pk)
+    return render(request, "core/association/beneficiaire_detail.html", {
+        "beneficiaire": beneficiaire,
+        "profil": getattr(beneficiaire, "profil_beneficiaire", None),
+        "demandes": services.demandes_du_beneficiaire(request.user, beneficiaire),
+    })
+
+
 CHAMPS_BESOIN = services.CHAMPS_BESOIN_MODIFIABLES
 
 

@@ -138,13 +138,9 @@ class Beneficiaires(Vue):
     roles = ("association",)
 
     def get(self, request):
-        suivies = Q(demandes__association=request.user) & ~Q(demandes__statut__in=("REFUSE", "EN_ATTENTE"))
-        qs = Utilisateur.objects.annotate(
-            total=Count("demandes", filter=suivies),
-            recues=Count("demandes", filter=suivies & Q(demandes__statut="RECU")),
-        ).filter(total__gt=0).order_by("nom")
+        qs = services.beneficiaires_suivis(request.user)
         return Response([{"id": b.pk, "full_name": b.nom, "phone": b.telephone, "address": b.adresse or b.ville,
-                          "requests": b.total, "received": b.recues} for b in qs])
+                          "requests": b.nb_demandes, "received": b.nb_recues} for b in qs])
 
 
 # ------------------------------------------------------------- catégories

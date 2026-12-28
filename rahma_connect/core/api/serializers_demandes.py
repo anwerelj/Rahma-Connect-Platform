@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from ..models import Categorie, DemandeAide, Priorite
+from ..models import Categorie, DemandeAide, Priorite, Utilisateur
 
 
 class DemandeSerializer(serializers.ModelSerializer):
@@ -29,6 +29,21 @@ class DemandeSerializer(serializers.ModelSerializer):
         if demande.association_id is None:
             return None
         return {"id": demande.association_id, "nom": demande.association.nom}
+
+
+class BeneficiaireSerializer(serializers.ModelSerializer):
+    """Personne accompagnée par l'association (voir services.beneficiaires_suivis)."""
+
+    nb_demandes = serializers.IntegerField(read_only=True)
+    nb_en_cours = serializers.IntegerField(read_only=True)
+    nb_recues = serializers.IntegerField(read_only=True)
+    derniere_demande = serializers.DateTimeField(read_only=True)
+
+    class Meta:
+        model = Utilisateur
+        fields = ["id", "nom", "telephone", "ville", "adresse",
+                  "nb_demandes", "nb_en_cours", "nb_recues", "derniere_demande"]
+        read_only_fields = fields
 
 
 class DemandeEcritureSerializer(serializers.Serializer):

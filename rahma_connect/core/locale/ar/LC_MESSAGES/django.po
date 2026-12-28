@@ -2270,3 +2270,60 @@ msgstr "على بعد %(km)s كم منك"
 
 msgid "Trajet collecte – livraison : %(km)s km"
 msgstr "المسافة من الجمع إلى التوصيل: %(km)s كم"
+
+msgid "Mes bénéficiaires"
+msgstr "المستفيدون لدينا"
+
+msgid "Les personnes dont une association a accepté une demande."
+msgstr "الأشخاص الذين وافقت جمعية على أحد طلباتهم."
+
+msgid "Les personnes dont votre association a accepté une demande."
+msgstr "الأشخاص الذين وافقت جمعيتك على أحد طلباتهم."
+
+msgid "Votre association doit être vérifiée par un administrateur avant de pouvoir accompagner des bénéficiaires."
+msgstr "يجب أن يتحقق مسؤول من جمعيتك قبل أن تتمكن من مرافقة المستفيدين."
+
+msgid "Rechercher un bénéficiaire"
+msgstr "البحث عن مستفيد"
+
+msgid "Nom, ville ou téléphone…"
+msgstr "الاسم أو المدينة أو الهاتف…"
+
+msgid "Rechercher"
+msgstr "بحث"
+
+msgid "Demandes"
+msgstr "الطلبات"
+
+msgid "Dernière demande"
+msgstr "آخر طلب"
+
+msgid "Aucun bénéficiaire ne correspond à votre recherche."
+msgstr "لا يوجد مستفيد يطابق بحثك."
+
+msgid "Aucun bénéficiaire pour le moment : validez une demande d'aide pour commencer."
+msgstr "لا يوجد مستفيدون حاليًا: وافق على طلب مساعدة للبدء."
+
+msgid "Demandes acceptées"
+msgstr "الطلبات المقبولة"
+
+msgid "Coordonnées"
+msgstr "معلومات الاتصال"
+
+msgid "Adresse"
+msgstr "العنوان"
+
+msgid "Personnes au foyer"
+msgstr "عدد أفراد الأسرة"
+
+msgid "Situation"
+msgstr "الوضعية"
+
+msgid "Informations confidentielles : ne les utilisez que pour organiser l'aide."
+msgstr "معلومات سرية: لا تستعملها إلا لتنظيم المساعدة."
+
+msgid "Historique des demandes"
+msgstr "سجل الطلبات"
+
+msgid "Seules les demandes traitées par votre association sont affichées."
+msgstr "تُعرض فقط الطلبات التي عالجتها جمعيتك."

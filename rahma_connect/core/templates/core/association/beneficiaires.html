@@ -1,0 +1,31 @@
+{% extends "core/common/base.html" %}
+{% load i18n %}
+{% block title %}{% if role == "admin" %}{% translate "Bénéficiaires" %}{% else %}{% translate "Mes bénéficiaires" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if role == "admin" %}{% translate "Bénéficiaires" %}{% else %}{% translate "Mes bénéficiaires" %}{% endif %}</h1>
+  <p class="muted">{% if role == "admin" %}{% translate "Les personnes dont une association a accepté une demande." %}{% else %}{% translate "Les personnes dont votre association a accepté une demande." %}{% endif %}</p></div></div>
+
+{% if not verifiee %}
+  <div class="flash flash-error">{% translate "Votre association doit être vérifiée par un administrateur avant de pouvoir accompagner des bénéficiaires." %}</div>
+{% endif %}
+<form class="card filters filters-recherche" method="get">
+  <input class="input" type="search" name="q" value="{{ q }}" aria-label="{% translate "Rechercher un bénéficiaire" %}" placeholder="{% translate "Nom, ville ou téléphone…" %}">
+  <button class="btn btn-primary" type="submit">{% translate "Rechercher" %}</button>
+</form>
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>{% translate "Nom" %}</th><th>{% translate "Téléphone" %}</th><th>{% translate "Demandes" %}</th><th>{% translate "En cours" %}</th><th>{% translate "Aides reçues" %}</th><th>{% translate "Dernière demande" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for b in beneficiaires %}
+      <tr>
+        <td><strong><bdi>{{ b.nom }}</bdi></strong>{% if b.ville %}<small class="muted block"><bdi>{{ b.ville }}</bdi></small>{% endif %}</td>
+        <td>{% if b.telephone %}<a href="tel:{{ b.telephone }}"><bdi dir="ltr">{{ b.telephone }}</bdi></a>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{{ b.nb_demandes }}</td><td>{{ b.nb_en_cours }}</td><td>{{ b.nb_recues }}</td>
+        <td>{{ b.derniere_demande|date:"d/m/Y" }}</td>
+        <td class="right"><a class="btn btn-soft btn-sm" href="{% url 'asso_beneficiaire_detail' b.pk %}">{% translate "Détails" %}</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="empty">{% if q %}{% translate "Aucun bénéficiaire ne correspond à votre recherche." %}{% else %}{% translate "Aucun bénéficiaire pour le moment : validez une demande d'aide pour commencer." %}{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

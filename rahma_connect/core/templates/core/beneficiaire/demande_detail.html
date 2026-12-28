@@ -14,7 +14,7 @@
   <h2>{% translate "Détails de la demande" %}</h2>
   <p class="saisi">{{ req.description }}</p>
   <dl class="dl">
-    <dt>{% translate "Bénéficiaire" %}</dt><dd>{{ req.beneficiaire.nom }}</dd>
+    <dt>{% translate "Bénéficiaire" %}</dt><dd>{% if role != "beneficiaire" and req.association_id and req.statut != "REFUSE" %}<a href="{% url 'asso_beneficiaire_detail' req.beneficiaire_id %}"><bdi>{{ req.beneficiaire.nom }}</bdi></a>{% else %}<bdi>{{ req.beneficiaire.nom }}</bdi>{% endif %}</dd>
     <dt>{% translate "Catégorie" %}</dt><dd>{{ req.categorie.nom|traduit }}</dd>
     <dt>{% translate "Quantité" %}</dt><dd>{{ req.quantite }}</dd>
     <dt>{% translate "Motif" %}</dt><dd>{{ req.motif }}</dd>

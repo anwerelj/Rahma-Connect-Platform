@@ -2521,6 +2521,90 @@ class ApiHelpRequestTests(BaseTestCase):
         self.assertEqual(self.api.get(reverse("api:demandes"), {"statut": "EN_ATTENTE"}).data["count"], 0)
 
 
+class BeneficiariesTests(BaseTestCase):
+    """« Mes bénéficiaires » : qui une association peut voir, et quoi."""
+
+    def setUp(self):
+        super().setUp()
+        Utilisateur.objects.filter(pk=self.beneficiary.pk).update(nom="Amel", ville="Sousse", telephone="+216 20 111 222")
+        self.other = self.create_user("association", "other@example.com")
+        ProfilAssociation.objects.filter(utilisateur=self.other).update(statut_verification="VERIFIEE")
+        self.url = reverse("asso_beneficiaires")
+        self.detail = reverse("asso_beneficiaire_detail", args=[self.beneficiary.pk])
+
+    def request_for(self, status, association, title="Demande"):
+        demande = self.create_request(status)
+        DemandeAide.objects.filter(pk=demande.pk).update(association=association, titre=title)
+        return demande
+
+    def test_counts_only_requests_accepted_by_this_association(self):
+        for status in ("RECU", "RECU", "VALIDE", "REFUSE"):
+            self.request_for(status, self.association)
+        self.request_for("RECU", self.other)
+        self.create_request("EN_ATTENTE")
+        personne = services.beneficiaires_suivis(self.association).get()
+        self.assertEqual((personne.nb_demandes, personne.nb_en_cours, personne.nb_recues), (3, 1, 2))
+
+    def test_person_is_hidden_until_a_request_is_accepted(self):
+        self.create_request("EN_ATTENTE")
+        self.request_for("REFUSE", self.association)
+        self.client.force_login(self.association)
+        self.assertNotContains(self.client.get(self.url), "Amel")
+        self.assertEqual(self.client.get(self.detail).status_code, 404)
+
+    def test_detail_hides_requests_of_another_association(self):
+        self.request_for("RECU", self.association, "Colis de mars")
+        self.request_for("REFUSE", self.association, "Demande refusée ici")
+        self.request_for("VALIDE", self.other, "Suivie ailleurs")
+        self.client.force_login(self.association)
+        page = self.client.get(self.detail)
+        for texte in ("+216 20 111 222", "Sousse", "Colis de mars", "Demande refusée ici"):
+            self.assertContains(page, texte)
+        self.assertNotContains(page, "Suivie ailleurs")
+        admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(self.detail), "Suivie ailleurs")
+
+    def test_search(self):
+        self.request_for("RECU", self.association)
+        self.client.force_login(self.association)
+        for q in ("ame", "sousse", "111"):
+            self.assertContains(self.client.get(self.url, {"q": q}), self.detail)
+        self.assertContains(self.client.get(self.url, {"q": "zzz"}), "Aucun bénéficiaire ne correspond")
+
+    def test_unverified_association_and_other_roles_have_no_access(self):
+        self.request_for("RECU", self.association)
+        self.set_pending(self.association)
+        self.client.force_login(self.association)
+        self.assertNotContains(self.client.get(self.url), "Amel")
+        self.assertEqual(self.client.get(self.detail).status_code, 404)
+        for user in (self.donor, self.beneficiary, self.logistician):
+            self.client.force_login(user)
+            self.assertNotEqual(self.client.get(self.url).status_code, 200)
+            self.assertNotEqual(self.client.get(self.detail).status_code, 200)
+
+    def test_dashboard_number_matches_the_list(self):
+        self.request_for("RECU", self.association)
+        self.request_for("VALIDE", self.association)
+        chiffres = {i["cle"]: i["value"] for i in services.tableau_de_bord(self.association)["indicateurs"]}
+        self.assertEqual(chiffres["beneficiaires"], 1)
+
+    def test_api(self):
+        self.request_for("RECU", self.association, "Colis de mars")
+        self.request_for("VALIDE", self.other, "Suivie ailleurs")
+        api = APIClient()
+        self.assertEqual(api.get("/api/beneficiaires/").status_code, 401)
+        api.force_authenticate(self.donor)
+        self.assertEqual(api.get("/api/beneficiaires/").status_code, 403)
+        self.assertEqual(api.get(f"/api/beneficiaires/{self.beneficiary.pk}/").status_code, 403)
+        api.force_authenticate(self.association)
+        data = api.get("/api/beneficiaires/").json()
+        ligne = (data["results"] if isinstance(data, dict) else data)[0]
+        self.assertEqual((ligne["nom"], ligne["nb_demandes"], ligne["nb_recues"]), ("Amel", 1, 1))
+        fiche = api.get(f"/api/beneficiaires/{self.beneficiary.pk}/").json()
+        self.assertEqual([d["titre"] for d in fiche["demandes"]], ["Colis de mars"])
+
+
 class StockQrAndAdminTests(BaseTestCase):
     def test_stock_crud_movements_and_low_stock_priority_escalation(self):
         self.client.force_login(self.association)

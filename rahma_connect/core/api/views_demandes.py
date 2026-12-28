@@ -14,6 +14,7 @@ from .. import services
 from ..models import DemandeAide, Reservation, Utilisateur
 from ..services.geo import completer_position
 from .serializers_demandes import (
+    BeneficiaireSerializer,
     ChangementStatutDemandeSerializer,
     DemandeEcritureSerializer,
     DemandeSerializer,
@@ -147,3 +148,30 @@ class DemandeReserverView(APIView):
             {"reservation": reservation.pk, "reservation_statut": reservation.statut, "don": reservation.don_id},
             status=status.HTTP_201_CREATED,
         )
+
+
+class BeneficiaireListView(generics.ListAPIView):
+    """Personnes accompagnées par l'association connectée. Paramètre : ?q= (nom, ville, téléphone)."""
+
+    serializer_class = BeneficiaireSerializer
+
+    def list(self, request, *args, **kwargs):
+        if not request.user.has_role(R.ASSOCIATION):
+            return _refus(services.PermissionRefusee())
+        return super().list(request, *args, **kwargs)
+
+    def get_queryset(self):
+        return services.beneficiaires_suivis(self.request.user, self.request.query_params.get("q", ""))
+
+
+class BeneficiaireDetailView(APIView):
+    """Fiche d'une personne accompagnée + `demandes` traitées par l'association."""
+
+    def get(self, request, pk):
+        if not request.user.has_role(R.ASSOCIATION):
+            return _refus(services.PermissionRefusee())
+        beneficiaire = get_object_or_404(services.beneficiaires_suivis(request.user), pk=pk)
+        data = BeneficiaireSerializer(beneficiaire).data
+        data["demandes"] = DemandeSerializer(
+            services.demandes_du_beneficiaire(request.user, beneficiaire), many=True).data
+        return Response(data)

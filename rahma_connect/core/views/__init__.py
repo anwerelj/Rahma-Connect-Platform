@@ -13,7 +13,8 @@ from .common import (
 from .donateur import mes_dons, don_nouveau, don_modifier, reservations, donation_detail, don_qr
 from .beneficiaire import mes_demandes, demande_nouvelle, demande_modifier, demande_detail
 from .association import (
-    donations_list, asso_demandes, asso_demande_dons, asso_besoins, asso_besoin_nouveau,
+    donations_list, asso_demandes, asso_demande_dons, asso_beneficiaires, asso_beneficiaire_detail,
+    asso_besoins, asso_besoin_nouveau,
     asso_besoin_detail, asso_besoin_modifier, asso_besoin_dons,
     asso_stock, asso_stock_mouvement, asso_stock_seuils, asso_distribution,
 )
@@ -37,7 +38,8 @@ __all__ = [
     # beneficiaire
     'mes_demandes', 'demande_nouvelle', 'demande_modifier', 'demande_detail',
     # association
-    'donations_list', 'asso_demandes', 'asso_demande_dons', 'asso_besoins', 'asso_besoin_nouveau',
+    'donations_list', 'asso_demandes', 'asso_demande_dons', 'asso_beneficiaires', 'asso_beneficiaire_detail',
+    'asso_besoins', 'asso_besoin_nouveau',
     'asso_besoin_detail', 'asso_besoin_modifier', 'asso_besoin_dons',
     'asso_stock', 'asso_stock_mouvement', 'asso_stock_seuils', 'asso_distribution',
     # logistique

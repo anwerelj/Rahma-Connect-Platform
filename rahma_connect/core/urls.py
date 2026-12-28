@@ -12,7 +12,8 @@ from .views import (
     # Bénéficiaire
     mes_demandes, demande_nouvelle, demande_modifier, demande_detail,
     # Association
-    donations_list, asso_demandes, asso_demande_dons, asso_besoins, asso_besoin_nouveau,
+    donations_list, asso_demandes, asso_demande_dons, asso_beneficiaires, asso_beneficiaire_detail,
+    asso_besoins, asso_besoin_nouveau,
     asso_besoin_detail, asso_besoin_modifier, asso_besoin_dons,
     asso_stock, asso_stock_mouvement, asso_stock_seuils, asso_distribution,
     # Logistique
@@ -68,6 +69,8 @@ urlpatterns = [
     # pages de l'association
     path("association/demandes/", asso_demandes, name="asso_demandes"),
     path("association/demandes/<int:pk>/trouver-un-don/", asso_demande_dons, name="asso_demande_dons"),
+    path("association/beneficiaires/", asso_beneficiaires, name="asso_beneficiaires"),
+    path("association/beneficiaires/<int:pk>/", asso_beneficiaire_detail, name="asso_beneficiaire_detail"),
     path("association/besoins/", asso_besoins, name="asso_besoins"),
     path("association/besoins/nouveau/", asso_besoin_nouveau, name="asso_besoin_nouveau"),
     path("association/besoins/<int:pk>/", asso_besoin_detail, name="asso_besoin_detail"),
