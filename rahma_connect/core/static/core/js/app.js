@@ -285,3 +285,16 @@ if (scanZone && "BarcodeDetector" in window && navigator.mediaDevices) {
     });
   });
 }
+
+// Paramètres : total des poids du score, mis à jour pendant la saisie.
+var poidsTotal = document.getElementById("poids-total");
+if (poidsTotal) {
+  var champsPoids = Array.from(document.querySelectorAll("[data-poids]"));
+  var afficherTotal = function () {
+    var total = champsPoids.reduce(function (somme, champ) { return somme + (parseInt(champ.value, 10) || 0); }, 0);
+    poidsTotal.textContent = total + " / 100";
+    poidsTotal.classList.toggle("ko", total !== 100);
+  };
+  champsPoids.forEach(function (champ) { champ.addEventListener("input", afficherTotal); });
+  afficherTotal();
+}

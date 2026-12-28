@@ -59,6 +59,13 @@ from .demandes import (
     traiter_demande,
 )
 from .errors import ActionRefusee, Introuvable, PermissionRefusee
+from .parametres import (
+    CHAMPS_PARAMETRES,
+    VALEURS_PAR_DEFAUT,
+    lire_parametres,
+    modifier_parametres,
+    reinitialiser_parametres,
+)
 from .photos import preparer_photo
 from .previsions import prevoir_besoins
 from .qrcodes import confirmer_par_code, qr_code_don_svg
@@ -105,6 +112,7 @@ __all__ = [
     "missions_visibles", "repondre_reservation", "reserver_don",
     "categories_plus_demandees", "dons_redistribues", "graphique_impact", "impact",
     "indicateurs_impact", "tableau_de_bord",
+    "CHAMPS_PARAMETRES", "VALEURS_PAR_DEFAUT", "lire_parametres", "modifier_parametres", "reinitialiser_parametres",
     "ETATS_LIVRAISON", "livraisons_supervisees", "stocks_supervises",
     "historique", "notifier", "prevoir_besoins",
 ]

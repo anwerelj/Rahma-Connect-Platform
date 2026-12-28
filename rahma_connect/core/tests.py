@@ -507,8 +507,8 @@ class MatchingScoreTests(BaseTestCase):
         return trouve, {c["cle"]: c for c in trouve.criteres}
 
     def test_weights_match_the_spec(self):
-        from .services.matching import POIDS
-        self.assertEqual(POIDS, {"compatibilite": 35, "urgence": 25, "distance": 20, "quantite": 10, "historique": 10})
+        from .services.parametres import poids_du_score
+        self.assertEqual(poids_du_score(), {"compatibilite": 35, "urgence": 25, "distance": 20, "quantite": 10, "historique": 10})
 
     def test_exact_score_is_the_sum_of_its_criteria(self):
         don, c = self.evaluer(self.don("Ordinateurs portables Dell"))
@@ -587,6 +587,72 @@ class MatchingScoreTests(BaseTestCase):
         r = api.get(reverse("api:demande_dons_compatibles", args=[self.demande.pk]))
         self.assertEqual((r.data[0]["id"], r.data[0]["score"]), (don.pk, 84))
         self.assertEqual(sum(c["points"] for c in r.data[0]["criteres"]), 84)
+
+
+class SettingsTests(MatchingScoreTests):
+    """Paramètres de l'administrateur (BF8). Hérite des tests du score : enregistrer les défauts ne change rien."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Utilisateur.objects.create_superuser("admin@example.com", PASSWORD, nom="Admin")
+        services.reinitialiser_parametres(self.admin)
+        self.url = reverse("admin_parametres")
+
+    def valeurs(self, **changements):
+        return {**services.VALEURS_PAR_DEFAUT, **changements}
+
+    def test_weights_change_the_ranking_and_reset_restores_it(self):
+        semblable_loin = self.don("Ordinateur", "33.8815", "10.0982")  # Gabès
+        different_proche = self.don("Tablette")
+        ordre = lambda: [d.pk for d in services.dons_compatibles(self.demande)]
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.post(self.url, self.valeurs(poids_compatibilite=55, poids_distance=0)), self.url)
+        self.assertEqual(ordre(), [semblable_loin.pk, different_proche.pk])
+        _, criteres = self.evaluer(different_proche)
+        self.assertEqual((criteres["distance"]["points"], criteres["distance"]["pct"]), (0, 0))
+        self.client.force_login(self.association)
+        page = self.client.get(reverse("asso_demande_dons", args=[self.demande.pk]))
+        self.assertNotContains(page, "0 / 0")
+        self.client.force_login(self.admin)
+        self.client.post(reverse("admin_parametres_defaut"))
+        self.assertEqual(ordre(), [different_proche.pk, semblable_loin.pk])
+
+    def test_invalid_values_are_refused(self):
+        self.client.force_login(self.admin)
+        page = self.client.post(self.url, self.valeurs(poids_urgence=30))
+        self.assertContains(page, "doit faire 100 (actuellement 105)")
+        for mauvais in ({"poids_urgence": -5, "poids_distance": 50}, {"delai_relance_heures": 0},
+                        {"delai_relance_heures": 721}, {"poids_urgence": ""}):
+            self.assertEqual(self.client.post(self.url, self.valeurs(**mauvais)).status_code, 200)
+        with self.assertRaises(services.ActionRefusee):
+            services.modifier_parametres(self.admin, **self.valeurs(poids_urgence=-5, poids_distance=50))
+        parametres = services.lire_parametres()
+        self.assertEqual({c: getattr(parametres, c) for c in services.CHAMPS_PARAMETRES}, services.VALEURS_PAR_DEFAUT)
+
+    def test_database_refuses_weights_that_do_not_add_up(self):
+        from django.db import IntegrityError, transaction
+        from .models import Parametres
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Parametres.objects.update(poids_urgence=90)
+
+    def test_follow_up_delay(self):
+        don = self.create_donation()
+        Mission.objects.create(don=don, association=self.association, point_collecte="A", point_livraison="B",
+                               date_creation=timezone.now() - timedelta(hours=30))
+        self.assertFalse(services.livraisons_supervisees(self.admin).get().a_relancer)
+        services.modifier_parametres(self.admin, **self.valeurs(delai_relance_heures=24))
+        self.assertTrue(services.livraisons_supervisees(self.admin).get().a_relancer)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("admin_livraisons")), "depuis 24 h.")
+
+    def test_only_admin_has_access(self):
+        for user in (self.donor, self.association):
+            self.client.force_login(user)
+            self.assertNotEqual(self.client.get(self.url).status_code, 200)
+            self.client.post(self.url, self.valeurs(delai_relance_heures=5))
+            with self.assertRaises(services.PermissionRefusee):
+                services.modifier_parametres(user, **self.valeurs())
+        self.assertEqual(services.lire_parametres().delai_relance_heures, 48)
 
 
 # IA — prévision des besoins (§8.3)

@@ -2349,8 +2349,8 @@ msgstr "تم توصيلها"
 msgid "Intervenants"
 msgstr "الأطراف المعنية"
 
-msgid "Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis 48 h."
-msgstr "كل عمليات التوصيل على المنصة. «تحتاج إلى متابعة»: دون أي تغيير منذ 48 ساعة."
+msgid "Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis %(delai)s h."
+msgstr "كل عمليات التوصيل على المنصة. «تحتاج إلى متابعة»: دون أي تغيير منذ %(delai)s ساعة."
 
 msgid "Rechercher une livraison"
 msgstr "البحث عن عملية توصيل"
@@ -2417,3 +2417,60 @@ msgstr "تغيير الدور"
 
 msgid "Nouveau rôle"
 msgstr "الدور الجديد"
+
+msgid "Paramètres"
+msgstr "الإعدادات"
+
+msgid "Ces réglages s'appliquent tout de suite, sur le site et dans l'application mobile."
+msgstr "تُطبَّق هذه الإعدادات فورًا على الموقع وفي تطبيق الهاتف."
+
+msgid "Dernière modification :"
+msgstr "آخر تعديل:"
+
+msgid "Score de recommandation des dons"
+msgstr "نقاط ترشيح التبرعات"
+
+msgid "L'importance de chaque critère, sur 100. Mettez 0 pour ignorer un critère."
+msgstr "أهمية كل معيار من 100. ضع 0 لتجاهل المعيار."
+
+msgid "Total"
+msgstr "المجموع"
+
+msgid "Rétablir les valeurs par défaut"
+msgstr "استعادة القيم الافتراضية"
+
+msgid "Par défaut : %(valeur)s."
+msgstr "القيمة الافتراضية: %(valeur)s."
+
+msgid "Paramètres enregistrés."
+msgstr "تم حفظ الإعدادات."
+
+msgid "Les valeurs par défaut ont été rétablies."
+msgstr "تمت استعادة القيم الافتراضية."
+
+msgid "La somme des poids doit faire 100 (actuellement %(total)s)."
+msgstr "يجب أن يساوي مجموع الأوزان 100 (المجموع الحالي: %(total)s)."
+
+msgid "Le délai doit être compris entre 1 et %(max)s heures."
+msgstr "يجب أن تكون المدة بين 1 و%(max)s ساعة."
+
+msgid "Le produit proposé ressemble à celui qui est demandé."
+msgstr "المنتج المقترح يشبه المنتج المطلوب."
+
+msgid "La priorité de la demande."
+msgstr "أولوية الطلب."
+
+msgid "Le don est proche de l'association."
+msgstr "التبرع قريب من الجمعية."
+
+msgid "Le don couvre la quantité demandée."
+msgstr "التبرع يغطي الكمية المطلوبة."
+
+msgid "La demande attend depuis longtemps, ou le don doit être utilisé vite."
+msgstr "الطلب ينتظر منذ مدة طويلة، أو يجب استعمال التبرع سريعًا."
+
+msgid "Délai de relance (heures)"
+msgstr "مدة المتابعة (بالساعات)"
+
+msgid "Une livraison sans changement depuis ce délai est marquée « À relancer »."
+msgstr "تُوسم عملية التوصيل التي لم تتغير خلال هذه المدة بعبارة «تحتاج إلى متابعة»."

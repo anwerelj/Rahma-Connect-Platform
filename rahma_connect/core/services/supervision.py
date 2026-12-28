@@ -8,18 +8,19 @@ from django.utils import timezone
 
 from ..models import HistoriqueStatut, Mission, Stock
 from ._commun import _exiger_role
+from .parametres import lire_parametres
 
 M = Mission.Statut
-
-DELAI_RELANCE = timedelta(hours=48)
 
 
 def livraisons_supervisees(admin):
     """
     Toutes les missions, les plus récentes d'abord. Chacune reçoit `dernier_changement`
-    (date du dernier changement de statut) et `a_relancer` : non livrée et sans changement depuis 48 h.
+    (date du dernier changement de statut) et `a_relancer` : non livrée et sans changement
+    depuis le délai de relance (page « Paramètres », 48 h par défaut).
     """
     _exiger_role(admin)
+    limite = timezone.now() - timedelta(hours=lire_parametres().delai_relance_heures)
     dernier = (
         HistoriqueStatut.objects.filter(objet_type=HistoriqueStatut.Objet.MISSION, objet_id=OuterRef("pk"))
         .order_by("-date").values("date")[:1]
@@ -28,7 +29,7 @@ def livraisons_supervisees(admin):
         Mission.objects.select_related("don", "association", "livreur")
         .annotate(dernier_changement=Coalesce(Subquery(dernier), F("date_creation")))
         .annotate(a_relancer=Case(
-            When(~Q(statut=M.LIVRE) & Q(dernier_changement__lt=timezone.now() - DELAI_RELANCE), then=Value(True)),
+            When(~Q(statut=M.LIVRE) & Q(dernier_changement__lt=limite), then=Value(True)),
             default=Value(False), output_field=BooleanField(),
         ))
     )

@@ -5,7 +5,9 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 from . import data as db
 from .models import Don, Utilisateur
-from .services import ROLES_INSCRIPTION
+from .services import ROLES_INSCRIPTION, VALEURS_PAR_DEFAUT
+from .services.matching import LABELS
+from .services.parametres import DELAI_RELANCE_MAX
 from .services.geo import coordonnees_ville
 
 
@@ -279,6 +281,35 @@ class CategoryForm(StyledForm):
     """Formulaire pour ajouter une catégorie de ressources."""
     nom = forms.CharField(label=_("Nom de la catégorie"), max_length=80)
     description = forms.CharField(label=_("Description (facultatif)"), max_length=200, required=False)
+
+
+class ParametresForm(StyledForm):
+    """Paramètres de la plateforme. La somme des poids est vérifiée par le service."""
+    poids_compatibilite = forms.IntegerField(
+        label=LABELS["compatibilite"], min_value=0, max_value=100,
+        help_text=_("Le produit proposé ressemble à celui qui est demandé."))
+    poids_urgence = forms.IntegerField(
+        label=LABELS["urgence"], min_value=0, max_value=100, help_text=_("La priorité de la demande."))
+    poids_distance = forms.IntegerField(
+        label=LABELS["distance"], min_value=0, max_value=100, help_text=_("Le don est proche de l'association."))
+    poids_quantite = forms.IntegerField(
+        label=LABELS["quantite"], min_value=0, max_value=100, help_text=_("Le don couvre la quantité demandée."))
+    poids_historique = forms.IntegerField(
+        label=LABELS["historique"], min_value=0, max_value=100,
+        help_text=_("La demande attend depuis longtemps, ou le don doit être utilisé vite."))
+    delai_relance_heures = forms.IntegerField(
+        label=_("Délai de relance (heures)"), min_value=1, max_value=DELAI_RELANCE_MAX,
+        help_text=_("Une livraison sans changement depuis ce délai est marquée « À relancer »."))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nom, champ in self.fields.items():
+            champ.defaut = VALEURS_PAR_DEFAUT[nom]
+            if nom.startswith("poids_"):
+                champ.widget.attrs["data-poids"] = "1"
+
+    def champs_poids(self):
+        return [champ for champ in self if champ.name.startswith("poids_")]
 
 
 class SignalementForm(StyledForm):

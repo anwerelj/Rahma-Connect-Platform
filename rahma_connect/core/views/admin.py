@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from .. import services
 from ..data import traduire_nom
 from ..decorators import role_required
-from ..forms import CategoryForm
+from ..forms import CategoryForm, ParametresForm
 from ..models import Categorie, MouvementStock, Signalement, Utilisateur
 
 
@@ -166,6 +166,7 @@ def admin_livraisons(request):
             Q(don__titre__icontains=q) | Q(association__nom__icontains=q) | Q(livreur__nom__icontains=q))
     return render(request, "core/admin/livraisons.html", {
         "livraisons": livraisons, "etats": etats, "etat": etat, "q": q,
+        "delai": services.lire_parametres().delai_relance_heures,
     })
 
 
@@ -197,3 +198,29 @@ def admin_stock(request):
         "categories": Categorie.objects.all(),
         "association": association, "categorie": categorie, "faible": faible,
     })
+
+
+@role_required("admin")
+def admin_parametres(request):
+    """Réglages de la plateforme : poids du score de matching et délai de relance."""
+    parametres = services.lire_parametres()
+    form = ParametresForm(
+        request.POST or None, initial={c: getattr(parametres, c) for c in services.CHAMPS_PARAMETRES})
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.modifier_parametres(request.user, **form.cleaned_data)
+        except services.ActionRefusee as exc:
+            form.add_error(None, exc.message)
+        else:
+            messages.success(request, _("Paramètres enregistrés."))
+            return redirect("admin_parametres")
+    return render(request, "core/admin/parametres.html", {"form": form, "parametres": parametres})
+
+
+@role_required("admin")
+@require_POST
+def admin_parametres_defaut(request):
+    """Remet les valeurs par défaut."""
+    services.reinitialiser_parametres(request.user)
+    messages.success(request, _("Les valeurs par défaut ont été rétablies."))
+    return redirect("admin_parametres")

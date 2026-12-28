@@ -1,0 +1,31 @@
+{% extends "core/common/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Paramètres" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Paramètres" %}</h1>
+  <p class="muted">{% translate "Ces réglages s'appliquent tout de suite, sur le site et dans l'application mobile." %}</p>
+  {% if parametres.modifie_par %}<p class="muted small">{% translate "Dernière modification :" %} {{ parametres.date_modification|date:"d/m/Y H:i" }} · <bdi>{{ parametres.modifie_par.nom }}</bdi></p>{% endif %}
+</div></div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="flash flash-error">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="card">
+    <h2>{% translate "Score de recommandation des dons" %}</h2>
+    <p class="muted small">{% translate "L'importance de chaque critère, sur 100. Mettez 0 pour ignorer un critère." %}</p>
+    <div class="param-list">
+      {% for field in form.champs_poids %}{% include "core/partials/param_row.html" %}{% endfor %}
+      <div class="param-row"><strong>{% translate "Total" %}</strong><strong class="param-total" id="poids-total" dir="ltr" aria-live="polite"></strong></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>{% translate "Livraisons" %}</h2>
+    <div class="param-list">{% include "core/partials/param_row.html" with field=form.delai_relance_heures %}</div>
+  </div>
+  <div class="actions"><button class="btn btn-primary" type="submit">{% translate "Enregistrer" %}</button></div>
+</form>
+<form method="post" action="{% url 'admin_parametres_defaut' %}" class="param-reset">
+  {% csrf_token %}
+  <button class="btn btn-ghost" type="submit">{% translate "Rétablir les valeurs par défaut" %}</button>
+</form>
+{% endblock %}

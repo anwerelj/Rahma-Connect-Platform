@@ -25,7 +25,7 @@ Last time you saw accounts (BF1), donations (BF2), help requests (BF3) and the f
 | **Dashboards and impact** (BF10, BF13) | Charts for each role, social impact page with estimated meals saved | Part 6 |
 | **Forecast** (AI) | Expected requests next month | Part 6 |
 | **Mobile API** | Now covers all of the above | Part 7 |
-| **Automated tests** | 96 before, **259** now | Part 8 |
+| **Automated tests** | 96 before, **276** now | Part 8 |
 
 ---
 
@@ -273,8 +273,9 @@ Here the donor hands the donation over directly, without a driver.
 2. Open **Associations** and click **Vérifier** on *Croissant Solidaire Sfax* → it can now reserve donations.
 3. Open **Utilisateurs** → each account has a **Bloquer** button, and **Changer le rôle** if it has no activity yet.
 4. Open **Tableau de bord** → figures, charts and **Prévision des besoins** for next month.
-5. Open **Livraisons** → every delivery, those without a driver, and those with no news for 48 hours. **Stocks** → the stock of every association, low stock first.
-6. Open **Impact** → people helped, donations redistributed, deliveries made, and **Repas sauvés (estimation)**: **12**.
+5. Open **Livraisons** → every delivery, those without a driver, and those with no news for 48 hours (adjustable). **Stocks** → the stock of every association, low stock first.
+6. Open **Paramètres** → change the weights of the matching score (total 100) and the follow-up delay. The ranking of recommended donations changes at once. **Rétablir les valeurs par défaut** undoes it.
+7. Open **Impact** → people helped, donations redistributed, deliveries made, and **Repas sauvés (estimation)**: **12**.
 
 > "Meals saved is an estimate: one distributed food item counts as one meal. The page explains how each figure is calculated."
 
@@ -343,7 +344,7 @@ cd rahma_connect
 python manage.py test core mobile_api
 ```
 
-→ After a few seconds: **`Ran 259 tests`**, then **`OK`**.
+→ After a few seconds: **`Ran 276 tests`**, then **`OK`**.
 
 **To test one subject only**, add its name. For example, for the QR code:
 
@@ -368,13 +369,13 @@ python manage.py test core.tests.QrScanTests
 | Dashboards and impact | `core.tests.DashboardImpactTests` | 8 |
 | French / Arabic | `core.tests.LanguageTests` | 22 |
 
-The table shows the main groups; the full command runs all 259.
+The table shows the main groups; the full command runs all 276.
 
 ---
 
 ## Part 9: Wrap-up (1 min)
 
-**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 259 tests.
+**Done:** the main flow of all 13 BFs on the web, the API for the mobile app, the matching score, the map, the forecast, French and Arabic, and 276 tests.
 
 **Next:**
 - Mobile app: test it on real phones (camera, GPS)

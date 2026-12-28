@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="{% static 'core/img/favicon.svg' %}">
   <title>{% block title %}Rahma Connect{% endblock %} · Rahma Connect</title>
-  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.20">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=1.21">
   <script>
     (function () {
       var saved = "light";
@@ -117,6 +117,6 @@
 </div>
 {% villes_tn as villes %}<datalist id="villes-tn">{% for v in villes %}<option value="{{ v }}">{% endfor %}</datalist>
 {% if textes_js %}{{ textes_js|json_script:"textes-js" }}{% endif %}
-<script src="{% static 'core/js/app.js' %}?v=1.11"></script>
+<script src="{% static 'core/js/app.js' %}?v=1.12"></script>
 </body>
 </html>
