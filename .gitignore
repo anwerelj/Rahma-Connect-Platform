@@ -9,64 +9,35 @@ __pycache__/
 *.log
 db.sqlite3
 db.sqlite3-journal
+*.sqlite3
 .sessions/
-
-# Virtual environment
-venv/
-env/
-ENV/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Environment variables
-.env
-.env.local
-
-# Static files (si collectstatic)
+/media/
+media/
 /staticfiles/
 /static_collected/
-
-# Media files
-/media/
-# Python
-__pycache__/
-*.py[cod]
-
-# Django
-*.log
-db.sqlite3
-media/
 staticfiles/
 
 # Virtual environments
 venv/
 .venv/
 env/
+ENV/
 
-# Secrets
+# Environment variables
 .env
 .env.*
+!.env.example
 
-# Frontend dependencies
+# Frontend / build
 node_modules/
 dist/
 build/
 
-# IDE
+# IDE & OS
 .vscode/
 .idea/
-
-# System
+*.swp
+*.swo
+*~
 .DS_Store
 Thumbs.db
-# Modèle de configuration (doit être versionné)
-!.env.example

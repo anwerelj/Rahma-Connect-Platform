@@ -1,4 +1,4 @@
-"""Interface /django-admin/ (outil technique pour l'équipe, pas pour les utilisateurs)."""
+"""Interface /django-admin/ pour l'équipe technique."""
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin

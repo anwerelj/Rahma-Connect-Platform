@@ -1,4 +1,4 @@
-"""Petits utilitaires partagés par les modules de services."""
+"""Utilitaires partagés entre les modules de services."""
 
 from django.utils.translation import gettext as _
 

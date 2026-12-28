@@ -5,9 +5,7 @@ from rest_framework import serializers
 from ..models import Categorie, MouvementStock, ProfilAssociation, Signalement, Stock
 
 
-# ---------------------------------------------------------------------------
 # Stock
-# ---------------------------------------------------------------------------
 
 class StockSerializer(serializers.ModelSerializer):
     categorie_nom = serializers.CharField(source="categorie.nom", read_only=True)
@@ -46,9 +44,7 @@ class MouvementStockSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-# ---------------------------------------------------------------------------
 # Signalements
-# ---------------------------------------------------------------------------
 
 class SignalementSerializer(serializers.ModelSerializer):
     statut_label = serializers.CharField(source="get_statut_display", read_only=True)
@@ -71,9 +67,7 @@ class TraitementSignalementSerializer(serializers.Serializer):
     statut = serializers.ChoiceField(choices=[Signalement.Statut.EN_COURS, Signalement.Statut.TRAITE])
 
 
-# ---------------------------------------------------------------------------
 # Administration
-# ---------------------------------------------------------------------------
 
 class CategorieAdminSerializer(serializers.ModelSerializer):
     class Meta:

@@ -21,11 +21,9 @@ def distance_entre(a, b):
     return haversine_km(a.latitude, a.longitude, b.latitude, b.longitude)
 
 
-# ---------------------------------------------------------------------------
 # Coordonnées approximatives des principales villes tunisiennes.
 # Sert de solution de repli quand l'utilisateur n'a pas partagé sa position GPS :
 # « Sfax » ou « La Marsa, Tunis » suffisent pour calculer une distance.
-# ---------------------------------------------------------------------------
 
 VILLES_TN = {
     "Tunis": (36.8065, 10.1815),

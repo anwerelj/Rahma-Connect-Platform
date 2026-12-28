@@ -1,14 +1,4 @@
-"""
-Besoins des associations (BF4) : déclaration, modification, dons réservés pour les couvrir.
-
-Cycle de vie :
-    ACTIF ──(quantité reçue suffisante, ou décision de l'association)──> SATISFAIT
-    ACTIF ──(association)──> ANNULE
-    SATISFAIT / ANNULE ──(association)──> ACTIF
-
-Un don est toujours réservé en entier : s'il dépasse le besoin, le surplus entre dans
-le stock de l'association comme n'importe quel don reçu.
-"""
+"""Gestion des besoins des associations (déclaration, suivi et satisfaction)."""
 
 from django.db import transaction
 from django.db.models import Case, F, Q, Sum, Value, When
@@ -35,9 +25,7 @@ TRANSITIONS_BESOIN = {
 }
 
 
-# ---------------------------------------------------------------------------
 # Lecture
-# ---------------------------------------------------------------------------
 
 def besoins_visibles(user):
     """
@@ -80,9 +68,7 @@ def dons_pour_besoin(besoin):
     return classer_dons(dons, besoin, besoin.association, _("l'association"), quantite=restante)
 
 
-# ---------------------------------------------------------------------------
 # Actions de l'association
-# ---------------------------------------------------------------------------
 
 def creer_besoin(association, *, categorie, description, quantite, priorite, localisation, demande=None):
     _exiger_role(association, R.ASSOCIATION)
@@ -129,9 +115,7 @@ def changer_statut_besoin(besoin_id, code, acteur):
     return besoin
 
 
-# ---------------------------------------------------------------------------
 # Appelé par les réservations / missions / dons
-# ---------------------------------------------------------------------------
 
 def verifier_besoin_pour_reservation(besoin, don, association):
     """Contrôles avant de réserver un don pour un besoin (appelé par reserver_don)."""

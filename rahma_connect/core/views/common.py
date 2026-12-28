@@ -1,7 +1,4 @@
-"""
-Vues communes à tous les rôles.
-Pages publiques et actions partagées.
-"""
+"""Vues communes à tous les rôles et pages publiques."""
 
 import re
 
@@ -28,7 +25,7 @@ from ..forms import (
     ReinitialisationMotDePasseForm,
     SignalementForm,
 )
-from ..models import DemandeAide, Don, Mission, Notification, Stock, Utilisateur
+from ..models import DemandeAide, Don, Mission, Notification, Utilisateur
 
 
 def home(request):
@@ -435,11 +432,9 @@ def signalement_nouveau(request):
     })
 
 
-# ---------------------------------------------------------------------------
 # Point d'entrée unique des boutons d'action (partials/status_button.html).
 # Chaque couple (kind, code) est traduit en appel à la couche services,
 # qui vérifie les règles métier et les droits.
-# ---------------------------------------------------------------------------
 
 def _action(kind, code, pk, user, motif=""):
     if kind == "request":

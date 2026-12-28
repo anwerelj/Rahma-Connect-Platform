@@ -18,9 +18,7 @@ from .tracking import changer_statut, enregistrer_historique, notifier
 R = Utilisateur.Role
 
 
-# ---------------------------------------------------------------------------
 # Réservations
-# ---------------------------------------------------------------------------
 
 @transaction.atomic
 def reserver_don(don_id, association, demande=None, besoin=None):
@@ -96,9 +94,7 @@ def repondre_reservation(reservation_id, code, acteur):
     return reservation
 
 
-# ---------------------------------------------------------------------------
 # Missions de livraison
-# ---------------------------------------------------------------------------
 
 def missions_visibles(user):
     """

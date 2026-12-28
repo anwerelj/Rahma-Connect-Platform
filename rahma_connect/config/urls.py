@@ -1,10 +1,4 @@
-"""
-Point d'entrée des URLs du projet.
-
-- /            : application web (templates Django), voir core/urls.py
-- /api/        : API REST + JWT pour l'application mobile, voir core/api/urls.py
-- /django-admin/ : interface d'administration technique de Django (développeurs)
-"""
+"""URLs du projet : / → web, /api/ → API REST, /django-admin/ → admin."""
 
 from django.conf import settings
 from django.conf.urls.static import static

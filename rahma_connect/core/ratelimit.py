@@ -1,11 +1,4 @@
-"""
-Limitation du nombre de tentatives pour les pages web sensibles
-(connexion, inscription, mot de passe oublié).
-
-L'API mobile utilise le throttling de DRF (REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]).
-Les compteurs sont dans le cache Django : en production avec plusieurs
-processus, configurer un cache partagé (Redis, base de données...).
-"""
+"""Limitation du nombre de tentatives par IP pour les pages web sensibles."""
 
 from django.conf import settings
 from django.core.cache import cache

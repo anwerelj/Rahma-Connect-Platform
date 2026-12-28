@@ -55,9 +55,7 @@ def email_disponible(email, sauf=None):
     return not qs.exists()
 
 
-# ---------------------------------------------------------------------------
 # Inscription et profil
-# ---------------------------------------------------------------------------
 
 @transaction.atomic
 def inscrire_utilisateur(*, nom, email, password, role, telephone="", ville="", profil=None, **extra):
@@ -125,9 +123,7 @@ def definir_langue(user, langue):
         user.save(update_fields=["langue"])
 
 
-# ---------------------------------------------------------------------------
 # Mot de passe
-# ---------------------------------------------------------------------------
 
 def revoquer_jetons(user):
     """Révoque tous les refresh tokens JWT de l'utilisateur (app mobile)."""

@@ -29,9 +29,7 @@ MOIS_COURTS = [gettext_lazy("janv."), gettext_lazy("févr."), gettext_lazy("mars
                gettext_lazy("juil."), gettext_lazy("août"), gettext_lazy("sept."), gettext_lazy("oct."), gettext_lazy("nov."), gettext_lazy("déc.")]
 
 
-# ---------------------------------------------------------------------------
 # Petites briques
-# ---------------------------------------------------------------------------
 
 def _indicateur(cle, label, value):
     return {"cle": cle, "label": label, "value": value}
@@ -86,9 +84,7 @@ def _depuis(nombre=6):
     return timezone.make_aware(datetime(annee, mois, 1))
 
 
-# ---------------------------------------------------------------------------
 # Impact social (BF13)
-# ---------------------------------------------------------------------------
 
 # Repas sauvés : estimation, les dons n'ont ni poids ni nombre de portions.
 CATEGORIE_ALIMENTAIRE = "Alimentation"
@@ -167,9 +163,7 @@ def categories_plus_demandees(demandes=None, limite=5):
     )
 
 
-# ---------------------------------------------------------------------------
 # Tableaux de bord par rôle (BF10)
-# ---------------------------------------------------------------------------
 
 def _tableau_donateur(user):
     mine = Don.objects.filter(donateur=user)

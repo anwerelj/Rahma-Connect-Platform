@@ -21,7 +21,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core import services
-from core.models import Besoin, Categorie, DemandeAide, Don, Stock, Utilisateur
+from core.models import Besoin, Categorie, Don, Stock, Utilisateur
 
 # Mot de passe commun des comptes de démonstration (développement uniquement).
 DEMO_PASSWORD = "RahmaDemo2026!"
@@ -71,7 +71,6 @@ class Command(BaseCommand):
             self._demo()
         self.stdout.write(self.style.SUCCESS("Terminé."))
 
-    # ------------------------------------------------------------------
 
     def _categories(self):
         for nom, description in CATEGORIES:

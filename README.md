@@ -27,6 +27,41 @@ Sans identifiants Mailtrap dans `.env`, les e-mails sont affichés dans la conso
 
 Tests : `python manage.py test core`
 
+## Architecture
+
+- `config/` configure Django, les routes globales et la base de données.
+- `core/models.py` définit les données persistantes.
+- `core/services/` contient les règles métier communes au web et à l'API.
+- `core/views/` expose les pages web ; `core/api/` expose l'API mobile JWT.
+- `core/templates/` et `core/static/` contiennent l'interface web.
+- `core/management/commands/` fournit les commandes de données initiales et de traduction.
+
+Une requête web ou API passe par une vue, puis appelle un service métier. Les services
+accèdent aux modèles et appliquent les règles de statut, droits et validations. Ainsi,
+la logique reste cohérente entre l'interface web et l'application mobile.
+
+### Base de données PostgreSQL
+
+Par défaut sans configuration PostgreSQL dans `.env`, le projet utilise SQLite. Pour utiliser **PostgreSQL** :
+
+1. Créer la base de données dans `psql` ou pgAdmin :
+   ```sql
+   CREATE DATABASE rahma_connect;
+   ```
+2. Renseigner les variables dans `rahma_connect/.env` (voir `.env.example`) :
+   ```env
+   POSTGRES_DB=rahma_connect
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=votre_mot_de_passe
+   POSTGRES_HOST=localhost
+   POSTGRES_PORT=5432
+   ```
+3. Appliquer les migrations et charger les données initiales :
+   ```powershell
+   python manage.py migrate
+   python manage.py seed --demo
+   ```
+
 Découvrir le projet pas à pas : [DEMO_SCENARIO.md](DEMO_SCENARIO.md) (installation, scénario complet, tests).
 
 Interface technique Django (développeurs, compte administrateur) : `/django-admin/`
