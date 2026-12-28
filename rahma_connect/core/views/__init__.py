@@ -24,7 +24,7 @@ from .admin import (
     admin_associations, admin_verifier_association,
     admin_categories, admin_toggle_categorie,
     admin_signalements, admin_traiter_signalement,
-    admin_livraisons, admin_stock,
+    admin_livraisons, admin_stock, admin_parametres, admin_parametres_defaut,
 )
 
 __all__ = [
@@ -50,5 +50,5 @@ __all__ = [
     'admin_associations', 'admin_verifier_association',
     'admin_categories', 'admin_toggle_categorie',
     'admin_signalements', 'admin_traiter_signalement',
-    'admin_livraisons', 'admin_stock',
+    'admin_livraisons', 'admin_stock', 'admin_parametres', 'admin_parametres_defaut',
 ]

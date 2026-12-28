@@ -45,6 +45,7 @@ MENUS = {
         (_("Associations"), "admin_associations"),
         (_("Catégories"), "admin_categories"),
         (_("Signalements"), "admin_signalements"),
+        (_("Paramètres"), "admin_parametres"),
         (_("Impact"), "impact"),
         (_("Mon profil"), "profil"),
     ],

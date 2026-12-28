@@ -204,9 +204,9 @@ avec `type` = `barres` ou `colonnes` et `items` = `[{label, value, pct, alerte}]
 `alerte` : stock faible). Si `total` vaut 0, afficher le message `vide`.
 
 Matching par score (§8.2) : `criteres` = `[{cle, label, poids, points, pct, explication}]` ; `score` = somme des `points`.
-Poids : compatibilité 35, urgence 25, distance (don ↔ association) 20, quantité 10, ancienneté de la demande ou date
+Poids par défaut : compatibilité 35, urgence 25, distance (don ↔ association) 20, quantité 10, ancienneté de la demande ou date
 limite proche du don 10. L'urgence et l'ancienneté sont celles de la demande, donc communes à tous les dons proposés.
-Les poids se règlent dans `core/services/matching.py`. Le score est une proposition : l'association choisit toujours.
+L'administrateur règle les poids dans la page « Paramètres » (total 100) ; `poids` peut donc changer, et valoir 0. Le score est une proposition : l'association choisit toujours.
 
 Prévision des besoins (§8.3) : `previsions` (association et administrateur) =
 `{mois, disponible, demo, nb_mois, erreur_moyenne, categories, graphique}` avec

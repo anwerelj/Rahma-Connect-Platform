@@ -2,7 +2,7 @@
 {% load i18n ui %}
 {% block title %}{% translate "Livraisons" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{% translate "Livraisons" %}</h1><p class="muted">{% translate "Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis 48 h." %}</p></div></div>
+<div class="page-head"><div><h1>{% translate "Livraisons" %}</h1><p class="muted">{% blocktranslate %}Toutes les livraisons de la plateforme. « À relancer » : aucun changement depuis {{ delai }} h.{% endblocktranslate %}</p></div></div>
 
 <div class="chips">
   <a class="chip {% if not etat %}on{% endif %}" href="{% url 'admin_livraisons' %}">{% translate "Toutes" %}</a>

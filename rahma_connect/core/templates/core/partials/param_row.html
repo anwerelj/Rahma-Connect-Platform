@@ -1,0 +1,8 @@
+{% load i18n %}<div class="param-row field{% if field.errors %} has-error{% endif %}">
+  <div>
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    <small class="muted block">{{ field.help_text }} {% blocktranslate with valeur=field.field.defaut %}Par défaut : {{ valeur }}.{% endblocktranslate %}</small>
+    {% for e in field.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  </div>
+  {{ field }}
+</div>

@@ -5,6 +5,7 @@ ou pour un besoin d'association (mêmes critères ; `demande` désigne l'un ou l
 C'est une formule pondérée, pas du Machine Learning. Chaque critère reçoit une note
 entre 0 et 1, multipliée par son poids. Les points affichés sont des entiers et le
 score est exactement leur somme : l'association peut vérifier chaque recommandation.
+Les poids se règlent dans la page « Paramètres » de l'administrateur (services/parametres.py).
 Le score ne décide de rien : c'est toujours l'association qui réserve.
 
 L'urgence et l'ancienneté viennent de la demande : elles sont identiques pour tous les
@@ -18,15 +19,7 @@ from django.utils.translation import gettext_lazy
 
 from ..models import Priorite
 from .geo import _normaliser, distance_entre
-
-# Poids sur 100, à ajuster ici pendant les tests.
-POIDS = {
-    "compatibilite": 35,
-    "urgence": 25,
-    "distance": 20,
-    "quantite": 10,
-    "historique": 10,
-}
+from .parametres import poids_du_score
 
 LABELS = {
     "compatibilite": gettext_lazy("Compatibilité"),
@@ -112,13 +105,13 @@ def _historique(demande, don):
     return note, explication
 
 
-def evaluer_don(demande, don, distance_km, repere=None, quantite=None):
+def evaluer_don(demande, don, distance_km, repere=None, quantite=None, poids_criteres=None):
     """
     (score, critères) d'un don de la même catégorie que la demande.
 
     `quantite` : quantité recherchée (par défaut, celle de la demande).
     `repere` : le lieu depuis lequel la distance est mesurée, pour l'explication
-    (par défaut, l'association).
+    (par défaut, l'association). `poids_criteres` : {critère: poids}, par défaut les paramètres.
     critères = [{cle, label, poids, points, pct, explication}], dans l'ordre des poids.
     """
     notes = {
@@ -129,12 +122,12 @@ def evaluer_don(demande, don, distance_km, repere=None, quantite=None):
         "historique": _historique(demande, don),
     }
     criteres = []
-    for cle, poids in POIDS.items():
+    for cle, poids in (poids_criteres or poids_du_score()).items():
         note, explication = notes[cle]
         points = round(poids * note)
         criteres.append({
             "cle": cle, "label": LABELS[cle], "poids": poids, "points": points,
-            "pct": round(points * 100 / poids), "explication": explication,
+            "pct": round(points * 100 / poids) if poids else 0, "explication": explication,
         })
     return sum(c["points"] for c in criteres), criteres
 
@@ -145,8 +138,9 @@ def classer_dons(dons, demande, origine, repere, quantite=None):
     et `distance_km`, mesurée depuis `origine` (objet avec latitude / longitude).
     """
     dons = list(dons)
+    poids = poids_du_score()
     for don in dons:
         don.distance_km = distance_entre(origine, don)
-        don.score, don.criteres = evaluer_don(demande, don, don.distance_km, repere, quantite)
+        don.score, don.criteres = evaluer_don(demande, don, don.distance_km, repere, quantite, poids)
     dons.sort(key=lambda d: (-d.score, d.distance_km is None, d.distance_km or 0, -d.pk))
     return dons

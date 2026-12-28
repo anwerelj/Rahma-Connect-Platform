@@ -764,3 +764,11 @@ summary { cursor: pointer; font-weight: 600; color: var(--green-700); }
 .carte-liste li + li { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .carte .leaflet-popup-content-wrapper, .carte .leaflet-popup-tip { background: var(--surface); color: var(--ink); }
 .carte .leaflet-popup-content a { color: var(--ink); font-weight: 600; text-decoration: underline; }
+
+/* Paramètres (administrateur) */
+.param-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 0; margin: 0; border-top: 1px solid var(--line); }
+.param-row:first-child { border-top: 0; }
+.param-row .input { width: 96px; flex: none; }
+.param-total { width: 96px; flex: none; text-align: center; }
+.param-total.ko { color: var(--red-700); }
+.param-reset { margin-top: .8rem; }

@@ -464,3 +464,36 @@ class Signalement(models.Model):
 
     def __str__(self):
         return f"Signalement #{self.pk} — {self.motif}"
+
+
+class Parametres(models.Model):
+    """Réglages de la plateforme, modifiables par l'administrateur (BF8). Une seule ligne (pk=1).
+
+    À lire avec services.lire_parametres() : tant que rien n'a été enregistré, les valeurs
+    par défaut ci-dessous s'appliquent.
+    """
+
+    # Poids des critères du score de matching (§8.2) : leur somme vaut toujours 100.
+    poids_compatibilite = models.PositiveSmallIntegerField(default=35)
+    poids_urgence = models.PositiveSmallIntegerField(default=25)
+    poids_distance = models.PositiveSmallIntegerField(default=20)
+    poids_quantite = models.PositiveSmallIntegerField(default=10)
+    poids_historique = models.PositiveSmallIntegerField(default=10)
+    # Une livraison sans changement depuis ce délai est « à relancer ».
+    delai_relance_heures = models.PositiveSmallIntegerField(default=48)
+
+    modifie_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    date_modification = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="parametres_une_seule_ligne"),
+            models.CheckConstraint(
+                condition=Q(poids_compatibilite=100 - models.F("poids_urgence") - models.F("poids_distance")
+                            - models.F("poids_quantite") - models.F("poids_historique")),
+                name="parametres_poids_somme_100",
+            ),
+        ]
+
+    def __str__(self):
+        return "Paramètres de la plateforme"

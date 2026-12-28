@@ -8,12 +8,12 @@
   <details>
     <summary>{% translate "Pourquoi ce score ?" %}</summary>
     <ul class="match-list">
-      {% for c in d.criteres %}
+      {% for c in d.criteres %}{% if c.poids %}
       <li>
         <div class="match-line"><span>{{ c.label }}</span><strong dir="ltr">{{ c.points }} / {{ c.poids }}</strong></div>
         <small class="muted">{{ c.explication }}</small>
       </li>
-      {% endfor %}
+      {% endif %}{% endfor %}
     </ul>
   </details>
 </div>
