@@ -82,6 +82,7 @@ urlpatterns = [
 
     # Administration (BF8)
     path("admin/utilisateurs/<int:pk>/statut/", views_gestion.AdminUtilisateurStatutView.as_view(), name="admin_utilisateur_statut"),
+    path("admin/utilisateurs/<int:pk>/role/", views_gestion.AdminUtilisateurRoleView.as_view(), name="admin_utilisateur_role"),
     path("admin/categories/", views_gestion.AdminCategorieCreateView.as_view(), name="admin_categories"),
     path("admin/categories/<int:pk>/statut/", views_gestion.AdminCategorieStatutView.as_view(), name="admin_categorie_statut"),
     path("admin/associations/<int:pk>/verification/", views_gestion.AdminVerificationAssociationView.as_view(), name="admin_association_verification"),

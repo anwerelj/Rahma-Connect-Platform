@@ -20,7 +20,7 @@ from .association import (
 )
 from .logistique import missions, mission_detail
 from .admin import (
-    admin_utilisateurs, admin_toggle_utilisateur,
+    admin_utilisateurs, admin_toggle_utilisateur, admin_changer_role,
     admin_associations, admin_verifier_association,
     admin_categories, admin_toggle_categorie,
     admin_signalements, admin_traiter_signalement,
@@ -46,7 +46,7 @@ __all__ = [
     # logistique
     'missions', 'mission_detail',
     # admin
-    'admin_utilisateurs', 'admin_toggle_utilisateur',
+    'admin_utilisateurs', 'admin_toggle_utilisateur', 'admin_changer_role',
     'admin_associations', 'admin_verifier_association',
     'admin_categories', 'admin_toggle_categorie',
     'admin_signalements', 'admin_traiter_signalement',

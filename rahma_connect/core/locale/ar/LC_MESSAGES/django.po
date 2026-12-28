@@ -2387,3 +2387,33 @@ msgstr "المواد المتابَعة"
 
 msgid "Associations concernées"
 msgstr "الجمعيات المعنية"
+
+msgid "Rôle invalide."
+msgstr "دور غير صالح."
+
+msgid "Le rôle d'un administrateur ne peut pas être modifié."
+msgstr "لا يمكن تغيير دور مدير المنصة."
+
+msgid "Ce compte a déjà ce rôle."
+msgstr "هذا الحساب لديه هذا الدور بالفعل."
+
+msgid "Ce compte a déjà une activité (dons, demandes, réservations, livraisons ou stock) : son rôle ne peut plus être modifié."
+msgstr "لهذا الحساب نشاط سابق (تبرعات أو طلبات أو حجوزات أو عمليات توصيل أو مخزون): لم يعد من الممكن تغيير دوره."
+
+msgid "Votre rôle a changé"
+msgstr "تم تغيير دورك"
+
+msgid "Un administrateur a changé votre rôle : vous êtes maintenant « %(role)s »."
+msgstr "غيّر مدير المنصة دورك: أنت الآن «%(role)s»."
+
+msgid "%(nom)s a maintenant le rôle « %(role)s »."
+msgstr "أصبح دور %(nom)s الآن «%(role)s»."
+
+msgid "Le rôle ne peut changer que si le compte n'a pas encore d'activité."
+msgstr "لا يمكن تغيير الدور إلا إذا لم يكن للحساب أي نشاط بعد."
+
+msgid "Changer le rôle"
+msgstr "تغيير الدور"
+
+msgid "Nouveau rôle"
+msgstr "الدور الجديد"
